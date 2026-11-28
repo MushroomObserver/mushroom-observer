@@ -819,7 +819,7 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
 
     observations.where.not(lat: nil).where.not(lng: nil).find_each do |obs|
       box = gps_box(obs)
-      next if Location.contains_box(**box).exists?(id)
+      next if box.nil? || Location.contains_box(**box).exists?(id)
 
       container = Location.contains_box(**box).min_by(&:box_area)
 
@@ -837,9 +837,13 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
 
   # The GPS point; for a reflection, iNat's public point widened by half its
   # public margin of error on each side, matching Inat::Obs#location.
+  # Nil for a hidden reflection with no public GPS, whose lat/lng may be
+  # the private point.
   def gps_box(obs)
-    gps = obs.public_gps ||
-          { lat: obs.lat.to_f, lng: obs.lng.to_f, margin_m: 0 }
+    gps = obs.public_gps
+    return if gps.nil? && obs.reflection? && obs.gps_hidden
+
+    gps ||= { lat: obs.lat.to_f, lng: obs.lng.to_f, margin_m: 0 }
     gps => { lat:, lng:, margin_m: }
     d_lat = margin_m / 2 / 1000 / KM_PER_DEGREE
     d_lng = [d_lat / Math.cos(lat * Math::PI / 180), 180].min

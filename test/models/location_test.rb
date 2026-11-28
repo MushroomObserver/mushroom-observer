@@ -1047,10 +1047,7 @@ class LocationTest < UnitTestCase
 
     inner.update!(south: -55, east: 105)
 
-    assert_equal(public_gps, reflection.reload.public_gps,
-                 "Reflection should read its public GPS from the iNat " \
-                 "snapshot")
-    assert_equal(outer, reflection.location,
+    assert_equal(outer, reflection.reload.location,
                  "Reflection whose GPS margin sticks out of the shrunk box " \
                  "should move to the smallest Location containing GPS " \
                  "plus margin")
@@ -1067,6 +1064,18 @@ class LocationTest < UnitTestCase
     assert_equal(outer, reflection.reload.location,
                  "Obscured reflection should be placed by its public GPS, " \
                  "not its private lat/lng")
+  end
+
+  def test_shrinking_box_leaves_hidden_reflection_without_public_gps
+    _outer, inner = create_nested_locations
+    reflection = place_obs(:minimal_unknown_obs, inner, -55.5, 105.5)
+    reflection.update_columns(reflected_at: Time.zone.now, gps_hidden: true)
+
+    inner.update!(south: -55, east: 105)
+
+    assert_equal(inner, reflection.reload.location,
+                 "A hidden reflection with no public GPS should not be " \
+                 "placed by its private lat/lng")
   end
 
   def test_non_box_change_does_not_relocate_observations
@@ -1116,11 +1125,8 @@ class LocationTest < UnitTestCase
 
   def make_reflection(obs, public_gps)
     public_gps => { lat:, lng:, margin_m: }
-    obs.update_columns(
-      reflected_at: Time.zone.now,
-      notes: { Observation.notes_normalized_key(:inat_snapshot_caption.l) =>
-                 "Public lat/lng: #{lat},#{lng} +/-#{margin_m.to_i} m" }
-    )
+    obs.update_columns(reflected_at: Time.zone.now, inat_public_lat: lat,
+                       inat_public_lng: lng, inat_public_accuracy: margin_m)
   end
 
   def california

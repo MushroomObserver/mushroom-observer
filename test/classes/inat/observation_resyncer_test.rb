@@ -62,6 +62,12 @@ class Inat::ObservationResyncerTest < UnitTestCase
     assert_equal(original["lat"], @obs.lat, "lat left intact")
     assert_equal(original["lng"], @obs.lng, "lng left intact")
     assert_equal(original["where"], @obs.where, "where left intact")
+    assert_equal(
+      @fresh.public_gps_attributes.values,
+      [@obs.inat_public_lat.to_f, @obs.inat_public_lng.to_f,
+       @obs.inat_public_accuracy],
+      "iNat's public point and accuracy sync even when obscured"
+    )
   end
 
   # specimen is MO-side (herbarium records / collection numbers a user may
