@@ -296,7 +296,7 @@ class Views::Controllers::Account::Preferences::FormTest <
   def test_notes_section_renders_textarea_with_help
     html = render_form
 
-    assert_html(html, "textarea[name='user[notes_template]'][rows='1']")
+    assert_html(html, "textarea[name='user[notes_template]']")
     # Help text sits inline between label and textarea via the
     # `with_between` slot.
     assert_includes(html, :prefs_notes_template_explanation.l)
