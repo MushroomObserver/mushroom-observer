@@ -60,6 +60,13 @@ class VoteCacheRefresh
   MISMATCH_SAMPLE = 20
   REPORT_DIR = "projects/5811"
 
+  # The calculator asks for each naming's name and votes itself, which
+  # is 13.5 queries an observation; preloading them per batch is 8.25.
+  # Worth it for the round trips rather than the work -- against a
+  # local database the two time the same, and production's database is
+  # a separate host.
+  PRELOAD = { namings: [:name, { votes: [:observation, :user] }] }.freeze
+
   def initialize(apply:)
     @apply = apply
     @counts = Hash.new(0)
@@ -103,7 +110,7 @@ class VoteCacheRefresh
 
   def refresh(batch)
     ActiveRecord::Base.transaction do
-      observations = batch.to_a
+      observations = batch.includes(PRELOAD).to_a
       ids = observations.map(&:id)
       before = naming_caches(ids)
       updates = observations.filter_map { |obs| recompute(obs) }
