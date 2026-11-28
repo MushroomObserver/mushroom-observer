@@ -11,9 +11,18 @@ module Views::Controllers::Account::Login
       submit(:login_login.l, center: true)
       render_forgot_login_text
       render_help_text
+      render_security_notice
     end
 
     private
+
+    # Reached by anyone the November 2026 password reset signed out, who
+    # has no other way to the notice once the site banner comes down.
+    def render_security_notice
+      Alert(level: :info, id: "login_security_notice", class: "mb-4") do
+        trusted_html(:login_security_notice.t)
+      end
+    end
 
     def render_login_field
       text_field(:login, label: :login_user, wrap_class: "mt-3",
