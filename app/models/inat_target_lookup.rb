@@ -24,6 +24,7 @@ class InatTargetLookup < ApplicationRecord
 
   validates :matching_version, presence: true
   validates :checked_at, presence: true
+  validates :target_updated_at, presence: true
 
   # Longest unconfirmed first, which is the order a bounded daily
   # re-confirmation works in.

@@ -103,11 +103,14 @@ class InatTargetLookupTest < UnitTestCase
                     "re-confirming moves the stamp when the id has not")
   end
 
-  def test_a_row_needs_a_version_and_a_time
+  # Each of the three is `null: false`, so a row that reaches the
+  # database without one raises there rather than failing validation.
+  def test_a_row_needs_a_version_and_both_times
     row = InatTargetLookup.new(target: @name)
 
     assert_not(row.valid?)
     assert_includes(row.errors.attribute_names, :matching_version)
     assert_includes(row.errors.attribute_names, :checked_at)
+    assert_includes(row.errors.attribute_names, :target_updated_at)
   end
 end
