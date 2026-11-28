@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Phlex view for the occurrence show page.
-# Displays observations in matrix boxes with the primary first.
+# Displays observations in grid boxes with the primary first.
 module Views::Controllers::Occurrences
   class Show < Views::FullPageBase
     prop :occurrence, ::Occurrence
@@ -35,11 +35,11 @@ module Views::Controllers::Occurrences
     end
 
     def render_observation_grid
-      render(Components::Matrix::Table.new(
-               objects: @observations,
-               user: @user,
-               suppress_occurrence_link: true
-             ))
+      Grid(
+        objects: @observations,
+        user: @user,
+        suppress_occurrence_link: true
+      )
     end
   end
 end

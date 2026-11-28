@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Views::Controllers::GlossaryTerms::Images
-  # Bulk image-removal form: shows a matrix of images with a
-  # checkbox under each, plus a submit button below the matrix.
+  # Bulk image-removal form: shows a grid of images with a
+  # checkbox under each, plus a submit button below the grid.
   # The controller action receives `params[:selected][image_id] =
   # "yes"` for selected images (and `"no"` for unselected, via the
   # hidden sidecar).
@@ -23,7 +23,7 @@ module Views::Controllers::GlossaryTerms::Images
 
     def view_template
       super do
-        render_image_matrix
+        render_image_grid
         submit_remove
       end
     end
@@ -38,16 +38,23 @@ module Views::Controllers::GlossaryTerms::Images
       submit(:image_remove_remove.l, center: true)
     end
 
-    def render_image_matrix
-      render(Components::Matrix::Table.new) do
+    def render_image_grid
+      Grid() do
         model.images.each { |image| render_image_cell(image) }
       end
     end
 
     def render_image_cell(image)
-      render(Components::Matrix::Box.new(id: image.id)) do
-        div(class: "py-3 text-center") { render_image_preview(image) }
-        div(class: "pb-3 text-center") { render_select_checkbox(image) }
+      render(Components::Grid::Box.new(id: image.id)) do
+        Panel do |panel|
+          panel.with_thumbnail { render_image_preview(image) }
+          panel.with_body(classes: "pt-1") do
+            div(class: "text-center mb-3") do
+              render(::Components::Image::OriginalFilenameRow.new(image: image))
+            end
+            div(class: "text-center") { render_select_checkbox(image) }
+          end
+        end
       end
     end
 
@@ -55,7 +62,7 @@ module Views::Controllers::GlossaryTerms::Images
       InteractiveImage(
         user: @user,
         image: image,
-        original: true,
+        show_filename_row: false,
         votes: false,
         extra_classes: "image-to-remove"
       )
@@ -64,10 +71,10 @@ module Views::Controllers::GlossaryTerms::Images
     # `selected[<image_id>]` with `"yes"`/`"no"` matches the existing
     # controller's expected param structure (see
     # `glossary_terms/images_controller.rb#detach`). Wraps each
-    # checkbox in MO's standard `.checkbox` BS3 markup.
+    # checkbox in MO's standard checkbox markup.
     def render_select_checkbox(image)
       checkbox_field("selected[#{image.id}]",
-                     label: "#{:image.l} ##{image.id}",
+                     label: "#{:image.ti} ##{image.id}",
                      wrap_class: "my-0",
                      checked_value: "yes",
                      unchecked_value: "no")

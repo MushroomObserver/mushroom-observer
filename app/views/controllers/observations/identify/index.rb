@@ -4,10 +4,10 @@
 # index.
 #
 # Composes the page chrome (container width, index title, pagination
-# with a "How To Use" collapse trigger in its sorter slot), then
-# paginates a `Components::Matrix::Table` in `identify: true` mode
-# (each row carries the vote-select / footer-buttons identify
-# chrome).
+# with a "How To Use" collapse trigger in its sorter slot), renders
+# the intro blurb, then paginates a `Components::Grid` in
+# `identify: true` mode (each row carries the vote-select /
+# footer-buttons identify chrome).
 #
 # `Observations::IdentifyController#render_index_view` overrides
 # the `ApplicationController` default to render this class
@@ -27,7 +27,7 @@ module Views::Controllers::Observations::Identify
 
       Container(width: :text) { render_intro_collapsible }
 
-      PaginatedResults { render_matrix }
+      PaginatedResults { render_grid }
     end
 
     private
@@ -57,13 +57,13 @@ module Views::Controllers::Observations::Identify
       end
     end
 
-    def render_matrix
-      render(Components::Matrix::Table.new(
-               objects: @objects,
-               user: @user,
-               identify: true,
-               cached: true
-             ))
+    def render_grid
+      Grid(
+        objects: @objects,
+        user: @user,
+        identify: true,
+        cached: true
+      )
     end
   end
 end

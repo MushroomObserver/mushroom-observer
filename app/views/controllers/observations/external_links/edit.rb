@@ -2,7 +2,7 @@
 
 # Action template for `Observations::ExternalLinksController#edit` —
 # the "edit this external link" page. Renders `ExternalLinks::Form`
-# alongside a `Components::Matrix::Box` observation-summary card.
+# alongside a `Components::Grid::Box` observation-summary card.
 module Views::Controllers::Observations::ExternalLinks
   class Edit < Views::FullPageBase
     prop :external_link, ::ExternalLink
@@ -17,7 +17,7 @@ module Views::Controllers::Observations::ExternalLinks
 
       Row do
         Column(xs: 12, sm: 7) { render_form }
-        Column(xs: 12, sm: 5) { render_matrix_box }
+        Column(xs: 12, sm: 5) { render_grid_box }
       end
     end
 
@@ -34,9 +34,9 @@ module Views::Controllers::Observations::ExternalLinks
              ))
     end
 
-    def render_matrix_box
+    def render_grid_box
       Row(element: :ul, class: "list-unstyled") do
-        render(::Components::Matrix::Box.new(
+        render(::Components::Grid::Box.new(
                  user: @user,
                  object: @observation,
                  columns: Components::Column.classes_for(xs: 12)

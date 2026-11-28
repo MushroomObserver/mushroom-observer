@@ -39,6 +39,11 @@ class Components::Image::Base < Components::Base
   prop :notes, String, default: ""
   prop :extra_classes, String, default: ""
   prop :id_prefix, String, default: "interactive_image"
+  # Suppress the inline filename/id-badge row -- for a caller that
+  # renders `Image::OriginalFilenameRow` directly somewhere else (e.g.
+  # a Panel's `:body` slot instead of this component's inline
+  # placement).
+  prop :show_filename_row, _Boolean, default: true
 
   # Link configuration
   prop :image_link, _Nilable(_Union(String, Hash)), default: nil
@@ -54,7 +59,7 @@ class Components::Image::Base < Components::Base
   prop :identify, _Boolean, default: false
   prop :observation_view, _Nilable(ObservationView), default: nil
 
-  # Upload mode (no real image instance)
+  # Upload mode (no image instance)
   prop :upload, _Boolean, default: false
 
   # This should be implemented by subclasses
@@ -89,7 +94,7 @@ class Components::Image::Base < Components::Base
       # Size-scoped so a broadcast re-render of one size (see
       # Image#broadcast_processed_update) targets only the element
       # actually showing that size -- the same image can be on-screen
-      # at different sizes on different pages (matrix-box thumbnail
+      # at different sizes on different pages (grid-box thumbnail
       # vs. image-show huge vs. edit-page medium), all sharing the
       # same default id_prefix.
       html_id: "#{@id_prefix}_#{img_id}_#{@size}",
@@ -231,29 +236,23 @@ class Components::Image::Base < Components::Base
                   context: vote_context)
   end
 
-  # Which VoteInterface surface this is -- :matrix by default (a
+  # Which VoteInterface surface this is -- :grid by default (a
   # single-image hover overlay, InteractiveImage); Carousel::Item
   # overrides to :carousel (per-slide caption, different tooltip
   # placement/container needs -- see VoteInterface#context doc).
   def vote_context
-    :matrix
+    :grid
   end
 
-  # Render original filename if applicable
+  # Original filename + id badge row. Skipped entirely when
+  # `show_filename_row` is false -- a caller rendering
+  # `Image::OriginalFilenameRow` itself elsewhere (see that class).
   def render_original_filename
-    return unless show_original_name?
+    return unless @show_filename_row && @img_instance
 
-    div { @img_instance.original_name }
-  end
-
-  # Check if original filename should be shown
-  def show_original_name?
-    return false unless @original && @img_instance &&
-                        @img_instance.original_name.present?
-
-    permission?(@img_instance) ||
-      (@img_instance.user &&
-       @img_instance.user.keep_filenames == "keep_and_show")
+    render(Components::Image::OriginalFilenameRow.new(
+             image: @img_instance, attempt: @original
+           ))
   end
 
   # Render stretched link based on link method

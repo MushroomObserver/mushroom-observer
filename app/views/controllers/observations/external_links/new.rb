@@ -2,7 +2,7 @@
 
 # Action template for `Observations::ExternalLinksController#new` —
 # the "add an external link to this observation" page. Renders
-# `ExternalLinks::Form` alongside a `Components::Matrix::Box`
+# `ExternalLinks::Form` alongside a `Components::Grid::Box`
 # observation-summary card.
 module Views::Controllers::Observations::ExternalLinks
   class New < Views::FullPageBase
@@ -18,7 +18,7 @@ module Views::Controllers::Observations::ExternalLinks
 
       Row do
         Column(xs: 12, sm: 7) { render_form }
-        Column(xs: 12, sm: 5) { render_matrix_box }
+        Column(xs: 12, sm: 5) { render_grid_box }
       end
     end
 
@@ -34,9 +34,9 @@ module Views::Controllers::Observations::ExternalLinks
              ))
     end
 
-    def render_matrix_box
+    def render_grid_box
       Row(element: :ul, class: "list-unstyled") do
-        render(::Components::Matrix::Box.new(
+        render(::Components::Grid::Box.new(
                  user: @user,
                  object: @observation.rss_log || @observation,
                  columns: Components::Column.classes_for(xs: 12)

@@ -3,7 +3,7 @@
 require("test_helper")
 
 # Tests for Views::Controllers::GlossaryTerms::Images::RemoveForm
-# — bulk-removal matrix used by glossary term edit. Inherits
+# — bulk-removal grid used by glossary term edit. Inherits
 # Superform (PUT request, CSRF + _method emitted automatically).
 module Views::Controllers::GlossaryTerms::Images
   class RemoveFormTest < ComponentTestCase
@@ -36,11 +36,12 @@ module Views::Controllers::GlossaryTerms::Images
         # Hidden sidecar carries the "no" default for unchecked state.
         assert_html(html, "input[type='hidden']" \
                           "[name='selected[#{image.id}]'][value='no']")
+        assert_includes(html, "#{:image.ti} ##{image.id}")
       end
     end
 
     # Each per-image .checkbox wrapper gets `my-0` so the default
-    # vertical margin doesn't leave visible gaps inside the MatrixBox
+    # vertical margin doesn't leave visible gaps inside the Grid::Box
     # cell.
     # rubocop:disable-next MO/NoCosmeticClassAssertion
     def test_each_checkbox_wrap_has_my_0_class
@@ -52,19 +53,19 @@ module Views::Controllers::GlossaryTerms::Images
       end
     end
 
-    def test_renders_submit_button_below_matrix
+    def test_renders_submit_button_below_grid
       html = render_form
 
       assert_html(html, "button[type='submit']")
     end
 
-    def test_renders_matrix_with_one_box_per_image
+    def test_renders_grid_with_one_box_per_image
       html = render_form
 
-      # Each MatrixBox contains the image preview + checkbox for one
+      # Each Grid::Box contains the image preview + checkbox for one
       # image.
-      assert_equal(@model.images.count, html.scan("matrix-box").count,
-                   "expected one .matrix-box per image")
+      assert_equal(@model.images.count, html.scan("grid-box").count,
+                   "expected one .grid-box per image")
     end
 
     private

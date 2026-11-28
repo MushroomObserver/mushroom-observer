@@ -28,7 +28,7 @@ module Views::Controllers::Projects::Updates
 
       render_toolbar
       PaginatedResults do
-        render_matrix
+        render_grid
       end
     end
 
@@ -100,10 +100,10 @@ module Views::Controllers::Projects::Updates
       )
     end
 
-    def render_matrix
-      render(Components::Matrix::Table.new) do
+    def render_grid
+      Grid() do
         @observations.each do |obs|
-          render(Components::Matrix::Box.new(
+          render(Components::Grid::Box.new(
                    user: @user, object: obs
                  )) do
             render(Views::Controllers::Projects::Updates::ObsFooter.new(

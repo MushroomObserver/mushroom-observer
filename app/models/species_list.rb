@@ -169,14 +169,14 @@ class SpeciesList < AbstractModel # rubocop:disable Metrics/ClassLength
       { comments: Comment.index_includes_tree },
       :interests,
       :location,
-      # Reuse the matrix-box subtree on observations so
+      # Reuse the grid-box subtree on observations so
       # `species_lists/projects` and `observations/species_lists`
       # can iterate and permission-check without lazy loads.
       # The `images` subtree mirrors `Observation.show_includes` so
       # each image's votes / license / projects / user are preloaded
       # for permission + render paths.
       { observations: [{ images: [:image_votes, :license, :projects, :user] },
-                       *Observation.matrix_box_includes] },
+                       *Observation.grid_box_includes] },
       :project_species_lists,
       # Join table for `species_list.destroy` cascade preload and
       # `observations.delete(obs)` (which iterates loaded join rows

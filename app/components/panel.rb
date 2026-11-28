@@ -73,7 +73,7 @@ class Components::Panel < Components::Base
   prop :collapse_target, _Nilable(String), default: nil
   prop :collapse_message, _Nilable(String), default: nil
   prop :expanded, _Nilable(_Boolean), default: nil
-  # Special for matrix boxes, for Bootstrap 3 "grid" effect via Stimulus:
+  # Special for grid boxes, for Bootstrap 3 "grid" effect via Stimulus:
   # Wrap thumbnail and body in .panel-sizing div, equalized per row.
   # Remove this when migrating to Bootstrap >= 4.
   prop :sizing, _Boolean, default: false
@@ -143,8 +143,7 @@ class Components::Panel < Components::Base
          target_id: @collapse_id || "",
          collapsed: !@expanded,
          class: "panel-collapse-trigger ml-3 inline-flex-center",
-         data: collapse_toggle_data,
-         aria: collapse_aria) do
+         data: collapse_toggle_data) do
       render_collapse_message
 
       Icon(type: :chevron_down, title: :open.ti, class: "active-icon",
@@ -155,16 +154,10 @@ class Components::Panel < Components::Base
 
   # For ID-based targets, omit data-target so Bootstrap reads href="#id"
   # and calls e.preventDefault() — preventing Turbo from navigating the
-  # frame. For CSS class selectors (rare, never inside Turbo frames),
+  # frame. For CSS class selectors (rare, not used inside Turbo frames),
   # data-target is required so Bootstrap can match multiple panes.
   def collapse_toggle_data
     @collapse_class ? { target: @collapse_target } : {}
-  end
-
-  def collapse_aria
-    aria = { expanded: @expanded ? "true" : "false" }
-    aria[:controls] = @collapse_id if @collapse_id.present?
-    aria
   end
 
   def render_collapse_message
@@ -176,7 +169,7 @@ class Components::Panel < Components::Base
   end
 
   def render_thumbnail_and_body
-    # Special .panel-sizing div for matrix boxes, in Bootstrap 3 only
+    # Special .panel-sizing div for grid boxes, in Bootstrap 3 only
     if @sizing
       div(class: "panel-sizing") { render_middle_sections }
     else

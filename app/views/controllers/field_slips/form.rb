@@ -6,7 +6,7 @@ module Views::Controllers::FieldSlips
   # When the field slip has no code yet, renders a minimal "enter
   # code" form that GETs to /field_slips/new. Otherwise renders the
   # full editing form with all field-slip attributes, notes, and
-  # (depending on action / context) one of the two observation-matrix
+  # (depending on action / context) one of the two observation-grid
   # sections.
   class Form < ::Components::ApplicationForm
     prop :species_list, _Nilable(String), default: nil
@@ -68,8 +68,8 @@ module Views::Controllers::FieldSlips
     def render_main_form
       render(Components::Form::Errors.new(model: model))
       # Width-cap the texty fields to a comfortable reading width
-      # (`.container-text`), but keep the observation matrix full-
-      # width. Both must live inside the same `<form>` so the matrix
+      # (`.container-text`), but keep the observation grid full-
+      # width. Both must live inside the same `<form>` so the grid
       # submits with the rest — hence the in-form wrap rather than a
       # page-level `container_class(:text)`.
       #
@@ -196,48 +196,48 @@ module Views::Controllers::FieldSlips
       submit(:field_slip_create_obs.t, class: "my-3")
     end
 
-    # --- Observation matrix section ---
+    # --- Observation grid section ---
 
     def render_observations_section
       if new_record? && @recent_observations.any?
         div(class: "clearfix")
-        render_new_action_matrix
+        render_new_action_grid
       elsif !new_record?
         div(class: "clearfix")
-        render_edit_action_matrices
+        render_edit_action_grids
       end
     end
 
-    # New action: one matrix of recent obs, all unchecked, plus
+    # New action: one grid of recent obs, all unchecked, plus
     # "Save with Selected Observations" submit.
-    def render_new_action_matrix
+    def render_new_action_grid
       div(class: "mt-5") do
         strong { append_colon(:field_slip_select_observations.t) }
-        render_observation_matrix(@recent_observations,
-                                  checked_ids: [],
-                                  primary_id: nil)
+        render_observation_grid(@recent_observations,
+                                checked_ids: [],
+                                primary_id: nil)
         submit(:field_slip_save_with_observations.t,
                class: "mt-3 mb-5")
       end
     end
 
-    # Edit action: a matrix of current obs (checked) and a matrix of
+    # Edit action: a grid of current obs (checked) and a grid of
     # candidate obs (unchecked).
-    def render_edit_action_matrices
+    def render_edit_action_grids
       div(class: "mt-5", data: { controller: "field-slip-form" }) do
         current = current_observations
         primary_id = current_primary_id(current)
         if current.any?
           strong { append_colon(:observations.ti) }
-          render_observation_matrix(current,
-                                    checked_ids: current.map(&:id),
-                                    primary_id: primary_id)
+          render_observation_grid(current,
+                                  checked_ids: current.map(&:id),
+                                  primary_id: primary_id)
         end
         if @recent_observations.any?
           strong { append_colon(:field_slip_select_observations.t) }
-          render_observation_matrix(@recent_observations,
-                                    checked_ids: [],
-                                    primary_id: primary_id)
+          render_observation_grid(@recent_observations,
+                                  checked_ids: [],
+                                  primary_id: primary_id)
         end
       end
     end
@@ -255,8 +255,8 @@ module Views::Controllers::FieldSlips
       current.one? ? current.first&.id : nil
     end
 
-    def render_observation_matrix(observations, checked_ids:, primary_id:)
-      # FieldSlip submits matrix params as flat `observation_ids[]`
+    def render_observation_grid(observations, checked_ids:, primary_id:)
+      # FieldSlip submits grid params as flat `observation_ids[]`
       # and namespaced `field_slip[primary_observation_id]`.
       # FieldSlip doesn't have an `observation_ids=`
       # accessor (the join is via the occurrence), so we drive both
@@ -265,21 +265,21 @@ module Views::Controllers::FieldSlips
       # `value:` option, no Superform model binding.
       @checked_ids = checked_ids
       @primary_id = primary_id
-      Row(element: :ul, class: "list-unstyled mt-3", data: matrix_data) do
+      Row(element: :ul, class: "list-unstyled mt-3", data: grid_data) do
         observations.each { |obs| render_observation_row(obs) }
       end
     end
 
-    def matrix_data
+    def grid_data
       {
-        controller: "matrix-table field-slip-form",
-        action: "resize@window->matrix-table#rearrange"
+        controller: "grid-table field-slip-form",
+        action: "resize@window->grid-table#rearrange"
       }
     end
 
     def render_observation_row(obs)
-      render(Components::Matrix::Box.new(user: @user, object: obs,
-                                         votes: false)) do
+      render(Components::Grid::Box.new(user: @user, object: obs,
+                                       votes: false)) do
         render_include_checkbox(obs)
         render_primary_radio(obs)
         render_field_slip_link(obs.field_slip) if obs.field_slip

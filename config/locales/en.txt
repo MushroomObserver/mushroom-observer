@@ -1642,17 +1642,13 @@
   image_file_name: File name
   image_file_size: File size
 
-  # account/profile/images/reuse
-  image_reuse_all_users: Include other users' images.
-  image_reuse_just_yours: Only show your images.
-
-  # observations/images/edit
-
   # observations/images/remove
   image_remove_remove: Remove
   image_remove_title: Remove Images from [name]
 
-  # observations/images/reuse
+  # images/reuse
+  image_reuse_all_users: All images
+  image_reuse_just_yours: My images
   image_reuse_on_reflection_companion_created: That observation is a read-only reflection of its imported source, so Mushroom Observer created a linked [:companion_observation] for the image. The two are grouped as one occurrence for the same specimen.
   image_reuse_on_reflection_companion_existing: That observation is a read-only reflection of its imported source, so the image goes on its linked [:companion_observation] for the same specimen.
   image_reuse_title: Reuse Image for [name]
@@ -1996,14 +1992,14 @@
 
   # admin/excluded_inat_users
   excluded_inat_users_title: Excluded iNat Users
-  excluded_inat_users_help: "iNaturalist users without an MO account who have opted out of having their data included on MO. Imports bring in only the facts of observations they posted: no images and no notes. Someone with an MO account opts out on their profile instead."
-  excluded_inat_users_none_yet: No excluded iNaturalist users yet.
-  excluded_inat_user_login: iNaturalist login
+  excluded_inat_users_help: "iNat users without an MO account who have opted out of having their data included on MO. Imports bring in only the facts of observations they posted: no images and no notes. Someone with an MO account opts out on their profile instead."
+  excluded_inat_users_none_yet: No excluded iNat users yet.
+  excluded_inat_user_login: iNat login
   excluded_inat_user_reason: Reason (optional)
   excluded_inat_user_added_by: Added
   excluded_inat_user_delete_content: Delete content already on MO...
-  excluded_inat_user_added: "Excluded iNaturalist user [login]."
-  excluded_inat_user_removed: "Removed [login] from the excluded iNaturalist users."
+  excluded_inat_user_added: "Excluded iNat user [login]."
+  excluded_inat_user_removed: "Removed [login] from the excluded iNat users."
   excluded_inat_user_has_account: "belongs to an MO user, who opts out on their profile"
 
   # account/reverify
@@ -2777,7 +2773,7 @@
   occurrence_multiple_existing: "Cannot combine observations from multiple existing occurrences (IDs: [ids])"
   occurrence_observations_max: "must have at most [max] observations"
   occurrence_primary_observation_must_belong: must belong to this occurrence
-  matrix_box_occurrence: See matching observations
+  grid_box_occurrence: See matching observations
   naming_see_matching_observations_reasons: See Matching Observations to Edit Other Reasons
   show_observation_add_matching_observations: Add Matching Observations
   show_observation_matching_observations: Matching Observations
@@ -2827,18 +2823,21 @@
   project_sites_tab: External Sites
   project_sites_holdings: "[linked] of this project's [observations] observations are linked to [site], [imported] of them imported by Mushroom Observer."
   project_sites_imports_not_implemented: "[site] imports not yet implemented."
-  project_sites_remote_project: iNaturalist project
+  project_sites_remote_project: iNat project
   project_sites_remote_project_help: An iNat project url, name, or id. Give its name, the number in its address, the address of its page, or the address of an observation search naming it. Mushroom Observer stores the id, and refuses a value naming more than one project.
   project_sites_clear_remote_project: Clear this project
   project_sites_candidates: '[count] not yet imported. Click "Save" to update.'
-  project_sites_unbounded: Too many observations to import. Give an iNaturalist project, or follow this project's constraints.
+  project_sites_unbounded: Too many observations to import. Give an iNat project, or follow this project's constraints.
   project_sites_over_limit: "That is more than this project's import limit of [limit]."
-  project_sites_unresolved_names: "Target names iNaturalist does not know, left out of the search: [targets]"
-  project_sites_unresolved_locations: "Target locations iNaturalist does not know, left out of the search: [targets]"
+  project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
+  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
+  project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"
+  project_sites_look_up_targets: Look up targets on iNat
+  project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
   project_sites_no_constraints: No project constraints. Add target names, locations, or dates to enable.
   project_sites_use_constraints: Follow this project's constraints
   project_sites_use_constraints_help: A project's constraints are its target names, its target locations, the area of its location, and its dates. Whichever of those the project sets are applied; a project that sets none constrains nothing.
-  project_sites_importing: Automatically import matching observations into this project
+  project_sites_importing: Enable imports
   project_sites_import_limit: Import limit
   project_sites_import_limit_help: The most observations Mushroom Observer will ever import into this project.
   project_site_updated: External site settings saved.
@@ -2847,8 +2846,8 @@
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
   project_import_start: "iNat Update"
-  project_site_inat_project_unknown: "'[project]' does not name an iNaturalist project."
-  project_site_inat_project_ambiguous: "'[project]' names more than one iNaturalist project. Use its id or the address of its page instead."
+  project_site_inat_project_unknown: "'[project]' does not name an iNat project."
+  project_site_inat_project_ambiguous: "'[project]' names more than one iNat project. Use its id or the address of its page instead."
 
   # Project Target Names
   project_target_name_add: Add
@@ -3019,6 +3018,8 @@
   inat_import_consent_project: "(Required) I consent to importing these iNaturalist observations into Mushroom Observer. My default Mushroom Observer license will be applied to any unlicensed images of mine. For other observers, only content carrying a license Mushroom Observer can accept is imported. Other content must be accessed on the iNaturalist website."
   inat_import_project_scope: "The iNaturalist observations matching [project], as its External Sites settings describe them."
   inat_import_project_targets_unresolved: "iNaturalist does not recognize [targets], so this import would cover every fungus in the project's area and dates instead. Correct the target names before importing."
+  inat_import_project_targets_unchecked: "[count] of this project's target names and locations not yet looked up on iNat. MO is looking them up now. Try again in a few minutes."
+  inat_import_project_taxa_not_importable: "MO could not confirm that all of this project's target taxa on iNat are fungi or slime molds, so it did not start the import. Try again in a few minutes. If this happens again, check the project's target names."
   inat_consent_required: Your consent is required to import iNat observations. Please check the checkbox to give your consent.
   inat_username: iNat Username (mandatory)
   runtime_illegal_inat_id: iNat observation IDs can contain only numbers, letters, commas, and whitespace
@@ -3562,8 +3563,8 @@
   email_subject_inat_import_digest: "[count] new iNaturalist [:observations] matching your interests"
   email_subject_name_merge_digest: "[old] merged into [new]"
   email_subject_content_purge: "[count] images removed from records you created on Mushroom Observer"
-  email_subject_project_alert_find: "New [:observations] of [name] on [site]"
-  email_subject_project_alert_find_one: "New [:observation] of [name] on [site]"
+  email_subject_project_alert_new: "New [:observations] of [name] on [site]"
+  email_subject_project_alert_new_one: "New [:observation] of [name] on [site]"
   email_subject_project_alert_activity: "Other activity on [:observations] of [name] at [site]"
   email_subject_project_alert_activity_one: "Other activity on an [:observation] of [name] at [site]"
   email_subject_name_tracker_approval: Research Request Emails Approved for [name]
@@ -3639,8 +3640,8 @@
   email_name_change_request: "User wants to change Name having dependents:\n\nuser : [user]\nold name : [old_name]\nnew name : [new_name]\nshow url : [show_url]\nedit url : [edit_url]\nnotes : [notes]"
   email_name_proposal_intro: "h2. *Name Proposal*\n\nA name was proposed for observation #[id]:"
   email_inat_import_digest_intro: "h2. *iNaturalist Import*\n\nA recent import from iNaturalist added [count] [:observations] matching names you follow:"
-  email_project_alert_find_intro: "h2. *New observations of [name]*\n\n[site] has [count] new [:observations] matching a [:project] you are watching:"
-  email_project_alert_find_intro_one: "h2. *New observation of [name]*\n\n[site] has [count] new [:observation] matching a [:project] you are watching:"
+  email_project_alert_new_intro: "h2. *New observations of [name]*\n\n[site] has [count] new [:observations] matching a [:project] you are watching:"
+  email_project_alert_new_intro_one: "h2. *New observation of [name]*\n\n[site] has [count] new [:observation] matching a [:project] you are watching:"
   email_project_alert_activity_intro: "h2. *Other activity on observations of [name]*\n\n[site] has new activity on [count] [:observations] matching a [:project] you are watching:"
   email_project_alert_activity_intro_one: "h2. *Other activity on an observation of [name]*\n\n[site] has new activity on [count] [:observation] matching a [:project] you are watching:"
   email_project_alert_row: "[name], observed [date], in [projects]:"

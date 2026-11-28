@@ -4,6 +4,7 @@ require("test_helper")
 
 # The alert half of the iNaturalist cycle (#5416).
 class Inat::AlertScannerTest < UnitTestCase
+  include ActiveJob::TestHelper
   include InatStubHelpers
 
   # The rare-fungi fixture is the shape alerting is for: target names
@@ -18,6 +19,7 @@ class Inat::AlertScannerTest < UnitTestCase
     @burbank = locations(:burbank)
     stub_taxon_lookups
     stub_place_lookups
+    save_inat_lookups(@project)
   end
 
   def stub_taxon_lookups
@@ -25,7 +27,7 @@ class Inat::AlertScannerTest < UnitTestCase
       to_return(lambda { |request|
         name = CGI.unescape(request.uri.query.to_s[/q=([^&]*)/, 1].to_s)
         { status: 200,
-          body: { results: [{ id: taxon_id_for(name), name: name }] }.to_json }
+          body: { results: [fungal_taxon(taxon_id_for(name), name)] }.to_json }
       })
   end
 
@@ -83,6 +85,27 @@ class Inat::AlertScannerTest < UnitTestCase
     assert_not_requested(:get, inat_api_matcher("observations"))
   end
 
+  # A cycle watches the targets with a saved lookup and queues the
+  # lookups for the rest, rather than asking iNat itself.
+  def test_targets_with_no_saved_lookup_are_queued_for_lookup
+    Rails.cache.clear
+    alerting_row
+    WebMock.reset_executed_requests!
+
+    assert_empty(scan, "With no saved lookup there is nothing to watch")
+    assert_enqueued_with(job: InatTargetLookupJob, args: [@project])
+    assert_not_requested(:get, inat_api_matcher("taxa"))
+  end
+
+  def test_a_cycle_with_every_lookup_saved_queues_none
+    alerting_row
+    stub_observations([])
+
+    scan
+
+    assert_no_enqueued_jobs(only: InatTargetLookupJob)
+  end
+
   # Alerting is opt-in, so a project nobody subscribed to asks iNat
   # nothing and mails no one.
   def test_a_project_with_no_recipients_sends_nothing
@@ -126,8 +149,9 @@ class Inat::AlertScannerTest < UnitTestCase
     assert_equal(@coprinus.text_name, alert.target_name)
   end
 
-  # A temporary code applied to a find is what the coordinators
-  # confirm by hand, so it alerts even though the project watches no
+  # A temporary code applied to an observation a project holds is
+  # what the coordinators confirm by hand, so it alerts even though
+  # the project watches no
   # such name -- the row says it is untracked rather than adding it
   # (#5705).
   def test_an_untracked_identification_alerts_as_activity
@@ -150,7 +174,7 @@ class Inat::AlertScannerTest < UnitTestCase
   end
 
   # A confirming identification on an observation the project has
-  # already been told about is activity, not a find (#5677).
+  # already been told about is activity, not news (#5677).
   def test_a_later_identification_is_other_activity
     alerting_row
     stub_observations([observation])
@@ -163,6 +187,26 @@ class Inat::AlertScannerTest < UnitTestCase
 
     assert_equal(ProjectAlert::OTHER_ACTIVITY, alert.kind)
     assert_equal("12345", alert.remote_observation_id)
+  end
+
+  # An observation a project already holds was surfaced to it when it
+  # was added, so an edit on iNaturalist is activity on it rather than
+  # new -- whichever source wrote the row saying the project knows
+  # about it.
+  def test_an_observation_mo_already_holds_alerts_as_activity
+    alerting_row
+    held = observations(:coprinus_comatus_obs)
+    ExternalLink.create!(user: @recipient, target: held,
+                         external_site: @site, external_id: "12345")
+    ProjectAlert.record_local(project: @project, observation: held,
+                              target: held, proposal: { name: "Coprinus" },
+                              target_name: @coprinus.text_name)
+    stub_observations([observation])
+
+    alert = scan.values.first.first
+
+    assert_equal(ProjectAlert::OTHER_ACTIVITY, alert.kind)
+    assert_equal(@coprinus.text_name, alert.target_name)
   end
 
   # The row is what says a project has been told, so a later edit to
@@ -205,7 +249,7 @@ class Inat::AlertScannerTest < UnitTestCase
   end
 
   # iNat withholds the point for an obscured observation, and a rare
-  # find is the case where an admin most wants to hear.
+  # species is the case where an admin most wants to hear.
   def test_an_observation_without_coordinates_alerts
     alerting_row
     stub_observations([observation("location" => nil)])

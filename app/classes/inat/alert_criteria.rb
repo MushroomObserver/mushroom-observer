@@ -18,7 +18,8 @@ class Inat
       ProjectExternalSite.where(external_site: site,
                                 project: Project.alerting).
         includes(project: [:target_names, :target_locations, :location]).
-        map { |row| new(row) }.select(&:qualified?)
+        map { |row| new(row) }.
+        each(&:look_up_missing_targets).select(&:qualified?)
     end
 
     attr_reader :project_site, :project
@@ -37,6 +38,11 @@ class Inat
       @taxon_ids ||= target_taxa.keys
     end
 
+    # Queue targets which lack a saved iNat lookup.
+    def look_up_missing_targets
+      InatTargetLookupJob.perform_later(project) unless mapper.complete?
+    end
+
     # The identification this project would be told about: a current
     # one naming a taxon it watches, or anything below one. The newest
     # wins when there are several, since that is what the observation
@@ -51,8 +57,9 @@ class Inat
     # told about: the newest current identification, whatever it
     # names. A name a project does not watch is the case the
     # coordinators asked to hear about -- a temporary code applied to
-    # a find, which they confirm by hand -- and a find still needs a
-    # watched name, which `alertable_identification` answers.
+    # an observation it holds, which they confirm by hand -- and a new
+    # observation still needs a watched name, which
+    # `alertable_identification` answers.
     def activity_identification(candidate)
       candidate.current_identifications.max_by { |ident| ident[:id].to_i }
     end
@@ -79,7 +86,11 @@ class Inat
     private
 
     def target_taxa
-      @target_taxa ||= Inat::ConstraintMapper.new(project).target_taxa
+      @target_taxa ||= mapper.target_taxa
+    end
+
+    def mapper
+      @mapper ||= Inat::ConstraintMapper.new(project)
     end
 
     # The watched taxon the identification sits at or under. The
@@ -102,7 +113,7 @@ class Inat
     end
 
     # An observation iNat gives no point for still belongs: it
-    # withholds the point for a private observation, and a rare find
+    # withholds the point for a private observation, and a rare one
     # is the case where an admin most wants to hear. The preview
     # counts it too, for the same reason. An obscured observation
     # does carry a point and is matched on it.
