@@ -140,9 +140,10 @@ module Projects
       make_admin("dick")
       get(:index, params: { project_id: project.id })
 
-      # `.t` curls the quotes, so match the part that has none.
+      # `.t` curls the apostrophe in "project's", so match the part
+      # that has none.
       assert_select("#project_site_#{@inat.id}",
-                    text: /238 not yet imported/)
+                    text: /238 observations on iNat match/)
       assert_no_enqueued_jobs(only: InatTargetLookupJob)
     end
 
