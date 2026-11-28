@@ -92,8 +92,8 @@ class Inat
     end
 
     # The taxon iNat holds under this id, or nil when it holds none and
-    # when it did not answer. A caller adopting the name wants the rank
-    # with it, so this is the whole taxon rather than its name.
+    # when it did not answer. Callers want more than the name -- the
+    # rank, the ancestry -- so this hands back the whole taxon.
     def taxon(inat_id)
       inat_results("taxa/#{inat_id}")&.first
     end
@@ -122,7 +122,7 @@ class Inat
     end
 
     # A split leaves several outputs and no single replacement, which
-    # is not something to adopt on a project's behalf.
+    # is not something to follow on a project's behalf.
     def replacement_for(taxon)
       ids = taxon["current_synonymous_taxon_ids"]
       return nil unless ids.is_a?(Array) && ids.one?

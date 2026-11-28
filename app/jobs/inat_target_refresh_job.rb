@@ -10,9 +10,12 @@
 # taxon itself is what catches that, since the search that found the id
 # returns the deactivated taxon under its former name.
 #
-# A target whose id has moved gets the replacement's name added to every
-# project targeting it, beside the name already there, and the poll's
-# window reopened back to when the row was last confirmed.
+# A target whose id has moved keeps a current id -- the poll follows the
+# replacement, and the window reopens back to when the row was last
+# confirmed -- and the move is reported for review. MO's names are left
+# alone: what iNaturalist did is a taxonomy question, and answering it
+# means synonymizing and deprecating names, not something a nightly job
+# settles by minting one.
 #
 # Paced at one lookup a second on the inat_lookups queue, which has one
 # worker thread (config/queue.yml), so the pace holds and this stays off
@@ -82,44 +85,36 @@ class InatTargetRefreshJob < ApplicationJob
   end
 
   # iNat deactivated the taxon. A single replacement is followed; a
-  # split leaves several outputs and no answer to adopt, so the lookup
-  # becomes a miss and the next run asks by name.
+  # split leaves several outputs and no single replacement, so the
+  # lookup becomes a miss and the next run asks by name.
   def follow(row, name, confirmation)
     replacement = confirmation.replacement_id
     return save(row, name, false) unless replacement
 
     since = row.checked_at
-    adopt(name, replacement)
-    @moved << "#{name.text_name} (#{row.inat_id} -> #{replacement})"
+    @moved << move_description(row, name, replacement)
     save(row, name, replacement)
     back_scan(replacement, since)
   end
 
-  # The replacement's name joins every project that targets the old one.
-  # The old target stays: `Project#remove_target_name` would pull the
-  # project's matching observations out with it, and it is the spelling a
-  # coordinator entered.
-  def adopt(old_name, replacement_id)
-    mo_name = mo_name_for(@search.taxon(replacement_id))
-    return alert_no_adoption(old_name, replacement_id) unless mo_name
-
-    projects_targeting(old_name).each do |project|
-      project.add_target_name(mo_name)
-    end
+  # What a reviewer needs to judge one move: which target, which ids,
+  # and whether MO's taxonomy already says the two names are one thing.
+  def move_description(row, name, replacement_id)
+    inat_name = @search.taxon(replacement_id)&.dig("name")
+    named = inat_name.present? ? ", #{inat_name}" : ""
+    "#{name.text_name} (#{row.inat_id} -> #{replacement_id}#{named}): " \
+      "#{mo_standing(name, inat_name)}"
   end
 
-  def mo_name_for(taxon)
-    return nil unless taxon
+  def mo_standing(name, inat_name)
+    return "iNaturalist did not name the replacement" if inat_name.blank?
 
-    params = Inat::Taxon.new(taxon.deep_symbolize_keys).mo_name_params
-    return nil if params[:name].blank?
+    mo_name = Name.find_by(text_name: inat_name)
+    return "MO has no Name #{inat_name.inspect}" unless mo_name
+    return "MO holds the two as synonyms" if
+      mo_name.synonym_id && mo_name.synonym_id == name.synonym_id
 
-    Name.create_with_trusted_rank(User.admin, params[:name], params[:rank])
-  end
-
-  def projects_targeting(name)
-    Project.joins(:project_target_names).
-      where(project_target_names: { name_id: name.id })
+    "MO holds #{inat_name.inspect}, not synonymous with the target"
   end
 
   # Re-reading observations costs nothing: the alert ledger's unique
@@ -147,19 +142,14 @@ class InatTargetRefreshJob < ApplicationJob
     row.update!(checked_at: Time.zone.now)
   end
 
-  def alert_no_adoption(old_name, replacement_id)
-    alert("iNaturalist moved #{old_name.text_name.inspect} to taxon " \
-          "#{replacement_id}, which has no MO Name and could not be " \
-          "created. The id is saved; the name was not added as a target.")
-  end
-
   def report
     log("InatTargetRefreshJob: #{@confirmed} lookup(s) re-confirmed, " \
         "#{@moved.size} moved")
     return if @moved.empty?
 
-    alert("iNaturalist moved #{@moved.size} target taxon id(s), and the " \
-          "replacement name(s) joined the projects targeting them: " \
+    alert("iNaturalist moved #{@moved.size} target taxon id(s). The saved " \
+          "ids point at the replacements now, so the poll follows them. " \
+          "MO's names are untouched and may want review: " \
           "#{@moved.join("; ")}")
   end
 end

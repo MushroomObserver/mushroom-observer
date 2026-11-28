@@ -56,21 +56,33 @@ class InatTargetRefreshJobTest < ActiveJob::TestCase
     assert_equal(REPLACEMENT, row.reload.inat_id)
   end
 
-  def test_the_replacement_name_joins_the_project_beside_the_old_one
+  # Following a swap is a taxonomy question -- synonymizing the two
+  # names and deprecating one is reviewed work -- so the job reports
+  # the move and writes no Name and no target.
+  def test_a_move_is_reported_and_mo_names_are_left_alone
+    stale_row(@name, SWAPPED)
+    stub_swap
+    names = Name.count
+    targets = @project.target_names.map(&:id).sort
+
+    raised = perform_capturing_alerts.join(" ")
+
+    assert_equal(names, Name.count)
+    assert_equal(targets, @project.reload.target_names.map(&:id).sort)
+    assert_match(/#{SWAPPED} -> #{REPLACEMENT}/o, raised)
+    assert_match(/Collybia nuda/, raised)
+  end
+
+  # What MO holds for the replacement is the part a reviewer acts on.
+  def test_a_move_reports_what_mo_holds_for_the_replacement
     stale_row(@name, SWAPPED)
     stub_swap
 
-    InatTargetRefreshJob.perform_now
-
-    adopted = Name.find_by(text_name: "Collybia nuda")
-
-    assert_not_nil(adopted, "the replacement's name should have been created")
-    assert_includes(@project.reload.target_names, adopted)
-    assert_includes(@project.target_names, @name,
-                    "the spelling a coordinator entered should stay")
+    assert_match(/MO has no Name "Collybia nuda"/,
+                 perform_capturing_alerts.join(" "))
   end
 
-  # A split leaves no single answer to adopt.
+  # A split leaves no single replacement to follow.
   def test_a_split_taxon_becomes_a_miss
     row = stale_row(@name, SWAPPED)
     stub_taxon_record(SWAPPED, is_active: false,
@@ -79,21 +91,20 @@ class InatTargetRefreshJobTest < ActiveJob::TestCase
     InatTargetRefreshJob.perform_now
 
     assert_nil(row.reload.inat_id)
-    assert_not_includes(@project.reload.target_names.map(&:text_name),
-                        "Collybia nuda")
   end
 
-  def test_a_replacement_with_no_usable_name_is_reported_and_the_id_saved
+  def test_a_replacement_inat_does_not_name_is_still_followed
     row = stale_row(@name, SWAPPED)
     stub_taxon_record(SWAPPED, is_active: false,
                                current_synonymous_taxon_ids: [REPLACEMENT])
     stub_request(:get, inat_api_matcher("taxa/#{REPLACEMENT}")).
       to_return(status: 200, body: { results: [] }.to_json)
 
-    InatTargetRefreshJob.perform_now
+    raised = perform_capturing_alerts.join(" ")
 
     assert_equal(REPLACEMENT, row.reload.inat_id,
                  "the id is the half that fixes the poll")
+    assert_match(/did not name the replacement/, raised)
   end
 
   # ---- re-asking a miss --------------------------------------------------
@@ -162,6 +173,16 @@ class InatTargetRefreshJobTest < ActiveJob::TestCase
   end
 
   private
+
+  # The job's alerts, which reach Slack in production and the job log
+  # everywhere else. Same shape as InatAlertCycleJobTest uses.
+  def perform_capturing_alerts
+    raised = []
+    job = InatTargetRefreshJob.new
+    job.define_singleton_method(:alert) { |message, **| raised << message }
+    job.perform_now
+    raised
+  end
 
   def stale_row(target, answer)
     row = InatTargetLookup.record(
