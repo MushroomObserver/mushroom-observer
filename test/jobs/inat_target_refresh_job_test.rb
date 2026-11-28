@@ -73,12 +73,30 @@ class InatTargetRefreshJobTest < ActiveJob::TestCase
     assert_match(/Collybia nuda/, raised)
   end
 
-  # What MO holds for the replacement is the part a reviewer acts on.
-  def test_a_move_reports_what_mo_holds_for_the_replacement
+  # Three answers, because they call for three different things: MO
+  # already tracks the replacement, MO has nothing to track under it,
+  # or MO holds it where the project's targets do not reach.
+  def test_a_move_to_a_name_mo_does_not_hold_says_so
     stale_row(@name, SWAPPED)
     stub_swap
 
-    assert_match(/MO has no Name "Collybia nuda"/,
+    assert_match(/no MO Name "Collybia nuda"/,
+                 perform_capturing_alerts.join(" "))
+  end
+
+  def test_a_move_inside_the_targets_synonyms_reads_as_tracked
+    target = names(:lactarius_alpinus)
+    stale_row(target, SWAPPED)
+    stub_move_to(names(:lactarius_alpigenes).text_name)
+
+    assert_match(/MO tracks both/, perform_capturing_alerts.join(" "))
+  end
+
+  def test_a_move_outside_the_targets_synonyms_reads_as_untracked
+    stale_row(@name, SWAPPED)
+    stub_move_to(@other.text_name)
+
+    assert_match(/outside the target's synonyms/,
                  perform_capturing_alerts.join(" "))
   end
 
@@ -193,9 +211,13 @@ class InatTargetRefreshJobTest < ActiveJob::TestCase
   end
 
   def stub_swap
+    stub_move_to("Collybia nuda")
+  end
+
+  def stub_move_to(inat_name)
     stub_taxon_record(SWAPPED, is_active: false,
                                current_synonymous_taxon_ids: [REPLACEMENT])
-    stub_taxon_record(REPLACEMENT, is_active: true, name: "Collybia nuda")
+    stub_taxon_record(REPLACEMENT, is_active: true, name: inat_name)
   end
 
   # One taxon as `GET /taxa/:id` returns it.

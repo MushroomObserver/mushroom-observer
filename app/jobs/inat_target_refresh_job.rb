@@ -97,24 +97,28 @@ class InatTargetRefreshJob < ApplicationJob
     back_scan(replacement, since)
   end
 
-  # What a reviewer needs to judge one move: which target, which ids,
-  # and whether MO's taxonomy already says the two names are one thing.
   def move_description(row, name, replacement_id)
     inat_name = @search.taxon(replacement_id)&.dig("name")
-    named = inat_name.present? ? ", #{inat_name}" : ""
-    "#{name.text_name} (#{row.inat_id} -> #{replacement_id}#{named}): " \
-      "#{mo_standing(name, inat_name)}"
+    named = inat_name.presence || "taxon #{replacement_id}"
+    "#{name.text_name} -> #{named} (#{row.inat_id} -> " \
+      "#{replacement_id}): #{tracking_note(name, inat_name)}"
   end
 
-  def mo_standing(name, inat_name)
+  # What the move means for what a project tracks. iNaturalist's side
+  # follows the replacement id by itself. MO's side matches the
+  # target's synonym group, which is MO's taxonomy to settle, so the
+  # three answers call for three different things from a human.
+  def tracking_note(name, inat_name)
     return "iNaturalist did not name the replacement" if inat_name.blank?
 
     mo_name = Name.find_by(text_name: inat_name)
-    return "MO has no Name #{inat_name.inspect}" unless mo_name
-    return "MO holds the two as synonyms" if
+    return "no MO Name #{inat_name.inspect} for MO to track yet" unless
+      mo_name
+    return "MO tracks both, holding them as synonyms" if
       mo_name.synonym_id && mo_name.synonym_id == name.synonym_id
 
-    "MO holds #{inat_name.inspect}, not synonymous with the target"
+    "MO holds #{inat_name.inspect} outside the target's synonyms, so " \
+      "MO observations under it are untracked"
   end
 
   # Re-reading observations costs nothing: the alert ledger's unique
@@ -147,9 +151,10 @@ class InatTargetRefreshJob < ApplicationJob
         "#{@moved.size} moved")
     return if @moved.empty?
 
-    alert("iNaturalist moved #{@moved.size} target taxon id(s). The saved " \
-          "ids point at the replacements now, so the poll follows them. " \
-          "MO's names are untouched and may want review: " \
+    alert("iNaturalist renamed #{@moved.size} target taxon(s). Each " \
+          "project goes on hearing about the replacement from " \
+          "iNaturalist. Whether MO matches observations under the new " \
+          "name is MO's taxonomy, and says what is left to do: " \
           "#{@moved.join("; ")}")
   end
 end
