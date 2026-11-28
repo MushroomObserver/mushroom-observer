@@ -151,10 +151,8 @@ class InatTargetRefreshJob < ApplicationJob
         "#{@moved.size} moved")
     return if @moved.empty?
 
-    alert("iNaturalist renamed #{@moved.size} target taxon(s). Each " \
-          "project goes on hearing about the replacement from " \
-          "iNaturalist. Whether MO matches observations under the new " \
-          "name is MO's taxonomy, and says what is left to do: " \
-          "#{@moved.join("; ")}")
+    alert("iNaturalist renamed #{@moved.size} target " \
+          "#{"taxon".pluralize(@moved.size)}. Alerts continue, now for " \
+          "the replacement: #{@moved.join("; ")}")
   end
 end
