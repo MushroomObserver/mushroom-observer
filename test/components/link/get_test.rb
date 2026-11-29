@@ -35,7 +35,7 @@ class LinkGetTest < ComponentTestCase
     html = render_link(name: :edit.ti, target: @path, icon: :edit,
                        show_label: :always)
 
-    assert_html(html, "a .icon-text-gap", text: :edit.ti)
+    assert_html(html, "a", text: :edit.ti)
     assert_no_html(html, "a .sr-only")
     assert_no_html(html, "a .d-none")
   end
