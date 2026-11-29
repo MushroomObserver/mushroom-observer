@@ -151,22 +151,18 @@ module Views::Controllers::Account::APIKeys
       end
     end
 
-    # Rendered as a real `<a href=/new>` link so it gracefully
-    # falls back to the standalone create page when JS is
-    # disabled. With JS, Bootstrap collapse.js intercepts the
-    # click via `data-toggle="collapse"` and prevents the
-    # default navigation.
+    # fallback_href: makes Button::CollapseToggle delegate to
+    # Link::CollapseToggle, so this falls back to an `<a href=/new>`
+    # link when JS is disabled. With JS, Bootstrap collapse.js
+    # intercepts the click via `data-toggle="collapse"` and prevents
+    # the default navigation.
     def render_new_button
-      # rubocop:disable MO/NoLinkStyledAsButton -- fallback_href needs
-      # an <a>; Button::CollapseToggle has no such fallback.
-      Link(type: :collapse_toggle,
-           target_id: "new_key_form_container",
-           fallback_href: new_account_api_key_path,
-           closed_text: :account_api_keys_create_button.l,
-           button: :default,
-           id: "new_key_button",
-           data: { parent: "#new_key_row" })
-      # rubocop:enable MO/NoLinkStyledAsButton
+      Button(type: :collapse_toggle,
+             target_id: "new_key_form_container",
+             fallback_href: new_account_api_key_path,
+             closed_text: :account_api_keys_create_button.l,
+             id: "new_key_button",
+             data: { parent: "#new_key_row" })
     end
 
     def render_new_form

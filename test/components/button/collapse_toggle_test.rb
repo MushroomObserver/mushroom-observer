@@ -103,6 +103,24 @@ class CollapseToggleButtonTest < ComponentTestCase
     assert_no_html(html, "button span")
   end
 
+  # fallback_href: needs a navigable element -- delegates to
+  # Link::CollapseToggle instead of rendering a <button>.
+  def test_fallback_href_delegates_to_link_and_renders_an_anchor
+    html = render_it(fallback_href: "/things/new")
+
+    assert_html(html, "a[href='/things/new'][data-toggle='collapse']")
+    assert_no_html(html, "button")
+  end
+
+  # variant: (this family's color/frame kwarg) still reaches the
+  # delegated Link::CollapseToggle, as that component's button: name.
+  # rubocop:disable-next MO/NoCosmeticClassAssertion
+  def test_fallback_href_delegation_forwards_variant_as_button
+    html = render_it(fallback_href: "/things/new", variant: :outline)
+
+    assert_html(html, "a.btn.btn-outline-default")
+  end
+
   def test_yields_block_content
     html = render(
       Class.new(Components::Base) do
