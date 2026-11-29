@@ -570,12 +570,14 @@
   next_object: "[:next.ti] [TYPE]"
   okay: okay
   open: open
+  or: or
   pattern: pattern
   # reload a form
   prev_object: "[:prev.ti] [TYPE]"
   reload: reload
   # remove an image from an observation, or an observation from a project
   remove: remove
+  remove_photo: Remove photo
   save: save
   save_changes: save changes
   save_edits: save edits
@@ -594,6 +596,9 @@
   updating: updating
   # upload an image or checklist
   upload: upload
+  upload_photo: Upload photo
+  upload_new_photo: Upload new photo
+  reuse_photo: Reuse photo
   use: use
   record: record
   identify: identify
@@ -1954,10 +1959,6 @@
   profile_notes: About yourself
   profile_location: Primary location
   profile_mailing_address: Mailing Address for Collections
-  profile_image_create: Upload photo
-  profile_image_change: Upload new photo
-  profile_image_remove: "(Remove photo.)"
-  profile_image_reuse: "(Reuse another photo.)"
   image_copyright_holder: Copyright holder and license for this image
   image_copyright_warning: Please only upload an image that you created or which you own the copyright of.
   profile_danger_zone: Danger Zone
@@ -2186,7 +2187,6 @@
   show_observation_on_site: On [site]
   show_observation_shared_with_tooltip: Show this observation on [site]
   show_observation_no_images: No images
-  show_observation_reuse_image: Reuse Image
   show_observation_add_images: "[:add_objects(type=:image)]"
   show_observation_manage_species_lists: Manage Observation Lists
   show_observation_add_to_species_list: Add to an Observation List

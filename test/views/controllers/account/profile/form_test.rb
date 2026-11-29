@@ -35,8 +35,8 @@ module Views::Controllers::Account::Profile
       assert_html(html, "select[name='user[upload][license_id]']")
 
       # "Upload photo:" label (no existing image)
-      assert_includes(html, "#{:profile_image_create.t}:")
-      assert_not_includes(html, "#{:profile_image_change.t}:")
+      assert_includes(html, "#{:upload_photo.l}:")
+      assert_not_includes(html, "#{:upload_new_photo.l}:")
 
       # Reuse link
       assert_html(
@@ -61,8 +61,8 @@ module Views::Controllers::Account::Profile
         upload_license_id: image.license_id
       )
 
-      assert_includes(html, "#{:profile_image_change.t}:")
-      assert_not_includes(html, "#{:profile_image_create.t}:")
+      assert_includes(html, "#{:upload_new_photo.l}:")
+      assert_not_includes(html, "#{:upload_photo.l}:")
 
       assert_html(html, "input[name='user[upload][copyright_holder]']" \
                         "[value='#{image.copyright_holder}']")

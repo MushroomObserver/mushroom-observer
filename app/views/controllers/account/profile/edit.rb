@@ -44,12 +44,11 @@ module Views::Controllers::Account::Profile
       return unless @user.image
 
       InteractiveImage(
-        user: @user, image: @user.image, votes: false
+        user: @user, image: @user.image, votes: false, class: "mb-3"
       )
       Button(
         type: :put,
-        variant: :strip,
-        name: :profile_image_remove.t,
+        name: :remove_photo.l,
         target: account_profile_remove_image_path,
         confirm: :are_you_sure.l
       )

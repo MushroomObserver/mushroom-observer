@@ -5,7 +5,7 @@ module Views::Controllers::Account::Profile
   # account/profile controller's `edit.rb`. Renders name,
   # location, notes, image upload, and mailing address fields. Upload
   # fields are nested under user[upload][...] via ApplicationForm's
-  # upload_fields helper (namespace(:upload) inside the user form).
+  # UploadHelpers (namespace(:upload) inside the user form).
   class Form < ::Components::ApplicationForm
     prop :copyright_holder, String
     prop :copyright_year, Integer
@@ -55,14 +55,18 @@ module Views::Controllers::Account::Profile
                              rows: 10, label_appends: "(33%)")
     end
 
+    # Inlined, not called via `upload_fields`, so the reuse-image row
+    # can sit between the file field and the copyright fields.
     def render_upload_fields
-      upload_fields(
-        file_field_label: image_file_label,
-        copyright_holder: @copyright_holder,
-        copyright_year: @copyright_year,
-        licenses: @licenses,
-        upload_license_id: @upload_license_id
-      ) { render_file_field_between }
+      namespace(:upload) do |upload|
+        render_upload_image_field(upload, image_file_label) do
+          render_file_field_append
+        end
+        render_reuse_image_row
+        render_upload_copyright_holder(upload, @copyright_holder)
+        render_upload_year(upload, @copyright_year)
+        render_upload_license(upload, @licenses, @upload_license_id)
+      end
     end
 
     def render_mailing_address_field
@@ -70,16 +74,23 @@ module Views::Controllers::Account::Profile
                      label: :profile_mailing_address, rows: 5)
     end
 
-    def render_file_field_between
-      Help(element: :span, content: "(33%)")
-      Link(type: :get,
-           tab: ::Tab::Account::ReuseProfileImage.new(user: model),
-           class: "mx-2")
+    def render_file_field_append
+      Help(element: :span, content: "(33%)", class: "ml-2")
+    end
+
+    def render_reuse_image_row
+      tab = ::Tab::Account::ReuseProfileImage.new(user: model)
+      div(class: "d-flex align-items-center mt-3") do
+        plain(:or.l)
+        whitespace
+        Button(type: :get, name: tab.title, target: tab.path,
+               icon: tab.html_options[:icon], show_label: :always)
+      end
     end
 
     def image_file_label
-      key = model.image_id ? :profile_image_change : :profile_image_create
-      key.t
+      key = model.image_id ? :upload_new_photo : :upload_photo
+      key.l
     end
   end
 end
