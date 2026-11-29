@@ -7,8 +7,7 @@ class PanelTest < ComponentTestCase
     edit_link = view_context.link_to("Edit", "/edit", class: "btn btn-sm")
     html = render_panel(collapsible: true,
                         collapse_target: "#collapsing_panel",
-                        expanded: false,
-                        collapse_message: "Show details") do |panel|
+                        expanded: false) do |panel|
       panel.with_heading { "Test Heading" }
       panel.with_heading_links { edit_link }
 
@@ -21,7 +20,6 @@ class PanelTest < ComponentTestCase
     assert_includes(html, "card-header")
     assert_includes(html, "Test Heading")
     assert_html(html, ".collapse.card-collapse")
-    assert_includes(html, "Show details")
     assert_includes(html, "card-body")
     assert_includes(html, "Panel content")
     assert_includes(html, "Collapsing content")
@@ -30,14 +28,14 @@ class PanelTest < ComponentTestCase
     # Test that panel-collapse-trigger is nested in span.card-header-icons
     assert_nested(
       html,
-      parent_selector: "span.card-header-icons",
-      child_selector: "a.panel-collapse-trigger"
+      parent_selector: ".card-header-icons",
+      child_selector: ".panel-collapse-trigger"
     )
     # Test that other heading links are printed
     assert_nested(
       html,
-      parent_selector: "span.card-header-icons",
-      child_selector: "a.btn",
+      parent_selector: ".card-header-icons",
+      child_selector: ".btn",
       text: "Edit"
     )
 
@@ -49,12 +47,11 @@ class PanelTest < ComponentTestCase
       child: ".card-body"
     )
 
-    # Test that collapse message is within the trigger button
+    # Bare collapse toggle defaults to a stateful chevron
     assert_nested(
       html,
-      parent_selector: "a.panel-collapse-trigger",
-      child_selector: "span.font-weight-normal",
-      text: "Show details"
+      parent_selector: ".panel-collapse-trigger",
+      child_selector: ".mo-icon-chevron-up"
     )
   end
 
