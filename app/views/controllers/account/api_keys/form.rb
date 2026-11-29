@@ -71,12 +71,11 @@ module Views::Controllers::Account::APIKeys
 
     def render_cancel_button
       render(Components::InputGroup::Addon.new) do
-        Link(type: :collapse_toggle,
-             target_id: @cancel_target,
-             collapsed: false,
-             icon: :cancel,
-             icon_title: :cancel.ti,
-             button: :default)
+        Button(type: :collapse_toggle,
+               target_id: @cancel_target,
+               collapsed: false,
+               icon: :cancel,
+               icon_title: :cancel.ti)
       end
     end
 

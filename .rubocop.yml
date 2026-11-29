@@ -26,6 +26,7 @@ require:
   - ./lib/rubocop/cop/mo/no_hand_rolled_form_tag
   - ./lib/rubocop/cop/mo/no_hand_rolled_method_field
   - ./lib/rubocop/cop/mo/no_hand_rolled_whitespace
+  - ./lib/rubocop/cop/mo/no_link_styled_as_button
   - ./lib/rubocop/cop/mo/no_load_time_translation_call
   - ./lib/rubocop/cop/mo/no_long_comment_block
   - ./lib/rubocop/cop/mo/no_nested_attributes_kwarg
@@ -216,6 +217,16 @@ MO/NoHandRolledWhitespace:
     # nbsp's definition -- legitimately builds the &nbsp; entity this
     # cop exists to keep everywhere else.
     - "app/components/base.rb"
+
+MO/NoLinkStyledAsButton:
+  Description: >-
+    A view must not pass button: to Link(...)/Components::Link*.new(...)
+    to frame a navigational link as a button -- call Button(type: ...)
+    instead, which has a purpose-built subclass for this -- see
+    lib/rubocop/cop/mo/no_link_styled_as_button.rb.
+  Enabled: true
+  Include:
+    - "app/views/**/*.rb"
 
 MO/NoLoadTimeTranslationCall:
   Description: >-

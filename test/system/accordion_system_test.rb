@@ -37,7 +37,7 @@ class AccordionSystemTest < ApplicationSystemTestCase
 
     # 2. Click Cancel — view pane reopens, edit pane collapses.
     within("##{edit_pane_id}") do
-      find("a[href='##{view_pane_id}']").click
+      find("[data-target='##{view_pane_id}']").click
     end
 
     assert_selector("##{view_pane_id}.collapse.#{EXPANDED}", wait: 5)

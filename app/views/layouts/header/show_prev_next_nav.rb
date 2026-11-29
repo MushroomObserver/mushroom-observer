@@ -35,15 +35,15 @@ module Views::Layouts
       classes = class_names(BTN_CLASSES, "#{dir}_object_link", hide)
       href = adjacent_id ? adjacent_path(adjacent_id) : "#"
 
-      Link(type: :get, name: adjacent_title(dir), target: href,
-           icon: dir, button: :link, size: :lg, class: classes)
+      Button(type: :get, name: adjacent_title(dir), target: href,
+             icon: dir, variant: :link, size: :lg, class: classes)
     end
 
     def render_index_link
       classes = class_names(BTN_CLASSES, %w[mx-1 index_object_link])
 
-      Link(type: :get, name: index_title, target: index_path,
-           icon: index_icon, button: :link, size: :lg, class: classes)
+      Button(type: :get, name: index_title, target: index_path,
+             icon: index_icon, variant: :link, size: :lg, class: classes)
     end
 
     def adjacent_path(id)

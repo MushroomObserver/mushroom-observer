@@ -20,32 +20,30 @@ class Views::Layouts::SearchBarTest < ComponentTestCase
   def test_help_toggle_visible_when_type_has_help
     html = render_bar(help_types: [:observations])
 
-    # Rendered as <a> (link) not <button>; href serves as the
-    # collapse target (no separate data-target needed).
     assert_html(html,
-                "a[data-toggle='collapse']" \
+                "[data-toggle='collapse']" \
                 "[data-search-type-target='helpToggle']" \
-                "[href='#search_bar_help']" \
+                "[data-target='#search_bar_help']" \
                 "[aria-controls='search_bar_help']" \
                 "[aria-expanded='false']")
     assert_html(html,
-                "a[data-search-type-target='helpToggle'] " \
+                "[data-search-type-target='helpToggle'] " \
                 "span[aria-label='#{:search_bar_help.t}']")
     assert_html(html,
-                "a[data-search-type-target='helpToggle'] svg.mo-icon-info")
+                "[data-search-type-target='helpToggle'] svg.mo-icon-info")
     assert_no_html(html,
-                   "a[data-search-type-target='helpToggle'].d-none")
-    # Rendered via CollapseToggle's button:/size: kwarg, not raw
+                   "[data-search-type-target='helpToggle'].d-none")
+    # Rendered via CollapseToggle's variant:/size: kwarg, not raw
     # btn/btn-link strings.
     assert_html(html,
-                "a[data-search-type-target='helpToggle'].btn.btn-link")
+                "[data-search-type-target='helpToggle'].btn.btn-link")
   end
 
   def test_help_toggle_hidden_when_type_has_no_help
     html = render_bar(help_types: [])
 
     assert_html(html,
-                "a[data-toggle='collapse']" \
+                "[data-toggle='collapse']" \
                 "[data-search-type-target='helpToggle'].d-none")
   end
 
@@ -56,21 +54,21 @@ class Views::Layouts::SearchBarTest < ComponentTestCase
     # The wrapper (not the links inside) owns the availability toggle
     # -- see Views::Layouts::SearchBar#render_form_toggle.
     assert_no_html(html, "div[data-search-type-target='formToggle'].d-none")
-    # Icon-only link, shown below lg.
+    # Icon-only toggle, shown below lg.
     assert_html(html,
-                "a[data-toggle='collapse']" \
-                "[href='#search_nav_form']" \
+                "[data-toggle='collapse']" \
+                "[data-target='#search_nav_form']" \
                 "[aria-controls='search_nav_form']" \
                 "[aria-expanded='false'].d-lg-none")
     assert_html(html,
-                "a[href='#search_nav_form'] " \
+                "[data-target='#search_nav_form'] " \
                 "span[aria-label='#{:search_bar_more_options.l}']")
-    assert_html(html, "a[href='#search_nav_form'] svg.mo-icon-plus")
+    assert_html(html, "[data-target='#search_nav_form'] svg.mo-icon-plus")
     # Icon-only vs. labeled outline-button.
-    assert_html(html, "a[href='#search_nav_form'].btn.btn-link")
+    assert_html(html, "[data-target='#search_nav_form'].btn.btn-link")
     # Labeled outline-button, shown from lg up.
     assert_html(html,
-                "a[data-toggle='collapse'][href='#search_nav_form']" \
+                "[data-toggle='collapse'][data-target='#search_nav_form']" \
                 ".btn.btn-outline-default.d-none.d-lg-inline-block",
                 text: :search_bar_more_options.l)
   end
@@ -88,7 +86,7 @@ class Views::Layouts::SearchBarTest < ComponentTestCase
     assert_html(html, "#search_nav_form.#{EXPANDED}")
     assert_no_html(html, "#search_bar_elements.#{EXPANDED}")
     assert_html(html,
-                "a[href='#search_nav_form'][aria-expanded='true']")
+                "[data-target='#search_nav_form'][aria-expanded='true']")
   end
 
   def test_pattern_view_starts_open_by_default
@@ -97,7 +95,7 @@ class Views::Layouts::SearchBarTest < ComponentTestCase
     assert_html(html, "#search_bar_elements.#{EXPANDED}")
     assert_no_html(html, "#search_nav_form.#{EXPANDED}")
     assert_html(html,
-                "a[href='#search_nav_form'][aria-expanded='false']")
+                "[data-target='#search_nav_form'][aria-expanded='false']")
   end
 
   # On the search page itself, `on_search_page?` guards both the

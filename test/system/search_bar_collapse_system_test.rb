@@ -25,10 +25,10 @@ class SearchBarCollapseSystemTest < ApplicationSystemTestCase
     assert_selector("[data-search-type='connected']", wait: 5)
 
     # Click the "more options" toggle to expand the advanced form --
-    # an icon-only link below lg, a labeled button at lg and up, both
-    # inside a `[data-search-type-target='formToggle']` wrapper.
+    # an icon-only button below lg, a labeled button at lg and up,
+    # both inside a `[data-search-type-target='formToggle']` wrapper.
     # Capybara's `find` only considers the one currently visible.
-    click_link(href: "#search_nav_form")
+    find("[data-target='#search_nav_form']").click
 
     # The form content arrives via Turbo stream; wait for the detail
     # panel heading to confirm it is fully loaded.
