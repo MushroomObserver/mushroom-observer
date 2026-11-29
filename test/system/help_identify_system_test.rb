@@ -118,9 +118,11 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     end
 
     # Mark as reviewed in the lightbox
+    arm_submit_end_listener
     within(".lg-sub-html") do
       find(".caption-reviewed-link").click
     end
+    wait_for_submit_end
 
     # Verify the grid box checkbox is now checked (synced via Turbo Stream)
     within(box_with_image) do
@@ -128,9 +130,11 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     end
 
     # Unmark in the lightbox, verify it syncs to grid box
+    arm_submit_end_listener
     within(".lg-sub-html") do
       find(".caption-reviewed-link").click
     end
+    wait_for_submit_end
 
     within(box_with_image) do
       assert_no_checked_field("box_reviewed_#{obs_id}_lb", visible: :all,
