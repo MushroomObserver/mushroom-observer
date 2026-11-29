@@ -115,12 +115,11 @@ module Views::Controllers::Account::APIKeys
 
     def render_view_notes(key)
       span(class: "current_notes mr-4") { trusted_html(key.notes.t) }
-      Link(type: :collapse_toggle,
-           target_id: "edit_notes_#{key.id}_container",
-           icon: :edit,
-           closed_text: " #{:edit.ti}",
-           button: :default,
-           data: { role: "edit_api_key", parent: "#notes_#{key.id}" })
+      Button(type: :collapse_toggle,
+             target_id: "edit_notes_#{key.id}_container",
+             icon: :edit,
+             closed_text: " #{:edit.ti}",
+             data: { role: "edit_api_key", parent: "#notes_#{key.id}" })
     end
 
     def render_edit_notes_form(key)
@@ -158,6 +157,8 @@ module Views::Controllers::Account::APIKeys
     # click via `data-toggle="collapse"` and prevents the
     # default navigation.
     def render_new_button
+      # rubocop:disable MO/NoLinkStyledAsButton -- fallback_href needs
+      # an <a>; Button::CollapseToggle has no such fallback.
       Link(type: :collapse_toggle,
            target_id: "new_key_form_container",
            fallback_href: new_account_api_key_path,
@@ -165,6 +166,7 @@ module Views::Controllers::Account::APIKeys
            button: :default,
            id: "new_key_button",
            data: { parent: "#new_key_row" })
+      # rubocop:enable MO/NoLinkStyledAsButton
     end
 
     def render_new_form

@@ -53,17 +53,17 @@ module Views::Controllers::Account::APIKeys
       # View pane (read-only notes + edit trigger).
       assert_html(html, "#view_notes_#{key.id}_container .current_notes")
       assert_html(html,
-                  "a[data-role='edit_api_key']" \
+                  "[data-role='edit_api_key']" \
                   "[data-toggle='collapse']" \
-                  "[href='#edit_notes_#{key.id}_container']" \
+                  "[data-target='#edit_notes_#{key.id}_container']" \
                   "[aria-controls='edit_notes_#{key.id}_container']" \
                   "[aria-expanded='false']")
       assert_html(html,
                   "a[data-role='edit_api_key']" \
                   "[data-parent='#notes_#{key.id}']")
-      assert_html(html, "a[data-role='edit_api_key'] svg.mo-icon-edit")
+      assert_html(html, "[data-role='edit_api_key'] svg.mo-icon-edit")
       assert_html(html,
-                  "a[data-role='edit_api_key'] .collapse-toggle-closed",
+                  "[data-role='edit_api_key'] .collapse-toggle-closed",
                   text: " #{:edit.ti.as_displayed}")
       # Edit pane (inline-edit Form with Save button).
       assert_html(html,
