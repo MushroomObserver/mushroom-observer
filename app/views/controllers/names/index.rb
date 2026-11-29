@@ -110,12 +110,13 @@ module Views::Controllers::Names
     def render_copy_button
       Button(
         variant: :link,
+        icon: :copy,
         class: "py-0 link-normal opacity-75",
         role: "button",
         data: { tooltip_target: "tip", placement: "bottom",
                 title: :copy_this_name.ti,
                 action: "clipboard#copy" }
-      ) { Icon(type: :copy) }
+      )
     end
 
     # `has_descriptions` subaction columns: when a default description

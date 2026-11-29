@@ -115,11 +115,10 @@ class Components::Form::Search < Components::ApplicationForm
     Link(type: :collapse_toggle,
          target_id: "search_bar_elements",
          collapsed: false,
+         name: :search_bar_fewer_options.l,
          button: :outline,
          class: class_names(classes),
-         data: { search_type_target: "barToggle" }) do
-      :search_bar_fewer_options.l
-    end
+         data: { search_type_target: "barToggle" })
   end
 
   # Form layout

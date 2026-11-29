@@ -119,10 +119,9 @@ class Views::Controllers::Observations::Show::Namings::FooterButtons < Views::Ba
   def render_mobile_help_toggle
     Button(type: :collapse_toggle,
            target_id: "namings_consensus_help",
+           name: :show_namings_vote_on_names.t,
+           icon: :info,
            variant: :link, size: :sm,
-           class: "d-sm-none") do
-      plain(:show_namings_vote_on_names.t)
-      Icon(type: :info, wrap_class: "icon-text-gap")
-    end
+           class: "d-sm-none")
   end
 end
