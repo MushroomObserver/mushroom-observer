@@ -12,7 +12,12 @@
 # family) -- so both get the optional active-icon/active-label swap
 # below for free.
 #
-# `render_icon_with_text` renders icon-then-text by default; passing
+# `render_icon_with_text` renders icon-then-text by default
+# (`icon_position: :after` reverses it), with no wrapper element --
+# the button/link rendering them is already a flex container (see
+# `Components::Button::Content#icon_wrapper_class`), so the gap
+# between icon and text is a class on that outer element, not a
+# padding class on whichever one happens to come second. Passing
 # `active_icon:`/`active_content:` additionally renders a second
 # icon/text pair (marked `.active-icon`/`.active-label`), for a
 # target whose appearance swaps based on state (e.g. a bookmark/
@@ -20,12 +25,7 @@
 # class on the trigger element (see `_icons.scss`'s `.stateful-link`
 # rule).
 module Components::IconWithText
-  # `icon-text-gap`, not a `.pl-*` rem-based utility -- the gap needs
-  # to scale with the surrounding font-size (a `.card-title` heading's
-  # bold type needs visibly more gap than small body text), which only
-  # an em-based value does. See `_icons.scss` for the rule.
-  RESPONSIVE_TEXT_CLASSES = "d-none d-md-inline icon-text-gap"
-  ALWAYS_VISIBLE_TEXT_CLASSES = "icon-text-gap"
+  RESPONSIVE_TEXT_CLASSES = "d-none d-md-inline"
 
   private
 
@@ -34,9 +34,13 @@ module Components::IconWithText
   # deeply-nested dispatched subclasses like Components::Button::Edit),
   # and Kit syntax's bare `Icon(...)` isn't reliably available that far
   # down the chain.
-  def render_icon_glyph(icon, html_class: nil, title: nil)
-    render(Components::Icon.new(type: icon, class: html_class,
-                                title: title))
+  def render_icon_glyph(icon, html_class: nil, title: nil, placement: nil)
+    render(Components::Icon.new(type: icon, class: html_class, title: title,
+                                data: if placement
+                                        { placement: placement }
+                                      else
+                                        {}
+                                      end))
   end
 
   def render_icon_text(content, show_label:, extra_class: nil)
@@ -48,17 +52,15 @@ module Components::IconWithText
 
   def text_visibility_class(show_label)
     case show_label
-    when :always then ALWAYS_VISIBLE_TEXT_CLASSES
     when :responsive then RESPONSIVE_TEXT_CLASSES
+    when :always then nil
     else "sr-only"
     end
   end
 
   def render_icon_with_text(icon, content, show_label:, icon_opts: {},
                             active: {})
-    render_icon_glyph(icon, html_class: icon_opts[:class],
-                            title: icon_opts[:title])
-    render_icon_text(content, show_label: show_label)
+    render_icon_text_pair(icon, content, show_label, icon_opts)
     return unless active[:icon] && active[:content]
 
     render_icon_glyph(active[:icon],
@@ -66,6 +68,15 @@ module Components::IconWithText
                                               "active-icon"))
     render_icon_text(active[:content], show_label: show_label,
                                        extra_class: "active-label")
+  end
+
+  def render_icon_text_pair(icon, content, show_label, icon_opts)
+    after = icon_opts[:position] == :after
+    render_icon_text(content, show_label: show_label) if after
+    render_icon_glyph(icon, html_class: icon_opts[:class],
+                            title: icon_opts[:title],
+                            placement: icon_opts[:placement])
+    render_icon_text(content, show_label: show_label) unless after
   end
 
   # Content can be a textile-rendered safe-buffer string (e.g. a
