@@ -47,7 +47,7 @@ module Views::Controllers::Account::APIKeys
                   "[data-target='#test_target']" \
                   "[aria-controls='test_target']" \
                   "[aria-expanded='true']")
-      assert_html(html, "a[data-parent='#test_parent']")
+      assert_html(html, "[data-parent='#test_parent']")
     end
 
     def test_cancel_button_not_rendered_when_nil

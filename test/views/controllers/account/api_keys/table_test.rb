@@ -59,7 +59,7 @@ module Views::Controllers::Account::APIKeys
                   "[aria-controls='edit_notes_#{key.id}_container']" \
                   "[aria-expanded='false']")
       assert_html(html,
-                  "a[data-role='edit_api_key']" \
+                  "[data-role='edit_api_key']" \
                   "[data-parent='#notes_#{key.id}']")
       assert_html(html, "[data-role='edit_api_key'] svg.mo-icon-edit")
       assert_html(html,
