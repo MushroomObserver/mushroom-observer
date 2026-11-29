@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 # Action template for `Account::ProfileController#edit` — the user's
-# profile edit page. Two columns: the `Form` plus the Danger Zone on
-# the left (name, location, notes, image upload, mailing address),
-# the user's current profile image plus a remove button on the right.
+# profile edit page. Two columns: name/location/notes/mailing address
+# plus the Danger Zone on the left, the current profile image plus
+# the image-related fields (upload, reuse, copyright/license) on the
+# right. Both columns submit together as one request -- see Form and
+# ImageFieldsForm.
 #
 module Views::Controllers::Account::Profile
   class Edit < Views::FullPageBase
@@ -20,35 +22,51 @@ module Views::Controllers::Account::Profile
       add_context_nav(Tab::Account::ProfileEditActions.new)
 
       Row do
-        Column(xs: 12, sm: 7) do
+        Column(xs: 12, sm: 6) do
           render_form
           render(Edit::DangerZone.new(user: @user, purge: @purge))
         end
-        Column(xs: 12, sm: 5, class: "text-center") { render_image_column }
+        Column(xs: 12, sm: 6) { render_image_column }
       end
     end
 
     private
 
     def render_form
-      render(Form.new(
-               @user,
-               copyright_holder: @copyright_holder,
-               copyright_year: @copyright_year,
-               licenses: @licenses,
-               upload_license_id: @upload_license_id
-             ))
+      render(Form.new(@user))
     end
 
     def render_image_column
-      return unless @user.image
+      Panel() do |panel|
+        panel.with_body do
+          div(class: "text-center") { render_current_image } if @user.image
+          render(ImageFieldsForm.new(
+                   @user,
+                   copyright_holder: @copyright_holder,
+                   copyright_year: @copyright_year,
+                   licenses: @licenses,
+                   upload_license_id: @upload_license_id
+                 ))
+        end
+      end
+    end
 
-      InteractiveImage(
-        user: @user, image: @user.image, votes: false, class: "mb-3"
-      )
+    def render_current_image
+      div(class: "position-relative d-inline-block mb-3") do
+        InteractiveImage(user: @user, image: @user.image, votes: false)
+        div(class: "top-right p-card") { render_remove_image_button }
+      end
+    end
+
+    def render_remove_image_button
       Button(
         type: :put,
         name: :remove_photo.l,
+        icon: :remove,
+        icon_class: "text-danger",
+        icon_position: :after,
+        show_label: :always,
+        size: :sm,
         target: account_profile_remove_image_path,
         confirm: :are_you_sure.l
       )
