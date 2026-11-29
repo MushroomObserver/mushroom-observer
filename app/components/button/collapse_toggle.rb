@@ -32,6 +32,7 @@ class Components::Button::CollapseToggle < Components::Button
   prop :open_text, _Nilable(String), default: nil
   prop :closed_text, _Nilable(String), default: nil
   prop :collapsed, _Boolean, default: true
+  prop :active_icon_title, _Nilable(String), default: nil
 
   # variant: is this family's name for Link::CollapseToggle's button:
   # -- same color/frame concept, renamed on the Button side of the

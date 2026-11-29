@@ -81,26 +81,37 @@ class CollapseToggleButtonTest < ComponentTestCase
   def test_icon_kwarg_renders_icon_in_button
     html = render_it(icon: :info)
 
-    assert_html(html, "button svg.mo-icon-info")
+    assert_html(html, ".mo-icon-info")
   end
 
-  def test_open_text_renders_collapse_toggle_open_span
-    html = render_it(open_text: "Hide details")
+  def test_open_and_closed_text_render_swapped_spans
+    html = render_it(open_text: "Hide details", closed_text: "Show details")
 
-    assert_html(html, "button .collapse-toggle-open", text: "Hide details")
+    assert_html(html, ".collapse-toggle-open", text: "Hide details")
+    assert_html(html, ".collapse-toggle-closed", text: "Show details")
   end
 
-  def test_closed_text_renders_collapse_toggle_closed_span
-    html = render_it(closed_text: "Show details")
+  def test_open_text_alone_renders_static_label
+    html = render_it(open_text: "Toggle details")
 
-    assert_html(html, "button .collapse-toggle-closed",
-                text: "Show details")
+    assert_html(html, "*", text: "Toggle details")
+    assert_no_html(html, ".collapse-toggle-open")
+    assert_no_html(html, ".collapse-toggle-closed")
   end
 
-  def test_no_content_kwargs_renders_empty_button
+  def test_closed_text_alone_renders_static_label
+    html = render_it(closed_text: "Toggle details")
+
+    assert_html(html, "*", text: "Toggle details")
+    assert_no_html(html, ".collapse-toggle-open")
+    assert_no_html(html, ".collapse-toggle-closed")
+  end
+
+  def test_no_content_kwargs_defaults_to_stateful_chevron
     html = render_it
 
-    assert_no_html(html, "button span")
+    assert_html(html, ".mo-icon-chevron-up")
+    assert_html(html, ".mo-icon-chevron-down.active-icon")
   end
 
   # fallback_href: needs a navigable element -- delegates to
