@@ -118,8 +118,9 @@ module Views::Controllers::Account::APIKeys
       Button(type: :collapse_toggle,
              target_id: "edit_notes_#{key.id}_container",
              icon: :edit,
-             closed_text: " #{:edit.ti}",
-             data: { role: "edit_api_key" })
+             variant: :outline,
+             title: :edit.ti,
+             data: { role: "edit_api_key", tooltip_target: "tip" })
     end
 
     def render_edit_notes_form(key)
@@ -161,6 +162,8 @@ module Views::Controllers::Account::APIKeys
              target_id: "new_key_form_container",
              fallback_href: new_account_api_key_path,
              closed_text: :account_api_keys_create_button.l,
+             variant: :success,
+             icon: :add,
              id: "new_key_button")
     end
 
