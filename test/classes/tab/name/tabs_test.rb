@@ -114,6 +114,13 @@ module Tab::Name
       assert_equal(routes.names_path, tab.path)
     end
 
+    def test_observed_taxa
+      tab = Tab::Name::ObservedTaxa.new
+
+      assert_equal(:site_stats_observed_taxa.t, tab.title)
+      assert_equal(routes.names_path(has_observations: true), tab.path)
+    end
+
     def test_mycoportal_external_link
       tab = Tab::Name::Mycoportal.new(name: @name)
 

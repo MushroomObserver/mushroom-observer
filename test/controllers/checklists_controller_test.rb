@@ -194,26 +194,24 @@ class ChecklistsControllerTest < FunctionalTestCase
                   text: :checklist_target_remove_footnote.l, count: 0)
   end
 
-  # Prove that Site checklist goes to correct page with correct content
-  def test_checklist_for_site
+  # With none of user_id/project_id/species_list_id, #show redirects to
+  # the Names index filtered to names with observations -- the
+  # paginated replacement for the site-wide checklist (#5814).
+  def test_checklist_for_site_redirects_to_names_index
     login
-    expect = Name.joins(:observations).distinct
 
     get(:show)
-    assert_match(/Checklist for #{:app_title.l}/, css_select("title").text,
-                 "Wrong page")
 
-    prove_checklist_content(expect)
+    assert_redirected_to(names_path(has_observations: true))
   end
 
-  def test_checklist_for_site_with_project_param
+  def test_checklist_for_site_with_project_param_redirects_to_names_index
     login
     project = projects(:one_genus_two_species_project)
 
     get(:show, params: { project: project.id })
 
-    assert_select("#project_banner")
-    assert_select("h1#title", text: :checklist_for_site_title.l)
+    assert_redirected_to(names_path(has_observations: true))
   end
 
   def test_checklist_for_project_logged_out

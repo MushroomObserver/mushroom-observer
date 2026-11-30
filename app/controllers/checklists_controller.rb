@@ -18,26 +18,24 @@ class ChecklistsController < ApplicationController
   # ----------------------------  --------------------------------
   # observer_checklist (get)      Checklists (get)
 
-  # Display a checklist of species seen by a User, Project,
-  # SpeciesList or the entire site.
+  # Display a checklist of species seen by a User, Project, or
+  # SpeciesList. With none of those params, redirect to the Names
+  # index filtered to names with observations -- the paginated
+  # replacement for the unpaginated site-wide checklist (#5814).
   def show
     user_id = params[:user_id] || params[:id]
     proj_id = params[:project_id]
     list_id = params[:species_list_id]
+    if user_id.blank? && proj_id.blank? && list_id.blank?
+      return redirect_to(names_path(has_observations: true))
+    end
+
     # Picks up a `project` param (or single-project query) so a
     # checklist reached from a project-scoped page keeps the project
     # banner -- same context passing as SpeciesListsController#show.
     set_project_ivar
 
-    @data = if user_id.present?
-              user_checklist(user_id)
-            elsif proj_id.present?
-              project_checklist(proj_id, params[:location_id])
-            elsif list_id.present?
-              species_list_checklist(list_id)
-            else
-              Checklist::ForSite.new
-            end
+    @data = scoped_checklist(user_id, proj_id, list_id)
     return unless @data
 
     response.set_header("X-Robots-Tag", "noindex")
@@ -55,6 +53,16 @@ class ChecklistsController < ApplicationController
     query = request.query_parameters
     PUBLIC_PARAM_SETS.include?(query.keys.sort) &&
       query.values.all? { |value| value.to_s.match?(/\A\d+\z/) }
+  end
+
+  def scoped_checklist(user_id, proj_id, list_id)
+    if user_id.present?
+      user_checklist(user_id)
+    elsif proj_id.present?
+      project_checklist(proj_id, params[:location_id])
+    else
+      species_list_checklist(list_id)
+    end
   end
 
   def checklist_context
