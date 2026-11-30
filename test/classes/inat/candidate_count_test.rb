@@ -159,4 +159,26 @@ class Inat::CandidateCountTest < UnitTestCase
     assert_empty(candidates.unresolved_names)
     assert_empty(candidates.unresolved_locations)
   end
+
+  # The count is cached, so a page reloaded twice asks iNat once. The
+  # Updates tab's Refresh Count button is what force: is for (#5729).
+  def test_a_second_read_uses_the_cached_number_unless_forced
+    stub_count({ "project_id" => "303327" }, 338)
+    site = project_site(remote_project_id: "303327")
+
+    with_memory_cache do
+      assert_equal(338, Inat::CandidateCount.for(project_site: site).total)
+      assert_equal(338, Inat::CandidateCount.for(project_site: site).total)
+      assert_requested(:get, inat_api_matcher("observations"), times: 1)
+
+      Inat::CandidateCount.for(project_site: site, force: true)
+      assert_requested(:get, inat_api_matcher("observations"), times: 2)
+    end
+  end
+
+  # Test env's cache_store is :null_store -- every fetch is a no-op
+  # there, so a test about caching swaps in a MemoryStore.
+  def with_memory_cache(&block)
+    Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new, &block)
+  end
 end

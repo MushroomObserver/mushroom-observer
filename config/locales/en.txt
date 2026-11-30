@@ -2877,6 +2877,9 @@
   project_updates_add_all: Add All
   project_updates_confirm_add_all: Add all matching observations to this project?
   project_updates_added_all: "Added [count] observations to this project."
+  project_updates_refresh_count: Refresh Count
+  project_updates_count_refreshed: Asked iNat for the count again.
+  project_updates_inat_search: See them on iNaturalist
 
   ##############################################################################
 

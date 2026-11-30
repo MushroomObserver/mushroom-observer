@@ -5,8 +5,10 @@
 # rather than what is on screen, which is what the wording says.
 #
 # A separate view so InatTargetLookupJob can replace it on the page once
-# every target is looked up.
-module Views::Controllers::Projects::ExternalSites
+# every target is looked up. Shared by the External Sites tab, where a
+# site admin configures the search, and the Updates tab, where a project
+# admin starts the import.
+module Views::Controllers::Projects
   class Candidates < Views::Base
     prop :candidates, ::Inat::CandidateCount::Candidates
     prop :import_limit, Integer
@@ -44,8 +46,10 @@ module Views::Controllers::Projects::ExternalSites
     def render_progress
       return unless @candidates.incomplete?
 
-      render(LookupProgress.new(looked_up: @candidates.looked_up,
-                                total: @candidates.targets))
+      render(Views::Controllers::Projects::LookupProgress.new(
+               looked_up: @candidates.looked_up,
+               total: @candidates.targets
+             ))
     end
 
     # A target iNat does not know is left out of the search rather than

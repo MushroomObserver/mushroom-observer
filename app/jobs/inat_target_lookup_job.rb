@@ -74,7 +74,7 @@ class InatTargetLookupJob < ApplicationJob
   def broadcast_progress(looked_up, total)
     broadcast(
       "inat_target_lookup_progress",
-      Views::Controllers::Projects::ExternalSites::LookupProgress.new(
+      Views::Controllers::Projects::LookupProgress.new(
         looked_up: looked_up, total: total
       )
     )
@@ -84,7 +84,7 @@ class InatTargetLookupJob < ApplicationJob
     site = inat_site
     broadcast(
       "project_site_candidates",
-      Views::Controllers::Projects::ExternalSites::Candidates.new(
+      Views::Controllers::Projects::Candidates.new(
         candidates: Inat::CandidateCount.for(project_site: site),
         import_limit: site.import_limit
       )

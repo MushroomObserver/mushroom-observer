@@ -38,12 +38,16 @@ class Inat
       end
     end
 
-    def self.for(project_site:)
-      new(project_site).candidates
+    # force: re-asks iNat and overwrites the cached number, which is
+    # what the Updates tab's Refresh Count button is for. A page view
+    # reads the cache; forcing takes someone saying it looks stale.
+    def self.for(project_site:, force: false)
+      new(project_site, force: force).candidates
     end
 
-    def initialize(project_site)
+    def initialize(project_site, force: false)
       @project_site = project_site
+      @force = force
       @search = Inat::ProjectSearch.new(project_site)
       @mapper = @search.mapper
     end
@@ -76,7 +80,8 @@ class Inat
       return nil unless @search.complete?
 
       Rails.cache.fetch(["inat_candidate_count", query],
-                        expires_in: CACHE_TTL, skip_nil: true) do
+                        expires_in: CACHE_TTL, skip_nil: true,
+                        force: @force) do
         fetch_json("observations?#{query}")&.dig("total_results")
       end
     end

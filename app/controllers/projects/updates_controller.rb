@@ -17,8 +17,26 @@ module Projects
       update_stored_query(updates_query)
       render(Views::Controllers::Projects::Updates::Index.new(
                project: @project, user: @user, results: results,
-               show_excluded: show_excluded?
+               show_excluded: show_excluded?,
+               inat_site: inat_import_site,
+               inat_candidates: inat_candidates
              ))
+    end
+
+    # The count is cached for ten minutes, so this is how a project
+    # admin asks iNat again after changing something there. A full-page
+    # redirect would answer too, but re-rendering the region in place
+    # keeps the grid and the page's scroll position.
+    def refresh_count
+      site = inat_import_site
+      return head(:not_found) unless site
+
+      candidates = Inat::CandidateCount.for(project_site: site, force: true)
+      flash_notice(:project_updates_count_refreshed.t)
+      respond_to do |format|
+        format.turbo_stream { render_candidates_update(site, candidates) }
+        format.html { redirect_to(updates_path) }
+      end
     end
 
     # Single observation add via Turbo. If excluded, un-excludes as a side
@@ -68,6 +86,38 @@ module Projects
 
     def filter_query_params
       { show_excluded: show_excluded? }
+    end
+
+    def updates_path
+      project_updates_path(project_id: @project.id, **filter_query_params)
+    end
+
+    # The iNat row a project may import from, which is what the count
+    # counts. A project with no such row has no count and no button.
+    def inat_import_site
+      return @inat_import_site if defined?(@inat_import_site)
+
+      @inat_import_site = @project.project_external_sites.importing.
+                          find_by(external_site: ExternalSite.inaturalist)
+    end
+
+    def inat_candidates
+      site = inat_import_site
+      return nil unless site
+
+      Inat::CandidateCount.for(project_site: site)
+    end
+
+    def render_candidates_update(site, candidates)
+      view = Views::Controllers::Projects::Updates::InatCandidates
+      render(turbo_stream: [
+               turbo_stream.replace(
+                 view::REGION_ID,
+                 view.new(project: @project, project_site: site,
+                          candidates: candidates)
+               ),
+               turbo_stream_flash_update
+             ])
     end
 
     # The observation list the Updates tab is currently showing.
