@@ -29,12 +29,11 @@ module Views::Controllers::CollectionNumbers
 
     private
 
-    # Headerless `Components::Table` (`show_headers: false`).
     def render_rows_table
-      Table(@objects, variant: :striped, show_headers: false) do |t|
-        t.column("") { |cn| render_format_name_link(cn) }
-        t.column("") { |cn| render_observation_links(cn) }
-        t.column("") { |cn| render_actions(cn) }
+      Table(@objects, variant: :striped) do |t|
+        t.column(:collection_number.ti) { |cn| render_format_name_link(cn) }
+        t.column(:observations.ti) { |cn| render_observation_links(cn) }
+        t.column(nil) { |cn| render_actions(cn) }
       end
     end
 
