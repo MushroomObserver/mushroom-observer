@@ -10,8 +10,8 @@ module Views::Controllers::Account::Profile
       @licenses = License.available_names_and_ids
     end
 
-    # User without a profile image: upload field uses "Upload photo:"
-    # label, and every field submits under user[upload][] cross-
+    # User without a profile image: upload button reads "Upload
+    # photo...", and every field submits under user[upload][] cross-
     # associated to Form's id (not a DOM descendant of it).
     def test_user_without_image
       user = users(:mary)
@@ -27,8 +27,8 @@ module Views::Controllers::Account::Profile
       assert_html(html, "select[name='user[upload][license_id]']" \
                         "[form='#{Form::ID}']")
 
-      assert_includes(html, "#{:upload_photo.l}:")
-      assert_not_includes(html, "#{:upload_new_photo.l}:")
+      assert_html(html, ".file-field", text: "#{:upload_photo.l}...")
+      assert_not_includes(html, :upload_new_photo.l)
 
       assert_html(
         html,
@@ -37,8 +37,8 @@ module Views::Controllers::Account::Profile
       )
     end
 
-    # User with a profile image: upload field uses "Upload new
-    # photo:" label, and copyright fields prefill from the image.
+    # User with a profile image: upload button reads "Upload new
+    # photo...", and copyright fields prefill from the image.
     def test_user_with_image
       user = users(:rolf)
       image = user.image
@@ -49,8 +49,8 @@ module Views::Controllers::Account::Profile
         upload_license_id: image.license_id
       )
 
-      assert_includes(html, "#{:upload_new_photo.l}:")
-      assert_not_includes(html, "#{:upload_photo.l}:")
+      assert_html(html, ".file-field", text: "#{:upload_new_photo.l}...")
+      assert_not_includes(html, "#{:upload_photo.l}...")
 
       assert_html(html, "input[name='user[upload][copyright_holder]']" \
                         "[value='#{image.copyright_holder}']")

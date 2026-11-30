@@ -24,8 +24,10 @@ module Views::Controllers::Account::Profile
 
     def view_template
       namespace(:upload) do |upload|
-        render_upload_image_field(upload)
-        render_reuse_image_row
+        div(class: "text-center mb-3") do
+          render_upload_image_field(upload)
+          render_reuse_image_row
+        end
         render_copyright_fields(upload)
       end
     end
@@ -34,7 +36,9 @@ module Views::Controllers::Account::Profile
 
     def render_upload_image_field(upload)
       file_component = upload.field(:image).file(
-        wrapper_options: { label: image_file_label }, form: Form::ID
+        wrapper_options: { label: false,
+                           button_text: "#{image_file_label}..." },
+        form: Form::ID
       )
       file_component.with_append { render_file_field_append }
       render(file_component)
@@ -46,16 +50,18 @@ module Views::Controllers::Account::Profile
 
     def render_reuse_image_row
       tab = ::Tab::Account::ReuseProfileImage.new(user: model)
-      div(class: "d-flex align-items-center mt-3") do
+      div(class: "d-flex justify-content-center align-items-center mt-2") do
         plain(:or.l)
         whitespace
         Button(type: :get, name: tab.title, target: tab.path,
-               icon: tab.html_options[:icon], show_label: :always)
+               icon: tab.html_options[:icon], show_label: :always,
+               class: "ml-2")
       end
     end
 
     def render_copyright_fields(upload)
       div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
+      render_copyright_warning
       div(class: "form-row align-items-center") do
         div(class: "col-auto") { render_upload_copyright_holder(upload) }
         div(class: "col-auto") { render_upload_year(upload) }
@@ -87,10 +93,9 @@ module Views::Controllers::Account::Profile
       # `License.available_names_and_ids`); pass through.
       render(upload.field(:license_id).select(
                @licenses,
-               wrapper_options: { label: :license.ti, inline: true },
+               wrapper_options: { label: :license.ti },
                selected: @upload_license_id, form: Form::ID
              ))
-      render_copyright_warning
     end
 
     def render_copyright_warning
