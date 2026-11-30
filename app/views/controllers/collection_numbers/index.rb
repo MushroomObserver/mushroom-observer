@@ -52,11 +52,19 @@ module Views::Controllers::CollectionNumbers
     def render_observation_links(collection_number)
       collection_number.observations.each_with_index do |obs, idx|
         plain(", ") if idx.positive?
-        Link(type: :get, name: obs.unique_format_name.t,
-             target: permanent_observation_path(obs)) do
-          trusted_html(obs.unique_format_name.t)
-        end
+        render_observation_link(obs)
       end
+    end
+
+    # format_name, not unique_format_name -- the badge already shows
+    # the id (see Observations::Show::MatchingObservationsPanel for
+    # the same convention).
+    def render_observation_link(obs)
+      Link(type: :get, name: obs.format_name.t,
+           target: permanent_observation_path(obs)) do
+        trusted_html(obs.format_name.t)
+      end
+      Badge(type: :id, object: obs, size: :md, class: "ml-2")
     end
   end
 end
