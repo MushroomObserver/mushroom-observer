@@ -30,7 +30,7 @@ class Components::InlineIconBlock < Components::Base
   def view_template
     return if @items.empty?
 
-    span(class: "inline-icon-block #{@margin_class}") do
+    span(class: class_names("inline-icon-block", @margin_class)) do
       @items.each { |item| render_item(item) }
     end
   end
