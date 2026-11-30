@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-30 (deploy-2026-11-30-13-00)
+
+- Add sequence URLs to raw Observation download ([PR5797](https://github.com/MushroomObserver/mushroom-observer/pull/5797), @JoeCohen)
+- Rubocop 1 93 0 ([PR5808](https://github.com/MushroomObserver/mushroom-observer/pull/5808), @JoeCohen)
+- Project Observations nav - Fix `Query::Modules::Seek` pager stuck on float-ordered queries ([PR5810](https://github.com/MushroomObserver/mushroom-observer/pull/5810), @nimmolo)
+- Query `Project.alerting` once per flush in `ProjectAlert::Collector` ([PR5793](https://github.com/MushroomObserver/mushroom-observer/pull/5793), @mo-nathan)
+- Hold floating point columns at double precision, and seek keyset-paged quality orders again ([PR5811](https://github.com/MushroomObserver/mushroom-observer/pull/5811), @mo-nathan)
+- Hold iNat target lookups in a table, re-confirm them daily, and follow a taxon swap ([PR5806](https://github.com/MushroomObserver/mushroom-observer/pull/5806), @mo-nathan)
+
 ## 2026-11-27 (deploy-2026-11-27-13-00)
 
 - Stop saving rate-limited iNat lookups as unknown targets ([PR5720](https://github.com/MushroomObserver/mushroom-observer/pull/5720), @JoeCohen)

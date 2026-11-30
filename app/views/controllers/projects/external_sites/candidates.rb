@@ -2,8 +2,7 @@
 
 # What the saved configuration would bring in, below both source shapes
 # -- the number answers to the two together, and follows what is stored
-# rather than what is on screen, which is why it names the button that
-# would refresh it.
+# rather than what is on screen, which is what the wording says.
 #
 # A separate view so InatTargetLookupJob can replace it on the page once
 # every target is looked up.
