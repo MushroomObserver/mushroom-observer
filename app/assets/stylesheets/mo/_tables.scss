@@ -25,14 +25,14 @@
   }
 }
 
-// A table rendered as a card's only content (no `.card-header` above
-// it, so `.table-responsive` is the card's first child -- e.g.
-// Components::Table's `panel_wrap` option, or a page that wraps a
-// bare table in a card via `content_padding(:panels)`) stacks the
-// card's border-top with the header `<th>`'s border-top (Bootstrap's
-// base `.table th` rule) on the same edge. Drop the header's -- the
-// card already supplies that line.
-.card > .table-responsive:first-child > .table > thead > tr > th {
+// A table as a card's only content stacks the card's border-top with
+// its first row's border-top -- the row is in `<thead>` when headers
+// show, otherwise the first `<tbody>` row. Drop the row's.
+.card > .table-responsive:first-child > .table > thead > tr > th,
+.card > .table-responsive:first-child > .table > tbody:first-child >
+  tr:first-child > th,
+.card > .table-responsive:first-child > .table > tbody:first-child >
+  tr:first-child > td {
   border-top: 0;
 }
 
