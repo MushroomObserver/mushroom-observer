@@ -25,6 +25,17 @@
   }
 }
 
+// A table as a panel's only content stacks the panel's border-top
+// with its first row's border-top -- the row is in `<thead>` when
+// headers show, otherwise the first `<tbody>` row. Drop the row's.
+.panel > .table-responsive:first-child > .table > thead > tr > th,
+.panel > .table-responsive:first-child > .table > tbody:first-child >
+  tr:first-child > th,
+.panel > .table-responsive:first-child > .table > tbody:first-child >
+  tr:first-child > td {
+  border-top: 0;
+}
+
 thead tr {
   color: $list-group-disabled-color; // like navbar-inverse
   background-color: $list-group-disabled-bg;
