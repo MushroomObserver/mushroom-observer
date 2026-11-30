@@ -36,6 +36,11 @@
   border-top: 0;
 }
 
+.card > .table,
+.card > .table-responsive > .table {
+  margin-bottom: 0;
+}
+
 thead tr {
   color: $list-group-disabled-color; // like navbar-inverse
   background-color: $list-group-disabled-bg;
