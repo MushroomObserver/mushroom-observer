@@ -11,7 +11,7 @@ class AddInatPublicGpsToObservations < ActiveRecord::Migration[7.2]
     change_table(:observations, bulk: true) do |t|
       t.decimal(:inat_public_lat, precision: 15, scale: 10)
       t.decimal(:inat_public_lng, precision: 15, scale: 10)
-      t.float(:inat_public_accuracy)
+      t.column(:inat_public_accuracy, :double)
     end
   end
 end
