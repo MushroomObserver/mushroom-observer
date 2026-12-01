@@ -37,7 +37,7 @@ module Views::Controllers::Projects
     def render_login_prompt
       Row do
         Column(xs: 12) do
-          p(class: "my-3", id: "project_login_prompt") do
+          ContentPadded(id: "project_login_prompt") do
             plain(:project_banner_login_prompt.l)
           end
         end
