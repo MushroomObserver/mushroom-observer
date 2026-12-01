@@ -138,9 +138,14 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     end
     assert_no_selector(".lg-container")
 
-    # Mark in the grid box
+    # Mark in the grid box. `.trigger("click")`, not `.click` -- the
+    # grid box's reviewed toggle renders with a `stretched-link`
+    # wrapper (MarkAsReviewedToggle#stretched_link_class) so the whole
+    # panel-footer is clickable, and that wrapper's `::after` overlay
+    # sits on top of this label at the pixel level, so a positional
+    # mouse click here fails Cuprite's overlap check.
     within(box_with_image) do
-      find(".caption-reviewed-link").click
+      find(".caption-reviewed-link").trigger("click")
     end
 
     within(box_with_image) do
