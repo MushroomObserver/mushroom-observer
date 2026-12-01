@@ -348,13 +348,17 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
     }
     # This is the new default search scope for observations by location:
     # returns all observations whose lat/lng or location_lat/lng are
-    # within the box(es) of the given locations.
+    # within the box(es) of the given locations, plus any observation
+    # directly labeled with one of them -- a label match always counts,
+    # even when the obs's GPS/cached center falls outside the
+    # location's drawn box (e.g. a box that doesn't fully enclose a
+    # pinned point, or an uncached/vague location).
     scope :within_locations, lambda { |locations|
       locs = ::Lookup::Locations.new(locations).instances
       return none if locs.blank?
 
-      in_boxes = locs.map! { |location| in_box(**location.bounding_box) }
-      or_clause(*in_boxes).distinct
+      in_boxes = locs.map { |location| in_box(**location.bounding_box) }
+      where(location: locs).distinct.or(or_clause(*in_boxes).distinct)
     }
     # Pass Box kwargs (:north, :south, :east, :west), any order.
     # By default this scope selects only obs either with lat/lng or with useful
