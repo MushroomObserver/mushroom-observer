@@ -73,13 +73,13 @@ class ChecklistsController < ApplicationController
   end
 
   def user_checklist(user_id)
-    return unless (@show_user = find_or_goto_index(User, user_id))
+    return unless (@show_user = find_or_goto_index_light(User, user_id))
 
     Checklist::ForUser.new(@show_user)
   end
 
   def project_checklist(proj_id, location_id)
-    return unless (@project = find_or_goto_index(Project, proj_id))
+    return unless (@project = find_or_goto_index_light(Project, proj_id))
 
     @location = Location.safe_find(location_id)
     sub = params[:sub_locations] == "1"
@@ -89,11 +89,23 @@ class ChecklistsController < ApplicationController
   end
 
   def species_list_checklist(list_id)
-    return unless (@species_list = find_or_goto_index(SpeciesList, list_id))
+    @species_list = find_or_goto_index_light(SpeciesList, list_id)
+    return unless @species_list
 
     # Feeds the "Missing Taxa" panel (project taxa absent from the list)
     # when the checklist carries project context.
     @project_checklist = Checklist::ForProject.new(@project) if @project
     Checklist::ForSpeciesList.new(@species_list)
+  end
+
+  # `find_or_goto_index` applies each model's `show_includes` scope,
+  # which preloads the observation/image/vote trees those models'
+  # own show pages render. The checklist page only needs the bare
+  # record (title, id) for the banner and error-redirect path -- for
+  # a species_list or project with thousands of observations, that
+  # preload eagerly instantiates the entire observation graph for
+  # nothing, which dominates this page's load time.
+  def find_or_goto_index_light(model, id)
+    model.find_by(id: id) || flash_error_and_goto_index(model, id)
   end
 end

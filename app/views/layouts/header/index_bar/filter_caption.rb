@@ -243,12 +243,13 @@ module Views::Layouts
       end
     end
 
-    # Emits the value inside `<b>`. Italicizes when the lookup key is
-    # `names` / `lookup` (taxonomic names render in italic). A `:lookup`
-    # key nested under some other grouped param (e.g. `locations:
-    # {lookup: ..., include_sub_locations: ...}`) resolves PARAM_LOOKUPS
-    # via `parent` instead of `:lookup` itself, since `:lookup` carries
-    # no information about which model it looks up.
+    # Emits the value inside `<b>`. Italicizes when the resolved
+    # `lookup_key` is in ITALICIZE_LOOKUP_KEYS (taxonomic names render
+    # in italic). A `:lookup` key nested under some other grouped
+    # param (e.g. `locations: {lookup: ..., include_sub_locations:
+    # ...}`) resolves `lookup_key` to `parent` instead of `:lookup`
+    # itself, since `:lookup` carries no information about which
+    # model it looks up.
     def render_lookup_text_val(key, val, truncate:, parent: nil)
       lookup_key = key == :lookup && parent ? parent : key
       if key == :confidence

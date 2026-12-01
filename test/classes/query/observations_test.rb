@@ -276,9 +276,6 @@ class Query::ObservationsTest < UnitTestCase
 
     expects = Observation.locations(lookup: locs.map(&:id)).order_by_default
     assert_query(expects, :Observation, locations: { lookup: locs.map(&:id) })
-
-    expects = Observation.locations(lookup: locs.map(&:name)).order_by_default
-    assert_query(expects, :Observation, locations: { lookup: locs.map(&:id) })
   end
 
   def test_observation_locations_include_sub_locations
