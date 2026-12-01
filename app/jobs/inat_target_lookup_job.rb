@@ -80,10 +80,13 @@ class InatTargetLookupJob < ApplicationJob
     )
   end
 
+  # The lookups just completed, so the search covers something
+  # different from whatever was counted before: ask again.
   def broadcast_candidates
     site = inat_site
+    InatCandidateCountJob.count_later(site)
     broadcast(
-      "project_site_candidates",
+      Views::Controllers::Projects::Candidates::REGION_ID,
       Views::Controllers::Projects::Candidates.new(
         candidates: Inat::CandidateCount.for(project_site: site),
         import_limit: site.import_limit

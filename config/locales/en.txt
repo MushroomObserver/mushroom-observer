@@ -2831,6 +2831,8 @@
   project_sites_over_limit: "That is more than this project's import limit of [limit]."
   project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
   project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
+  project_sites_count_checked: "Count last confirmed with iNat [time]."
+  project_sites_count_never_checked: Count not yet confirmed with iNat.
   project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"
   project_sites_look_up_targets: Look up targets on iNat
   project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
@@ -2878,7 +2880,7 @@
   project_updates_confirm_add_all: Add all matching observations to this project?
   project_updates_added_all: "Added [count] observations to this project."
   project_updates_refresh_count: Refresh Count
-  project_updates_count_refreshed: Asked iNat for the count again.
+  project_updates_count_refreshing: Asking iNat for the count. The number updates when it answers.
   project_updates_inat_search: See them on iNaturalist
 
   ##############################################################################

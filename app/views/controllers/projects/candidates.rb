@@ -10,13 +10,17 @@
 # admin starts the import.
 module Views::Controllers::Projects
   class Candidates < Views::Base
+    # What InatCandidateCountJob replaces when iNat answers.
+    REGION_ID = "project_site_candidates"
+
     prop :candidates, ::Inat::CandidateCount::Candidates
     prop :import_limit, Integer
 
     def view_template
-      div(id: "project_site_candidates") do
+      div(id: REGION_ID) do
         text = candidates_text
         p(class: "mt-2") { text } if text
+        render_checked_at
         render_over_limit
         render_progress
         render_unresolved(:project_sites_unresolved_names,
@@ -33,6 +37,22 @@ module Views::Controllers::Projects
       return nil unless @candidates.total
 
       :project_sites_candidates.t(count: @candidates.total)
+    end
+
+    # The number is stored, so it is only as good as its date. A search
+    # still waiting on a target lookup has no number to date, and the
+    # progress line below says so instead.
+    def render_checked_at
+      return unless @candidates.configured
+      return if @candidates.incomplete?
+
+      p(class: "mt-2 text-muted") { checked_at_text }
+    end
+
+    def checked_at_text
+      return :project_sites_count_never_checked.t unless @candidates.checked_at
+
+      :project_sites_count_checked.t(time: @candidates.checked_at.web_time)
     end
 
     def render_over_limit

@@ -5,14 +5,10 @@
 # the External Sites tab, where the search is configured; this is where
 # the project admins who start imports can read it.
 #
-# The number is cached for ten minutes, so Refresh Count is how someone
-# who has just changed something on iNat asks again.
+# The number is the one stored when iNat last answered, which is what
+# the line under it says; Refresh Count asks again.
 module Views::Controllers::Projects::Updates
   class InatCandidates < Views::Base
-    # Refresh Count replaces the whole region, not the count alone:
-    # which lines it holds depends on the answer.
-    REGION_ID = "project_inat_candidates"
-
     prop :project, ::Project
     prop :project_site, ::ProjectExternalSite
     prop :candidates, ::Inat::CandidateCount::Candidates
@@ -21,7 +17,8 @@ module Views::Controllers::Projects::Updates
       # Every state's first line carries a top margin already, and the
       # Add All button below needs the gap the toolbar row used to
       # give it.
-      div(id: REGION_ID, class: "mb-3") do
+      div(class: "mb-3") do
+        turbo_stream_from(InatCandidateCountJob.stream(@project))
         render(Views::Controllers::Projects::Candidates.new(
                  candidates: @candidates,
                  import_limit: @project_site.import_limit

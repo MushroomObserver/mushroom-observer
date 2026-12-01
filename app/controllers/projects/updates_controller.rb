@@ -23,18 +23,18 @@ module Projects
              ))
     end
 
-    # The count is cached for ten minutes, so this is how a project
-    # admin asks iNat again after changing something there. A full-page
-    # redirect would answer too, but re-rendering the region in place
-    # keeps the grid and the page's scroll position.
+    # The page shows the number stored when iNat last answered, so this
+    # is how a project admin asks again after changing something there.
+    # The job answers by replacing the count on the page, which keeps
+    # the request off iNat and the grid where it was.
     def refresh_count
       site = inat_import_site
       return head(:not_found) unless site
 
-      candidates = Inat::CandidateCount.for(project_site: site, force: true)
-      flash_notice(:project_updates_count_refreshed.t)
+      InatCandidateCountJob.count_later(site)
+      flash_notice(:project_updates_count_refreshing.t)
       respond_to do |format|
-        format.turbo_stream { render_candidates_update(site, candidates) }
+        format.turbo_stream { render(turbo_stream: turbo_stream_flash_update) }
         format.html { redirect_to(updates_path) }
       end
     end
@@ -106,18 +106,6 @@ module Projects
       return nil unless site
 
       Inat::CandidateCount.for(project_site: site)
-    end
-
-    def render_candidates_update(site, candidates)
-      view = Views::Controllers::Projects::Updates::InatCandidates
-      render(turbo_stream: [
-               turbo_stream.replace(
-                 view::REGION_ID,
-                 view.new(project: @project, project_site: site,
-                          candidates: candidates)
-               ),
-               turbo_stream_flash_update
-             ])
     end
 
     # The observation list the Updates tab is currently showing.
