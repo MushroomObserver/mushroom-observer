@@ -309,7 +309,20 @@ class Checklist
     @annotations = {}
     @duplicate_synonyms = []
     @any_deprecated = false
-    count_taxa_genera_and_species(query.results)
+    count_taxa_genera_and_species(resolve_misspellings(query.results))
+  end
+
+  # Swaps each misspelled Name for its correct spelling, deduping
+  # against any correct-spelling row already present. Fetches the
+  # correct Name itself when no observation in scope used it directly.
+  def resolve_misspellings(results)
+    misspelled, correct = results.partition(&:is_misspelling?)
+    return correct if misspelled.empty?
+
+    missing_ids = misspelled.map(&:correct_spelling_id).uniq -
+                  correct.map(&:id)
+    extra = missing_ids.empty? ? [] : Name.where(id: missing_ids).to_a
+    (correct + extra).uniq(&:id)
   end
 
   # These can't be hashes since they get sorted
@@ -361,10 +374,28 @@ class Checklist
 
   def calc_counts
     calc_checklist unless @taxa
-    @counts = @observations.
-              joins(:name).
-              group("names.text_name").
-              count
+    raw_counts = @observations.joins(:name).group(:name_id).count
+    @counts = merge_misspelling_counts(raw_counts)
+  end
+
+  # Redirects each misspelled Name's count onto its correct spelling's
+  # text_name, matching the row resolve_misspellings leaves in @taxa.
+  def merge_misspelling_counts(name_id_counts)
+    correct_spelling_by_id = Name.where(id: name_id_counts.keys).
+                             where.not(correct_spelling_id: nil).
+                             pluck(:id, :correct_spelling_id).to_h
+    resolved_ids = name_id_counts.keys.map do |id|
+      correct_spelling_by_id[id] || id
+    end
+    text_name_by_id = Name.where(id: resolved_ids.uniq).pluck(:id,
+                                                              :text_name).to_h
+
+    counts = Hash.new(0)
+    name_id_counts.each do |id, count|
+      resolved_id = correct_spelling_by_id[id] || id
+      counts[text_name_by_id[resolved_id]] += count
+    end
+    counts
   end
 
   def species_level_rank?(rank)
@@ -378,8 +409,9 @@ class Checklist
   end
 
   # Query-backed so taxa come back sorted and distinct via SQL, not
-  # Ruby. `misspellings: :include` keeps misspelled names in scope --
-  # Query excludes them by default.
+  # Ruby. `misspellings: :include` surfaces misspelled Names so
+  # resolve_misspellings (calc_checklist) can redirect them to their
+  # correct spelling -- Query excludes them by default.
   def query(_args = {})
     Query.create_query(:Name, **name_query_params, misspellings: :include)
   end
