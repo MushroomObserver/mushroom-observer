@@ -48,7 +48,7 @@ class InatCandidateCountJob < ApplicationJob
     )
     Turbo::StreamsChannel.broadcast_replace_to(
       self.class.stream(project_site.project),
-      target: "project_site_candidates",
+      target: Views::Controllers::Projects::Candidates::REGION_ID,
       html: ApplicationController.renderer.render(view, layout: false)
     )
   end
