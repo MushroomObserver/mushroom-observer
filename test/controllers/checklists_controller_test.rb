@@ -29,7 +29,24 @@ class ChecklistsControllerTest < FunctionalTestCase
                   order(:id).first
     user = observation.user
     get(:index, params: { user_id: user.id })
-    assert_select(".checklist li svg.mo-icon-approve")
+    assert_select(".checklist li .mo-icon-approve")
+  end
+
+  # peltigera/petigera share a synonym_id -- a project checklist with
+  # both observed marks each row and shows the duplicate-synonyms
+  # footnote. petigera also has a correct_spelling_id, so this
+  # doubles as coverage for misspellings: :include.
+  def test_checklist_marks_duplicate_synonyms
+    login
+    project = projects(:bolete_project)
+    project.observations << observations(:peltigera_obs)
+    project.observations << observations(:deprecated_name_obs)
+
+    get(:index, params: { project_id: project.id })
+
+    assert_select(".checklist li .mo-icon-observations")
+    assert_select("#checklist_contents p",
+                  text: :checklist_duplicate_synonyms.l)
   end
 
   # Prove that Species List checklist goes to correct page with correct content
