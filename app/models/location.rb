@@ -819,9 +819,12 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
 
     observations.where.not(lat: nil).where.not(lng: nil).find_each do |obs|
       box = gps_box(obs)
-      next if box.nil? || Location.contains_box(**box).exists?(id)
+      next if box.nil?
 
-      container = Location.contains_box(**box).min_by(&:box_area)
+      containers = Location.contains_box(**box)
+      next if containers.exists?(id)
+
+      container = containers.order(:box_area).first
 
       # Observation stays put if no Location contains the new box.
       # Possible in production, where Earth is 89, −89, 179, −179,
