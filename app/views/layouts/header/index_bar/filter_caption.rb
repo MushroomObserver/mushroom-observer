@@ -23,7 +23,6 @@ module Views::Layouts
       locations: :Locations,
       within_locations: :Locations,
       names: :Names,
-      lookup: :Names,
       clade: :Names,
       look_alikes: :Names,
       related_taxa: :Names,
@@ -52,7 +51,7 @@ module Views::Layouts
     CAPTION_TRUNCATE = 3
     # Lookup keys whose joined string is italicized inside the `<b>`
     # tag (Latin / taxonomic names).
-    ITALICIZE_LOOKUP_KEYS = [:names, :lookup, :look_alikes,
+    ITALICIZE_LOOKUP_KEYS = [:names, :look_alikes,
                              :related_taxa, :any_name, :name_proposed,
                              :this_name, :other_names].freeze
 
@@ -208,13 +207,13 @@ module Views::Layouts
         render_identify_filter_val(hash)
       else
         span { append_colon(query_param_label(label)) }
-        render_nested_params(compact, truncate: truncate)
+        render_nested_params(compact, truncate: truncate, parent: label)
       end
     end
 
-    def render_nested_params(compact, truncate:)
+    def render_nested_params(compact, truncate:, parent: nil)
       compact.each_with_index do |(key, val), idx|
-        render_plain_param(key, val, truncate: truncate)
+        render_plain_param(key, val, truncate: truncate, parent: parent)
         span { plain(", ") } if idx < compact.size - 1
       end
     end
@@ -231,27 +230,35 @@ module Views::Layouts
       b { plain(term) }
     end
 
-    def render_plain_param(key, val, truncate:)
+    def render_plain_param(key, val, truncate:, parent: nil)
       label = query_param_label(key)
       if val == true
         span { plain(label) }
       else
         span { append_colon(label) } unless CAPTION_IGNORE_KEYS.include?(key)
-        b { render_lookup_text_val(key, val, truncate: truncate) }
+        b do
+          render_lookup_text_val(key, val, truncate: truncate,
+                                           parent: parent)
+        end
       end
     end
 
-    # Emits the value inside `<b>`. Italicizes when the lookup key
-    # is `names` / `lookup` (taxonomic names render in italic).
-    def render_lookup_text_val(key, val, truncate:)
+    # Emits the value inside `<b>`. Italicizes when the lookup key is
+    # `names` / `lookup` (taxonomic names render in italic). A `:lookup`
+    # key nested under some other grouped param (e.g. `locations:
+    # {lookup: ..., include_sub_locations: ...}`) resolves PARAM_LOOKUPS
+    # via `parent` instead of `:lookup` itself, since `:lookup` carries
+    # no information about which model it looks up.
+    def render_lookup_text_val(key, val, truncate:, parent: nil)
+      lookup_key = key == :lookup && parent ? parent : key
       if key == :confidence
         plain(confidence_val_as_label(val))
-      elsif !PARAM_LOOKUPS.key?(key)
+      elsif !PARAM_LOOKUPS.key?(lookup_key)
         plain(param_val_itself(key, val, truncate: truncate))
-      elsif ITALICIZE_LOOKUP_KEYS.include?(key)
-        i { plain(filter_lookup_strings(key, truncate: truncate)) }
+      elsif ITALICIZE_LOOKUP_KEYS.include?(lookup_key)
+        i { plain(filter_lookup_strings(key, lookup_key, truncate:)) }
       else
-        plain(filter_lookup_strings(key, truncate: truncate))
+        plain(filter_lookup_strings(key, lookup_key, truncate:))
       end
     end
 
@@ -298,11 +305,12 @@ module Views::Layouts
     # The max number of named items is hardcoded to 3. `Array(...)` --
     # a singular record-backed attr (e.g. look_alikes) stores a bare
     # id, not a 1-element Array; `.first(n)` below needs an Array
-    # either way.
-    def filter_lookup_strings(param, truncate:)
+    # either way. `lookup_key` (defaults to `param`) picks the
+    # PARAM_LOOKUPS/subclass -- see render_lookup_text_val.
+    def filter_lookup_strings(param, lookup_key = param, truncate:)
       ids = Array(@query.params.deep_find(param))
       lookups = truncate ? ids.first(CAPTION_TRUNCATE) : ids
-      subclass = PARAM_LOOKUPS[param]
+      subclass = PARAM_LOOKUPS[lookup_key]
       lookup = "Lookup::#{subclass}".constantize
       # Use `uniq` to de-dupe while keeping a joinable Array.
       joined_vals =

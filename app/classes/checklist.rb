@@ -35,6 +35,12 @@ class Checklist
       @user = user
       @observations = user.observations
     end
+
+    private
+
+    def name_query_params
+      { observation_query: { by_users: @user } }
+    end
   end
 
   # Build list of species observed by one Project.
@@ -43,6 +49,7 @@ class Checklist
                    include_sub_locations: false)
       @project = project
       @location = location
+      @include_sub_locations = include_sub_locations
       base = project.visible_observations
       @observations =
         if location.present? && include_sub_locations
@@ -98,6 +105,23 @@ class Checklist
     end
 
     private
+
+    def name_query_params
+      { observation_query: project_observation_query_params }
+    end
+
+    def project_observation_query_params
+      params = { projects: @project }
+      return params if @location.blank?
+
+      if @include_sub_locations
+        params.merge(
+          locations: { lookup: @location, include_sub_locations: true }
+        )
+      else
+        params.merge(within_locations: @location)
+      end
+    end
 
     def calc_checklist
       super
@@ -187,6 +211,12 @@ class Checklist
     def initialize(list)
       @list = list
       @observations = list.observations
+    end
+
+    private
+
+    def name_query_params
+      { observation_query: { species_lists: @list } }
     end
   end
 
@@ -348,14 +378,16 @@ class Checklist
   end
 
   # Query-backed so taxa come back sorted and distinct via SQL, not
-  # Ruby. `id_in_set` reuses each subclass's existing @observations
-  # scoping (location/sub-location matching included) as an
-  # observation subquery, rather than re-deriving it as Query filter
-  # params. `misspellings: :include` keeps misspelled names in scope
-  # -- Query excludes them by default.
+  # Ruby. `misspellings: :include` keeps misspelled names in scope --
+  # Query excludes them by default.
   def query(_args = {})
-    ids = @observations.distinct.pluck(:id)
-    Query.create_query(:Name, observation_query: { id_in_set: ids },
-                              misspellings: :include)
+    Query.create_query(:Name, **name_query_params, misspellings: :include)
+  end
+
+  # Site-wide: every name with at least one observation, no subquery.
+  # Subclasses override this with an observation_query scoped to the
+  # user/project/species_list.
+  def name_query_params
+    { has_observations: true }
   end
 end

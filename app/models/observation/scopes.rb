@@ -341,8 +341,9 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
         where(Observation[:where].matches("%#{region}"))
       end
     }
-    scope :locations, lambda { |locations|
-      location_ids = Lookup::Locations.new(locations).ids
+    scope :locations, lambda { |lookup:, **args|
+      lookup_args = args.slice(:include_sub_locations)
+      location_ids = Lookup::Locations.new(lookup, **lookup_args).ids
       where(location: location_ids).distinct
     }
     # This is the new default search scope for observations by location:
