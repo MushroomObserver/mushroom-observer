@@ -35,41 +35,33 @@ module Views::Controllers::Projects
     # Only the public checklist renders a banner without a user. No
     # link: the top nav's login button sits just above it.
     def render_login_prompt
-      Row do
-        Column(xs: 12) do
-          p(class: "my-3", id: "project_login_prompt") do
-            plain(:project_banner_login_prompt.l)
-          end
-        end
+      ContentPadded(id: "project_login_prompt") do
+        plain(:project_banner_login_prompt.l)
       end
     end
 
     def render_banner_with_image
-      Row do
-        Column(xs: 12, id: "project_banner") do
-          div(class: "banner-image-wrap position-relative") do
-            img(src: @project.image.large_url, class: "object-fit-cover")
-            div(class: "bottom-left m-3") do
-              render_banner_title(with_overlay_styling: true)
-              render_project_location(with_overlay_styling: true)
-              render_project_date_range(with_overlay_styling: true)
-            end
+      div(id: "project_banner") do
+        div(class: "banner-image-wrap position-relative") do
+          img(src: @project.image.large_url, class: "object-fit-cover")
+          div(class: "bottom-left m-3") do
+            render_banner_title(with_overlay_styling: true)
+            render_project_location(with_overlay_styling: true)
+            render_project_date_range(with_overlay_styling: true)
           end
         end
       end
     end
 
     def render_banner_without_image
-      Row do
-        Column(xs: 12, id: "project_banner") do
-          div(class: "pl-3 mt-3") do
-            render_banner_title(with_overlay_styling: false)
-          end
-          if project_subtitle?
-            div(class: "pl-3 mb-2") do
-              render_project_location(with_overlay_styling: false)
-              render_project_date_range(with_overlay_styling: false)
-            end
+      div(id: "project_banner") do
+        div(class: "pl-3 mt-3") do
+          render_banner_title(with_overlay_styling: false)
+        end
+        if project_subtitle?
+          div(class: "pl-3 mb-2") do
+            render_project_location(with_overlay_styling: false)
+            render_project_date_range(with_overlay_styling: false)
           end
         end
       end
