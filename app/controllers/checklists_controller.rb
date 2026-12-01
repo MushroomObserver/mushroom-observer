@@ -97,15 +97,4 @@ class ChecklistsController < ApplicationController
     @project_checklist = Checklist::ForProject.new(@project) if @project
     Checklist::ForSpeciesList.new(@species_list)
   end
-
-  # `find_or_goto_index` applies each model's `show_includes` scope,
-  # which preloads the observation/image/vote trees those models'
-  # own show pages render. The checklist page only needs the bare
-  # record (title, id) for the banner and error-redirect path -- for
-  # a species_list or project with thousands of observations, that
-  # preload eagerly instantiates the entire observation graph for
-  # nothing, which dominates this page's load time.
-  def find_or_goto_index_light(model, id)
-    model.find_by(id: id) || flash_error_and_goto_index(model, id)
-  end
 end
