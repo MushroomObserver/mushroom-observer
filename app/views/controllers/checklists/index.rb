@@ -89,7 +89,8 @@ module Views::Controllers::Checklists
     def render_target_names_widget
       ContentPadded do
         render(Views::Controllers::Projects::TargetNames::Form.new(
-                 project: @context.project
+                 project: @context.project,
+                 class!: "mb-0 project-target-widget"
                ))
       end
     end
