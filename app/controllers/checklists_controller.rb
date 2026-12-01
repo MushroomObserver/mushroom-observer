@@ -18,11 +18,10 @@ class ChecklistsController < ApplicationController
   # ----------------------------  --------------------------------
   # observer_checklist (get)      Checklists (get)
 
-  # Display a checklist of species seen by a User, Project, or
-  # SpeciesList. With none of those params, redirect to the Names
-  # index filtered to names with observations -- the paginated
-  # replacement for the unpaginated site-wide checklist (#5814).
-  def show
+  # Displays a checklist of species seen by a User, Project, or
+  # SpeciesList, or redirects to the Names index (filtered to names
+  # with observations) when none of those params is given.
+  def index
     user_id = params[:user_id] || params[:id]
     proj_id = params[:project_id]
     list_id = params[:species_list_id]
@@ -39,7 +38,7 @@ class ChecklistsController < ApplicationController
     return unless @data
 
     response.set_header("X-Robots-Tag", "noindex")
-    render(Views::Controllers::Checklists::Show.new(
+    render(Views::Controllers::Checklists::Index.new(
              data: @data, context: checklist_context,
              project_data: @project_checklist
            ))

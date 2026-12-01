@@ -165,7 +165,8 @@ class Checklist
     end
 
     def target_tuple(name)
-      [name.text_name, name.id, name.deprecated, name.synonym_id, name.rank]
+      [name.text_name, name.id, name.deprecated, name.synonym_id, name.rank,
+       name.display_name_without_authors]
     end
 
     # Each row shows its own direct observation count (exact-name
@@ -278,7 +279,7 @@ class Checklist
     @annotations = {}
     @duplicate_synonyms = []
     @any_deprecated = false
-    count_taxa_genera_and_species(query)
+    count_taxa_genera_and_species(query.results)
   end
 
   # These can't be hashes since they get sorted
@@ -318,7 +319,8 @@ class Checklist
     results.to_h do |result|
       [result[:text_name],
        [result[:text_name], result[:id],
-        result[:deprecated], result[:synonym_id], result[:rank]]]
+        result[:deprecated], result[:synonym_id], result[:rank],
+        result.display_name_without_authors]]
     end.values
   end
 
@@ -345,10 +347,15 @@ class Checklist
     tuples.map { |tuple| tuple[3] || "id:#{tuple[1]}" }.uniq.size
   end
 
+  # Query-backed so taxa come back sorted and distinct via SQL, not
+  # Ruby. `id_in_set` reuses each subclass's existing @observations
+  # scoping (location/sub-location matching included) as an
+  # observation subquery, rather than re-deriving it as Query filter
+  # params. `misspellings: :include` keeps misspelled names in scope
+  # -- Query excludes them by default.
   def query(_args = {})
-    Name.joins(:observations).merge(@observations).
-      select(Name[:deprecated], Name[:text_name],
-             Name[:id], Name[:rank], Name[:synonym_id]).
-      distinct
+    ids = @observations.distinct.pluck(:id)
+    Query.create_query(:Name, observation_query: { id_in_set: ids },
+                              misspellings: :include)
   end
 end
