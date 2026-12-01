@@ -637,9 +637,13 @@ class ObservationsControllerIndexTest < FunctionalTestCase
     )
     cali_locs = Location.where(Location[:name].matches("%California, USA%"))
     # This is the count of obs associated specifically with each California
-    # location. The "within" scope should retrieve all of them (and currently,
-    # from most of Nevada too, if we have any - because it's "in_box").
-    count = Observation.locations(lookup: [cali_locs]).count
+    # location, plus `amateur_obs`: it has no location_id, but its GPS sits
+    # in California, which `within_locations`'s geography matching is meant
+    # to catch regardless of label. The "within" scope should retrieve all
+    # of them (and currently, from most of Nevada too, if we have any -
+    # because it's "in_box").
+    location_ids = Observation.locations(lookup: [cali_locs]).pluck(:id)
+    count = (location_ids + [observations(:amateur_obs).id]).uniq.size
     assert_results(count:)
   end
 

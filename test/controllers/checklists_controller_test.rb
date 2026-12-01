@@ -25,22 +25,28 @@ class ChecklistsControllerTest < FunctionalTestCase
     # ordering, which silently varied which user's checklist was
     # rendered and which branches of
     # `Views::Controllers::Checklists::Contents` got covered.
-    observation = Observation.joins(:name).where(name: { deprecated: true }).
+    # Excludes misspellings (`correct_spelling_id`) -- Checklist redirects
+    # those into their correct spelling's row, which carries that row's
+    # non-deprecated status, not the misspelling's.
+    observation = Observation.joins(:name).
+                  where(name: { deprecated: true, correct_spelling_id: nil }).
                   order(:id).first
     user = observation.user
     get(:index, params: { user_id: user.id })
     assert_select(".checklist li .mo-icon-approve")
   end
 
-  # peltigera/petigera share a synonym_id -- a project checklist with
-  # both observed marks each row and shows the duplicate-synonyms
-  # footnote. petigera also has a correct_spelling_id, so this
-  # doubles as coverage for misspellings: :include.
+  # peltigera/peltigera_obsolete_synonym share a synonym_id -- a project
+  # checklist with both observed marks each row and shows the
+  # duplicate-synonyms footnote. (petigera, the other name sharing this
+  # synonym_id, is a misspelling of peltigera and gets redirected into
+  # peltigera's row instead -- see test_checklist_for_site in
+  # checklist_test.rb for that coverage.)
   def test_checklist_marks_duplicate_synonyms
     login
     project = projects(:bolete_project)
     project.observations << observations(:peltigera_obs)
-    project.observations << observations(:deprecated_name_obs)
+    project.observations << observations(:peltigera_obsolete_synonym_obs)
 
     get(:index, params: { project_id: project.id })
 
