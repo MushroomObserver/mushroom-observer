@@ -642,8 +642,8 @@ class ObservationsControllerIndexTest < FunctionalTestCase
     # to catch regardless of label. The "within" scope should retrieve all
     # of them (and currently, from most of Nevada too, if we have any -
     # because it's "in_box").
-    location_ids = Observation.locations(lookup: [cali_locs]).pluck(:id)
-    count = (location_ids + [observations(:amateur_obs).id]).uniq.size
+    obs_ids = Observation.locations(lookup: [cali_locs]).pluck(:id)
+    count = (obs_ids + [observations(:amateur_obs).id]).uniq.size
     assert_results(count:)
   end
 

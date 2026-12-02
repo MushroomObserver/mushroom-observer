@@ -164,11 +164,15 @@ class SpeciesList < AbstractModel # rubocop:disable Metrics/ClassLength
     joins(:observations).subquery(:Observation, hash)
   }
 
-  # Identity-level preload, plus `observations: :user` (overridable via
-  # the `observations:` kwarg -- see `ProjectsController#
-  # find_species_list!`) for `SpeciesList#names` and `permission?`'s
-  # `Observation#can_edit?`. Doesn't carry the show page's observations
-  # grid; that's a separate `Query::Observations` call.
+  # Loads the species_list's identity plus its observations
+  # association, defaulting its subtree to `observations: :user`
+  # (overridable via the `observations:` kwarg -- see
+  # `ProjectsController#find_species_list!`) for `SpeciesList#names`
+  # and `permission?`'s `Observation#can_edit?`. Still eager-loads
+  # every observation, so a caller that needs only the species_list's
+  # identity, with no observations, should use
+  # `find_or_goto_index_light` instead. Doesn't carry the show page's
+  # observations grid; that's a separate `Query::Observations` call.
   scope :show_includes, lambda { |observations: :user|
     strict_loading.includes(
       { comments: Comment.index_includes_tree },
