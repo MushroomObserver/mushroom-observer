@@ -19,7 +19,7 @@ module Tab::Info
       tabs = Tab::Info::SiteStatsActions.new.to_a
 
       assert_equal(
-        [Tab::Contributor::Index, Tab::Checklist::SiteList],
+        [Tab::Contributor::Index, Tab::Name::ObservedTaxa],
         tabs.map(&:class)
       )
     end

@@ -86,7 +86,7 @@ module Image::Scopes
       return none if locations.blank?
 
       joins(observation_images: :observation).
-        merge(Observation.locations(locations)).distinct
+        merge(Observation.locations(lookup: locations)).distinct
     }
     scope :projects, lambda { |projects|
       ids = Lookup::Projects.new(projects).ids
