@@ -18,11 +18,11 @@ module Views::Layouts
     prop :request_url, ::String # Full URL w/ query params, for links
 
     def view_template
-      return unless anything_to_show?
+      return unless sorter_slot? || type_filters_slot? ||
+                    need_letter_pagination_links? || show_number_pagination?
 
       div(class: "pagination-#{@position} flex-bar px-card mb-2") do
         div(class: "d-flex") do
-          render_result_count
           render(sorter_slot) if sorter_slot?
           render(type_filters_slot) if type_filters_slot?
         end
@@ -35,30 +35,8 @@ module Views::Layouts
 
     private
 
-    def anything_to_show?
-      sorter_slot? || type_filters_slot? ||
-        need_letter_pagination_links? || show_number_pagination? ||
-        show_result_count?
-    end
-
     def show_number_pagination?
       @pagination_data && @pagination_data.num_pages > 1
-    end
-
-    # The total is already counted to size the pager, so showing it
-    # costs no further query.
-    def show_result_count?
-      @pagination_data&.num_total&.positive?
-    end
-
-    def render_result_count
-      return unless show_result_count?
-
-      render(Components::Navbar::Text.new(
-               class: "m-0 text-nowrap text-muted result-count"
-             )) do
-        :pagination_num_results.t(count: @pagination_data.num_total)
-      end
     end
 
     def render_letter_pagination_nav

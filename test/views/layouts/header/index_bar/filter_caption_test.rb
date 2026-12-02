@@ -403,12 +403,31 @@ module Views::Layouts
       assert_no_html(html, "#caption-truncated", text: :all.ti)
     end
 
+    def test_result_count_heads_the_caption_line
+      html = render_for(Query.lookup_and_save(:Name, pattern: "Coprinus"),
+                        result_count: 602)
+
+      assert_html(html, "#caption-truncated .result-count",
+                  text: :pagination_num_results.t(count: 602))
+      assert_html(html, "#caption-full .result-count",
+                  text: :pagination_num_results.t(count: 602))
+      assert_html(html, "#caption-truncated b", text: "Coprinus")
+    end
+
+    def test_no_result_count_renders_no_count_element
+      html = render_for(Query.lookup_and_save(:Name, pattern: "Coprinus"))
+
+      assert_no_html(html, ".result-count")
+    end
+
     private
 
-    def render_for(query)
+    def render_for(query, result_count: nil)
       render(
         Views::Layouts::
-        Header::IndexBar::FilterCaption.new(query: query)
+        Header::IndexBar::FilterCaption.new(
+          query: query, result_count: result_count
+        )
       )
     end
   end

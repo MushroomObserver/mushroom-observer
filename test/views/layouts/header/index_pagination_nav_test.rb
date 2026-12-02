@@ -184,17 +184,8 @@ module Views::Layouts
       assert_equal("", html)
     end
 
-    # A single page carries no pager, but it still has a total to report,
-    # so the strip renders for the count alone.
-    def test_renders_the_count_when_single_page_and_no_sorter_or_letters
+    def test_renders_nothing_when_single_page_and_no_sorter_or_letters
       html = render_nav(pagination_data: paginated(5, 1))
-
-      assert_not_includes(html, "pagination_numbers")
-      assert_html(html, ".result-count", text: "5 results")
-    end
-
-    def test_renders_nothing_when_there_are_no_results
-      html = render_nav(pagination_data: paginated(0, 1))
 
       assert_equal("", html)
     end
