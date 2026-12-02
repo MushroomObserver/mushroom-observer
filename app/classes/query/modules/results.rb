@@ -39,6 +39,10 @@ module Query::Modules::Results
   # through into +select_values+.)
   RESULTS_ARGS = [:limit].freeze
 
+  # Long enough to cover paging through one set of search results, short
+  # enough that a new record turns up in a repeat of that search.
+  RESULT_IDS_TTL = 5.minutes
+
   # Args accepted by +instantiate_results+ (and +paginate+ and +results+ since
   # theycall +instantiate_results+, too).
   INSTANTIATE_ARGS = [:include].freeze
@@ -54,7 +58,7 @@ module Query::Modules::Results
     initialize_query unless initialized?
     expect_args(:result_ids, args, RESULTS_ARGS)
     # includes = args[:include] || []
-    @result_ids ||= compute_result_ids
+    @result_ids ||= cached_result_ids
   end
 
   # Returns an array of ids for each letter that has a record present.
@@ -221,6 +225,27 @@ module Query::Modules::Results
   ##############################################################################
 
   private
+
+  # A pattern search scans a whole table, and the same search arrives
+  # again on every page of its results and on every repeat of an
+  # impatient reload. Only pattern searches are cached: a few minutes
+  # of staleness is tolerable while paging through search results, and
+  # is not on an index someone reloads to see what they just posted.
+  def cached_result_ids
+    key = result_ids_cache_key
+    return compute_result_ids unless key
+
+    Rails.cache.fetch(key, expires_in: RESULT_IDS_TTL) { compute_result_ids }
+  end
+
+  # `ids_by_letter` fills `@letters` as a side effect that
+  # `ids_for_letter` then reads, so a letter-paginated query is left to
+  # recompute.
+  def result_ids_cache_key
+    return nil if need_letters || attributes["pattern"].blank?
+
+    "query_result_ids/#{Digest::SHA256.hexdigest(serialize)}"
+  end
 
   def compute_result_ids
     need_letters ? ids_by_letter : @scopes.ids

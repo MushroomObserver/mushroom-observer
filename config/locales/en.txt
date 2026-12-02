@@ -510,6 +510,7 @@
   south: south
   west: west
   page: page
+  pagination_num_results: "[count] results"
   by_letter: By letter
   goto: go
   goto_page_tooltip: Go to page [number]
