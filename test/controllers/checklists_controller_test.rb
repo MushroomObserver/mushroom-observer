@@ -36,17 +36,24 @@ class ChecklistsControllerTest < FunctionalTestCase
     assert_select(".checklist li .mo-icon-approve")
   end
 
-  # peltigera/peltigera_obsolete_synonym share a synonym_id -- a project
-  # checklist with both observed marks each row and shows the
-  # duplicate-synonyms footnote. (petigera, the other name sharing this
-  # synonym_id, is a misspelling of peltigera and gets redirected into
+  # macrolepiota_rachodes/macrolepiota_rhacodes share a synonym_id -- a
+  # project checklist with both observed marks each row and shows the
+  # duplicate-synonyms footnote. (peltigera/petigera, used here until
+  # the misspellings-redirect feature landed, no longer work for this:
+  # petigera is a misspelling of peltigera and gets redirected into
   # peltigera's row instead -- see test_checklist_for_site in
   # checklist_test.rb for that coverage.)
   def test_checklist_marks_duplicate_synonyms
     login
     project = projects(:bolete_project)
-    project.observations << observations(:peltigera_obs)
-    project.observations << observations(:peltigera_obsolete_synonym_obs)
+    project.observations << Observation.create!(
+      name: names(:macrolepiota_rachodes), user: users(:rolf),
+      when: Time.zone.now
+    )
+    project.observations << Observation.create!(
+      name: names(:macrolepiota_rhacodes), user: users(:rolf),
+      when: Time.zone.now
+    )
 
     get(:index, params: { project_id: project.id })
 

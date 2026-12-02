@@ -691,23 +691,6 @@ petigera:
   updated_at: 2009-01-02 01:01:01
   lifeform: " lichen "
 
-# An old synonym of Peltigera, not a misspelling -- distinct from
-# `petigera` above, which Checklist now redirects into `peltigera`'s
-# own row. Pairs with `peltigera` for duplicate-synonym coverage.
-peltigera_obsolete_synonym:
-  <<: *DEFAULTS
-  rank: <%= Name.ranks[:Genus] %>
-  text_name: Peltigeropsis
-  display_name: __Peltigeropsis__
-  search_name: Peltigeropsis
-  sort_name: Peltigeropsis
-  deprecated: true
-  synonym: peltigera_synonym
-  classification: "Kingdom: _Fungi_\r\nPhylum: _Ascomycota_\r\nClass: _Ascomycetes_\r\nOrder: _Lecanorales_\r\nFamily: _Peltigeraceae_"
-  created_at: 2009-01-02 01:01:01
-  updated_at: 2009-01-02 01:01:01
-  lifeform: " lichen "
-
 suillus:
   <<: *DEFAULTS
   description: suillus_desc
