@@ -371,7 +371,7 @@ class ObservationsControllerIndexTest < FunctionalTestCase
     # via Stimulus, so the expected string will be duplicated. The
     # result count heads each one -- after a middot inline, as a
     # separate block in the expanded caption.
-    count = :pagination_num_results.t(count: 0)
+    count = :pagination_num_results.l(count: 0)
     assert_equal("#{count} · #{filter_txt}#{count}#{filter_txt}",
                  css_select("#filters").text, "Filter text is wrong.")
 

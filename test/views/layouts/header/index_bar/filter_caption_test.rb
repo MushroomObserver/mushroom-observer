@@ -407,11 +407,32 @@ module Views::Layouts
       html = render_for(Query.lookup_and_save(:Name, pattern: "Coprinus"),
                         result_count: 602)
 
-      assert_html(html, "#caption-truncated .result-count",
-                  text: :pagination_num_results.t(count: 602))
-      assert_html(html, "#caption-full .result-count",
-                  text: :pagination_num_results.t(count: 602))
+      assert_equal(:pagination_num_results.l(count: 602),
+                   count_text(html, "#caption-truncated"))
+      assert_equal(:pagination_num_results.l(count: 602),
+                   count_text(html, "#caption-full"))
       assert_html(html, "#caption-truncated b", text: "Coprinus")
+    end
+
+    # A count of one takes the singular key: "1 result", not
+    # "1 results". Compared whole -- the plural contains the
+    # singular as a substring, so a substring check would pass
+    # either way.
+    def test_single_result_count_reads_singular
+      html = render_for(Query.lookup_and_save(:Name, pattern: "Coprinus"),
+                        result_count: 1)
+
+      assert_equal(:pagination_num_results_one.l(count: 1),
+                   count_text(html, "#caption-truncated"))
+    end
+
+    # Zero keeps the plural, and says so rather than going blank.
+    def test_zero_result_count_reads_plural
+      html = render_for(Query.lookup_and_save(:Name, pattern: "Coprinus"),
+                        result_count: 0)
+
+      assert_equal(:pagination_num_results.l(count: 0),
+                   count_text(html, "#caption-truncated"))
     end
 
     def test_no_result_count_renders_no_count_element
@@ -421,6 +442,11 @@ module Views::Layouts
     end
 
     private
+
+    def count_text(html, caption_id)
+      Nokogiri::HTML(html).
+        at_css("#{caption_id} .result-count")&.text
+    end
 
     def render_for(query, result_count: nil)
       render(

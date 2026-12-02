@@ -135,16 +135,12 @@ module Views::Layouts
       end
     end
 
-    # Wrapped the way the params beside it are: inline in the
-    # truncated caption, one block per line in the expanded one.
     def render_result_count(truncate:)
       return if @result_count.blank?
 
-      send(truncate ? :span : :div,
-           class: "text-muted result-count") do
-        plain(:pagination_num_results.t(count: @result_count))
-      end
-      plain(" · ") if truncate
+      render(Header::IndexBar::ResultCount.new(
+               count: @result_count, inline: truncate
+             ))
     end
 
     def render_caption_param_text(truncate:)
