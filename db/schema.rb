@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_28_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_11_30_120000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -710,6 +710,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_28_120000) do
     t.datetime "reflected_at"
     t.boolean "placeholder", default: false, null: false
     t.text "skeleton_omissions"
+    t.decimal "inat_public_lat", precision: 15, scale: 10
+    t.decimal "inat_public_lng", precision: 15, scale: 10
+    t.float "inat_public_accuracy", limit: 53
     t.index ["collector_user_id"], name: "index_observations_on_collector_user_id"
     t.index ["created_at", "id"], name: "index_observations_on_created_at_and_id"
     t.index ["inat_import_id"], name: "index_observations_on_inat_import_id"

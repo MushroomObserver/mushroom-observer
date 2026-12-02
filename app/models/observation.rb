@@ -691,6 +691,16 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     gps_dubious
   end
 
+  # A reflection's public GPS from iNat as { lat:, lng:, margin_m: }, or nil.
+  # iNat blurs the public point of an obscured observation, while `lat` and
+  # `lng` may hold the private one.
+  def public_gps
+    return unless reflection? && inat_public_lat && inat_public_lng
+
+    { lat: inat_public_lat.to_f, lng: inat_public_lng.to_f,
+      margin_m: inat_public_accuracy.to_f }
+  end
+
   def compute_gps_dubious?
     return false unless lat && lng && location
 
