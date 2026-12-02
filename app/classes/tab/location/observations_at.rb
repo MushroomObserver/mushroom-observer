@@ -13,7 +13,7 @@ class Tab::Location::ObservationsAt < Tab::Base
   end
 
   def path
-    query = Query.lookup(:Observation, locations: @location.id)
+    query = Query.lookup(:Observation, locations: { lookup: @location.id })
     query.save unless query.id
     with_q_param(observations_path, query.q_param)
   end

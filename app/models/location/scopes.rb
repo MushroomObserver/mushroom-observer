@@ -204,11 +204,19 @@ module Location::Scopes
       joins(:descriptions).subquery(:LocationDescription, hash)
     }
     # Filter :locations and :region directly in the outer Location query,
-    # not via observations.
+    # not via observations. A :locations value with include_sub_locations
+    # set is left in `hash` -- Location's :locations scope has no such
+    # option, so that case goes through the Observation subquery instead
+    # of this optimization.
     scope :observation_query, lambda { |hash|
       scope = all
-      locations = hash.delete(:locations)
-      scope = scope.locations(locations) if locations.present?
+      locations = hash[:locations]
+      if locations.present? &&
+         !(locations.is_a?(Hash) && locations[:include_sub_locations])
+        hash.delete(:locations)
+        lookup = locations.is_a?(Hash) ? locations[:lookup] : locations
+        scope = scope.locations(lookup)
+      end
       regions = hash.delete(:region)
       scope = scope.region(regions) if regions.present?
       scope.joins(:observations).subquery(:Observation, hash)

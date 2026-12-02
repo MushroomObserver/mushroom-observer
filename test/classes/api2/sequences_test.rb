@@ -169,7 +169,7 @@ class API2::SequencesTest < UnitTestCase
 
   def test_getting_sequences_location
     ensure_all_obs_have_at_least_one_sequence
-    obses = Observation.locations(locations(:burbank))
+    obses = Observation.locations(lookup: locations(:burbank))
     assert(obses.length > 1)
     assert_api_pass(params_get(location: 'Burbank\, California\, USA'))
     assert_api_results(obses.map(&:sequences).flatten.sort_by(&:id))

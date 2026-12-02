@@ -288,7 +288,9 @@ module Observations
     end
 
     def test_download_too_many_observations_reasonable_query
-      query = Query.lookup_and_save(:Observation, locations: locations(:albion))
+      query = Query.lookup_and_save(
+        :Observation, locations: { lookup: locations(:albion) }
+      )
       login("mary")
 
       MO.stub(:max_downloads, Observation.count - 1) do
