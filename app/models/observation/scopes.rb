@@ -65,12 +65,18 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
     #   notes_has(phrase).distinct.
     #     or(Observation.where(id: comments).distinct)
     # }
-    # Checks Name[:search_name], which includes the author
-    # (unlike Observation[:text_name]) and is not cached on the obs
+
+    # Checks Name[:search_name], which includes the author (unlike
+    # Observation[:text_name]) and is not cached on the obs. Read through
+    # the FULLTEXT indexes, so a term matches a whole word or a word
+    # prefix: "psilocy" finds Psilocybe, "ilocyb" does not.
     scope :pattern, lambda { |phrase|
       exact_match_or(phrase) do
-        joins(:name).distinct.
-          search_columns(Observation[:where] + Name[:search_name], phrase)
+        search = SearchParams.new(phrase: phrase)
+        rel = distinct
+        search.goods.each { |good| rel = rel.where(fulltext_in(good)) }
+        search.bads.each { |bad| rel = rel.where.not(fulltext_in([bad])) }
+        rel
       end
     }
     # More comprehensive search of Observation fields + Name.search_name,
@@ -794,6 +800,65 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
 
   module ClassMethods
     # class methods here, `self` included
+
+    # Boolean-mode operators, which a search term must not smuggle in.
+    FULLTEXT_OPERATORS = /[+\-><()~*"@]/
+    private_constant(:FULLTEXT_OPERATORS)
+
+    # The two FULLTEXT indexes a pattern search reads, as
+    # `AddFulltextIndexesForPatternSearch` created them.
+    FULLTEXT_COLUMNS = {
+      "`observations`.`where`" => nil,
+      "`names`.`search_name`" => :name
+    }.freeze
+    private_constant(:FULLTEXT_COLUMNS)
+
+    # True for any observation whose `where`, or whose Name's search_name,
+    # matches one of `parts` -- the alternatives of one search term, which
+    # `SearchParams` has already ORed together.
+    #
+    # Each column is asked separately, through its index. Asking both in
+    # one `WHERE` would make MySQL evaluate MATCH row by row over the
+    # whole join instead, which is the scan this replaced.
+    def fulltext_in(parts)
+      against = fulltext_against(parts)
+      return Arel::Nodes::False.new if against.blank?
+
+      conditions = FULLTEXT_COLUMNS.map do |column, join|
+        arel_table[:id].in(fulltext_ids(column, join, against).arel)
+      end
+      conditions.reduce { |chain, cond| chain.or(cond) }
+    end
+
+    # One BOOLEAN MODE expression covering every alternative of a term.
+    # A quoted phrase stays a phrase; a bare word matches as a prefix, so
+    # "psilocy" still finds Psilocybe.
+    def fulltext_against(parts)
+      expressions = parts.filter_map do |part|
+        words = part.to_s.gsub(FULLTEXT_OPERATORS, " ").squish
+        next if words.blank?
+
+        words.include?(" ") ? %("#{words}") : "#{words}*"
+      end
+      expressions.join(" ")
+    end
+
+    def fulltext_ids(column, join, against)
+      scope = join ? unscoped.joins(join) : unscoped
+      scope.where(fulltext_match(column, against)).select(:id)
+    end
+
+    # MySQL reads a FULLTEXT index only through MATCH ... AGAINST, which
+    # has no Arel node -- the documented exception to
+    # .claude/rules/no_raw_sql.md. `column` is one of FULLTEXT_COLUMNS, so
+    # only the expression is bound.
+    def fulltext_match(column, against)
+      Arel.sql(
+        sanitize_sql_array(
+          ["MATCH(#{column}) AGAINST(? IN BOOLEAN MODE)", against]
+        )
+      )
+    end
 
     # Given an array of observation IDs, return a hash mapping each
     # non-primary observation ID to its occurrence's primary observation
