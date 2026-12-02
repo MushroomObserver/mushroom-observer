@@ -464,9 +464,11 @@ module AbstractModel::Scopes
     end
 
     # Array of conditions for what the search wants to avoid. Joined with `AND`.
+    # `coalesce` keeps a NULL column from making the predicate NULL, which
+    # would drop the row from a search that only excludes a term.
     def search_conditions_bad(table_columns, bads)
       bads.map do |bad|
-        table_columns.does_not_match("%#{bad.clean_pattern}%")
+        table_columns.coalesce("").does_not_match("%#{bad.clean_pattern}%")
       end
     end
 
