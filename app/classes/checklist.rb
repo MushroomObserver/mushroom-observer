@@ -35,6 +35,12 @@ class Checklist
       @user = user
       @observations = user.observations
     end
+
+    private
+
+    def name_query_params
+      { observation_query: { by_users: @user } }
+    end
   end
 
   # Build list of species observed by one Project.
@@ -43,6 +49,7 @@ class Checklist
                    include_sub_locations: false)
       @project = project
       @location = location
+      @include_sub_locations = include_sub_locations
       base = project.visible_observations
       @observations =
         if location.present? && include_sub_locations
@@ -98,6 +105,23 @@ class Checklist
     end
 
     private
+
+    def name_query_params
+      { observation_query: project_observation_query_params }
+    end
+
+    def project_observation_query_params
+      params = { projects: @project }
+      return params if @location.blank?
+
+      if @include_sub_locations
+        params.merge(
+          locations: { lookup: @location, include_sub_locations: true }
+        )
+      else
+        params.merge(within_locations: @location)
+      end
+    end
 
     def calc_checklist
       super
@@ -165,7 +189,8 @@ class Checklist
     end
 
     def target_tuple(name)
-      [name.text_name, name.id, name.deprecated, name.synonym_id, name.rank]
+      [name.text_name, name.id, name.deprecated, name.synonym_id, name.rank,
+       name.display_name_without_authors]
     end
 
     # Each row shows its own direct observation count (exact-name
@@ -186,6 +211,12 @@ class Checklist
     def initialize(list)
       @list = list
       @observations = list.observations
+    end
+
+    private
+
+    def name_query_params
+      { observation_query: { species_lists: @list } }
     end
   end
 
@@ -278,7 +309,20 @@ class Checklist
     @annotations = {}
     @duplicate_synonyms = []
     @any_deprecated = false
-    count_taxa_genera_and_species(query)
+    count_taxa_genera_and_species(resolve_misspellings(query.results))
+  end
+
+  # Swaps each misspelled Name for its correct spelling, deduping
+  # against any correct-spelling row already present. Fetches the
+  # correct Name itself when no observation in scope used it directly.
+  def resolve_misspellings(results)
+    misspelled, correct = results.partition(&:is_misspelling?)
+    return correct if misspelled.empty?
+
+    missing_ids = misspelled.map(&:correct_spelling_id).uniq -
+                  correct.map(&:id)
+    extra = missing_ids.empty? ? [] : Name.where(id: missing_ids).to_a
+    (correct + extra).uniq(&:id)
   end
 
   # These can't be hashes since they get sorted
@@ -318,7 +362,8 @@ class Checklist
     results.to_h do |result|
       [result[:text_name],
        [result[:text_name], result[:id],
-        result[:deprecated], result[:synonym_id], result[:rank]]]
+        result[:deprecated], result[:synonym_id], result[:rank],
+        result.display_name_without_authors]]
     end.values
   end
 
@@ -329,10 +374,28 @@ class Checklist
 
   def calc_counts
     calc_checklist unless @taxa
-    @counts = @observations.
-              joins(:name).
-              group("names.text_name").
-              count
+    raw_counts = @observations.joins(:name).group(:name_id).count
+    @counts = merge_misspelling_counts(raw_counts)
+  end
+
+  # Redirects each misspelled Name's count onto its correct spelling's
+  # text_name, matching the row resolve_misspellings leaves in @taxa.
+  def merge_misspelling_counts(name_id_counts)
+    correct_spelling_by_id = Name.where(id: name_id_counts.keys).
+                             where.not(correct_spelling_id: nil).
+                             pluck(:id, :correct_spelling_id).to_h
+    resolved_ids = name_id_counts.keys.map do |id|
+      correct_spelling_by_id[id] || id
+    end
+    text_name_by_id = Name.where(id: resolved_ids.uniq).pluck(:id,
+                                                              :text_name).to_h
+
+    counts = Hash.new(0)
+    name_id_counts.each do |id, count|
+      resolved_id = correct_spelling_by_id[id] || id
+      counts[text_name_by_id[resolved_id]] += count
+    end
+    counts
   end
 
   def species_level_rank?(rank)
@@ -345,10 +408,18 @@ class Checklist
     tuples.map { |tuple| tuple[3] || "id:#{tuple[1]}" }.uniq.size
   end
 
+  # Query-backed so taxa come back sorted and distinct via SQL, not
+  # Ruby. `misspellings: :include` surfaces misspelled Names so
+  # resolve_misspellings (calc_checklist) can redirect them to their
+  # correct spelling -- Query excludes them by default.
   def query(_args = {})
-    Name.joins(:observations).merge(@observations).
-      select(Name[:deprecated], Name[:text_name],
-             Name[:id], Name[:rank], Name[:synonym_id]).
-      distinct
+    Query.create_query(:Name, **name_query_params, misspellings: :include)
+  end
+
+  # Site-wide: every name with at least one observation, no subquery.
+  # Subclasses override this with an observation_query scoped to the
+  # user/project/species_list.
+  def name_query_params
+    { has_observations: true }
   end
 end

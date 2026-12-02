@@ -33,7 +33,7 @@ class API2
         date: parse_range(:date, :obs_date, help: :obs_date),
         by_users: parse_array(:user, :observer),
         names: parse_array(:name, :name, as: :id),
-        locations: parse_array(:location, :location, as: :id),
+        locations: { lookup: parse_array(:location, :location, as: :id) },
         herbaria: parse_array(:herbarium, :herbarium, as: :id),
         herbarium_records: parse_array(:herbarium_record, :herbarium_record,
                                        as: :id),
