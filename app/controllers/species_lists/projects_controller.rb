@@ -213,6 +213,15 @@ module SpeciesLists
 
     ############################################################################
 
+    # Overrides SharedPrivateMethods#find_species_list! -- this
+    # controller also needs each observation's images preloaded;
+    # show_includes's default observations tree doesn't carry that.
+    def find_species_list!
+      SpeciesList.show_includes(observations: [:user, { images: :user }]).
+        safe_find(params[:id].to_s) ||
+        flash_error_and_goto_index(SpeciesList, params[:id].to_s)
+    end
+
     include SpeciesLists::SharedPrivateMethods # shared private methods
   end
 end

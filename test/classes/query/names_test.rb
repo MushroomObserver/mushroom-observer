@@ -656,10 +656,37 @@ class Query::NamesTest < UnitTestCase
     expects = Name.order_by_default.with_correct_spelling.joins(:observations).
               where(observations: { location: loc }).distinct
     scope = Name.with_correct_spelling.joins(:observations).distinct.
-            merge(Observation.locations(loc)).order_by_default
+            merge(Observation.locations(lookup: loc)).order_by_default
     assert_query_scope(
-      expects, scope, :Name, observation_query: { locations: loc }
+      expects, scope, :Name, observation_query: { locations: { lookup: loc } }
     )
+  end
+
+  def test_name_with_observation_subquery_locations_include_sub_locations
+    Location.update_box_area_and_center_columns
+    california = locations(:california)
+    albion = locations(:albion)
+    albion_obs = Observation.create!(
+      name: names(:coprinus_comatus), user: rolf, location: albion,
+      when: Time.zone.now
+    )
+
+    scope = Name.with_correct_spelling.joins(:observations).distinct.
+            merge(Observation.locations(lookup: california,
+                                        include_sub_locations: true)).
+            order_by_default
+    # Direct call to the same scope -- the point here is that the Query
+    # param wiring (observation_query: { locations: { ... } }) forwards
+    # include_sub_locations through correctly, not re-proving the
+    # sub-location matching itself (see Lookup::LocationsTest for that).
+    assert_query_scope(
+      scope, scope, :Name,
+      observation_query: {
+        locations: { lookup: california, include_sub_locations: true }
+      }
+    )
+    assert_includes(scope.map(&:id), albion_obs.name_id,
+                    "Sub-location obs should be included via California")
   end
 
   def test_name_with_observation_subquery_search_where

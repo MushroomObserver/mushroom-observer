@@ -143,10 +143,12 @@ class Query::SequencesTest < UnitTestCase
     Location.update_box_area_and_center_columns
     seq1, seq2, seq3, seq4 = set_up_sequence_observation_query
 
-    scope = Sequence.observation_query(locations: "Burbank").order_by(:id)
+    scope = Sequence.observation_query(locations: { lookup: "Burbank" }).
+            order_by(:id)
     assert_query_scope(
       [seq1, seq2, seq3], scope,
-      :Sequence, observation_query: { locations: "Burbank" }, order_by: :id
+      :Sequence, observation_query: { locations: { lookup: "Burbank" } },
+                 order_by: :id
     )
     scope = Sequence.observation_query(projects: "Bolete Project").
             order_by(:id)

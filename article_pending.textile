@@ -1,3 +1,2 @@
-|{white-space:nowrap}. 2026-11-27 | Fix Project alert emails sometimes reporting old observations as new | "PR#5783":https://github.com/MushroomObserver/mushroom-observer/pull/5783 |
-|{white-space:nowrap}. 2026-11-27 | Fix failed uploads of very large photos | "PR#5801":https://github.com/MushroomObserver/mushroom-observer/pull/5801 |
-|{white-space:nowrap}. 2026-11-25 | Fix lookups of MO Names and Locations in iNat for Projects with many targets | "PR#5720":https://github.com/MushroomObserver/mushroom-observer/pull/5720 |
+|{white-space:nowrap}. 2026-11-28 | Fix the Next button getting stuck on a project's Observations page | "PR#5810":https://github.com/MushroomObserver/mushroom-observer/pull/5810 |
+|{white-space:nowrap}. 2026-11-27 | Add Sequence links to Observation downloads | "PR#5797":https://github.com/MushroomObserver/mushroom-observer/pull/5797 |

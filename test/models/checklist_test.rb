@@ -39,7 +39,11 @@ class ChecklistTest < UnitTestCase
     data = Checklist::ForSite.new
     obs_with_genus = Observation.joins(:name).
                      where("names.`rank` <= #{Name.ranks[:Genus]}")
-    names = obs_with_genus.map { |obs| obs.name.text_name }.uniq.sort
+    # Checklist redirects a misspelled name's observations to its
+    # correct spelling -- match that here instead of the raw name.
+    names = obs_with_genus.map do |obs|
+      (obs.name.correct_spelling || obs.name).text_name
+    end.uniq.sort
     all_genera = genera(names).uniq
     assert_equal(all_genera, data.genera)
 
