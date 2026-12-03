@@ -53,18 +53,24 @@ module Views::Controllers::Account::APIKeys
       # View pane (read-only notes + edit trigger).
       assert_html(html, "#view_notes_#{key.id}_container .current_notes")
       assert_html(html,
-                  "a[data-role='edit_api_key']" \
+                  "[data-role='edit_api_key']" \
                   "[data-toggle='collapse']" \
-                  "[href='#edit_notes_#{key.id}_container']" \
+                  "[data-target='#edit_notes_#{key.id}_container']" \
                   "[aria-controls='edit_notes_#{key.id}_container']" \
                   "[aria-expanded='false']")
+      # data-parent lives on the accordion panes, not the trigger --
+      # Bootstrap's collapse.js reads it off the collapse target that
+      # was clicked into, not the element that was clicked.
       assert_html(html,
-                  "a[data-role='edit_api_key']" \
+                  "#view_notes_#{key.id}_container" \
                   "[data-parent='#notes_#{key.id}']")
-      assert_html(html, "a[data-role='edit_api_key'] svg.mo-icon-edit")
       assert_html(html,
-                  "a[data-role='edit_api_key'] .collapse-toggle-closed",
-                  text: " #{:edit.ti.as_displayed}")
+                  "#edit_notes_#{key.id}_container" \
+                  "[data-parent='#notes_#{key.id}']")
+      assert_html(html, "[data-role='edit_api_key'] .mo-icon-edit")
+      assert_html(html,
+                  "[data-role='edit_api_key']" \
+                  "[data-tooltip-target='tip'][title='#{:edit.ti}']")
       # Edit pane (inline-edit Form with Save button).
       assert_html(html,
                   "#edit_api_key_#{key.id}_form " \
@@ -95,8 +101,9 @@ module Views::Controllers::Account::APIKeys
                   "[data-toggle='collapse']" \
                   "[aria-controls='new_key_form_container']" \
                   "[aria-expanded='false']")
+      assert_html(html, "#new_key_button .mo-icon-add")
       assert_html(html,
-                  "a#new_key_button .collapse-toggle-closed",
+                  "#new_key_button",
                   text: :account_api_keys_create_button.l.as_displayed)
       # Inline create form lives in the hidden pane.
       assert_html(html, "#new_key_form_container #new_api_key_form")

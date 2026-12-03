@@ -116,6 +116,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     end
 
     assert_selector("#modal_collection_number_#{c_n.id}", wait: 6)
+    # Wait for the fade-in to finish so a click can't land on the backdrop.
+    assert_selector(".modal-backdrop.#{EXPANDED}", wait: 2)
 
     # Edit to a new unique number
     updated_number = "#{unique_number}-UPDATED"
@@ -161,6 +163,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     end
 
     assert_selector("#modal_herbarium_record_#{fmr.id}", wait: 6)
+    # Wait for the fade-in to finish so a click can't land on the backdrop.
+    assert_selector(".modal-backdrop.#{EXPANDED}", wait: 2)
 
     # Edit herbarium record
     within("#modal_herbarium_record_#{fmr.id}") do
@@ -347,6 +351,6 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     # Clicking MCP closes iNat's pane (accordion) and opens MCP's own.
     assert_selector("#pane_#{mcp_link.id}.#{EXPANDED}", wait: 6)
     within("#pane_#{mcp_link.id}") { assert_text(/MyCoPortal/) }
-    assert_no_selector("#pane_#{inat_link.id}.#{EXPANDED}")
+    assert_no_selector("#pane_#{inat_link.id}.#{EXPANDED}", wait: 6)
   end
 end

@@ -19,9 +19,7 @@ module Views::Controllers::Projects
       project = projects(:albion_project)
       html = render_banner(project: project)
 
-      # Outer row and container
-      assert_html(html, ".row")
-      assert_html(html, ".col-xs-12#project_banner")
+      assert_html(html, "#project_banner")
 
       # Banner overlay positioning (only with images)
       assert_html(html, ".bottom-left")
@@ -34,9 +32,7 @@ module Views::Controllers::Projects
       project = projects(:empty_project)
       html = render_banner(project: project)
 
-      # Outer row and container
-      assert_html(html, ".row")
-      assert_html(html, ".col-xs-12#project_banner")
+      assert_html(html, "#project_banner")
 
       # No banner overlay positioning without images
       assert_no_html(html, ".bottom-left")

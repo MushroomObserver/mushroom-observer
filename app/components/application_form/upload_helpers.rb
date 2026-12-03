@@ -7,14 +7,14 @@ class Components::ApplicationForm < Superform::Rails::Form
   module UploadHelpers
     # Renders image upload fields in a :upload namespace.
     # Creates params[:model][:upload][image], etc. (nested under form model)
-    # Pass a block to render content in the file field's between slot.
-    def upload_fields(file_field_label: :image.ti, **args, &between_block)
+    # Pass a block to render content in the file field's append slot.
+    def upload_fields(file_field_label: :image.ti, **args, &append_block)
       args => {
         copyright_holder:, copyright_year:, licenses:, upload_license_id:
       }
 
       namespace(:upload) do |upload|
-        render_upload_image_field(upload, file_field_label, &between_block)
+        render_upload_image_field(upload, file_field_label, &append_block)
         render_upload_copyright_holder(upload, copyright_holder)
         render_upload_year(upload, copyright_year)
         render_upload_license(upload, licenses, upload_license_id)
@@ -34,11 +34,11 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     private
 
-    def render_upload_image_field(upload, label, &between_block)
+    def render_upload_image_field(upload, label, &append_block)
       file_component = upload.field(:image).file(
         wrapper_options: { label: label }
       )
-      file_component.with_between(&between_block) if between_block
+      file_component.with_append(&append_block) if append_block
       render(file_component)
     end
 
@@ -65,19 +65,16 @@ class Components::ApplicationForm < Superform::Rails::Form
     def render_upload_license(upload, licenses, selected_id)
       # `licenses` is Rails-shape `[[label, value], ...]` (from
       # `License.available_names_and_ids`); pass through.
-      license_select = upload.field(:license_id).select(
-        licenses,
-        wrapper_options: { label: :license.ti, inline: true },
-        selected: selected_id
-      )
-
-      license_select.with_append { render_copyright_warning }
-
-      render(license_select)
+      render(upload.field(:license_id).select(
+               licenses,
+               wrapper_options: { label: :license.ti, inline: true },
+               selected: selected_id
+             ))
+      render_copyright_warning
     end
 
     def render_copyright_warning
-      Help(content: ["(", :image_copyright_warning.t, ")"].safe_join)
+      Help(content: :image_copyright_warning.l, class: "d-block w-100 mt-1")
     end
 
     def upload_year_options

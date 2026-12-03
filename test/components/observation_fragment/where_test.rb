@@ -76,6 +76,18 @@ class ObservationFragmentWhereTest < ComponentTestCase
     end
   end
 
+  def test_no_vague_notice_when_show_vague_notice_false
+    obs = observations(:coprinus_comatus_obs)
+    obs.update(location: locations(:burbank))
+    obs.location.stub(:vague?, true) do
+      html = render(Components::ObservationFragment::Where.new(
+                      obs: obs, user: @user, show_vague_notice: false
+                    ))
+
+      assert_not_includes(where_text(html), :show_observation_vague_location.l)
+    end
+  end
+
   private
 
   def where_text(html)
