@@ -17,12 +17,13 @@ module Views::Controllers::Contributors
       html = render_legend
 
       assert_html(html,
-                  "a[data-toggle='collapse']" \
-                  "[href='#contribution_legend_body']" \
+                  "[data-toggle='collapse']" \
+                  "[data-target='#contribution_legend_body']" \
                   "[aria-controls='contribution_legend_body']" \
                   "[aria-expanded='false']")
       assert_html(
-        html, "a[href='#contribution_legend_body'] svg.mo-icon-info-circle"
+        html,
+        "[data-target='#contribution_legend_body'] svg.mo-icon-info-circle"
       )
     end
 

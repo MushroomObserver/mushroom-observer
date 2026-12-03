@@ -56,6 +56,14 @@ class InteractiveImageTest < ComponentTestCase
     assert_includes(html, "/custom/path")
   end
 
+  # `data:` is a separate prop forwarded to the inner <img>, not the
+  # wrapper -- `aria:` isn't, so it proves the catch-all instead.
+  def test_caller_attributes_reach_the_outer_wrapper
+    html = render_image(aria: { label: "profile-image" })
+
+    assert_html(html, ".image-sizer[aria-label='profile-image']")
+  end
+
   def test_does_not_render_for_upload_with_nil_image
     html = render_image(image: nil, upload: true)
 

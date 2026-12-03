@@ -71,7 +71,6 @@ class Components::Panel < Components::Base
   # Normally :collapse_target should be an id selector, like "#collapse_target".
   # For multiple collapsing bodies off one trigger, pass a class: ".targets"
   prop :collapse_target, _Nilable(String), default: nil
-  prop :collapse_message, _Nilable(String), default: nil
   prop :expanded, _Nilable(_Boolean), default: nil
   # Special for grid boxes, for Bootstrap 3 "grid" effect via Stimulus:
   # Wrap thumbnail and body in .panel-sizing div, equalized per row.
@@ -138,18 +137,14 @@ class Components::Panel < Components::Base
     end
   end
 
+  # `Link(type: :collapse_toggle)` with no content kwargs defaults to
+  # a stateful chevron (see `Components::Button::CollapseContent`).
   def render_collapse_icons
     Link(type: :collapse_toggle,
          target_id: @collapse_id || "",
          collapsed: !@expanded,
          class: "panel-collapse-trigger ml-3 inline-flex-center",
-         data: collapse_toggle_data) do
-      render_collapse_message
-
-      Icon(type: :chevron_down, title: :open.ti, class: "active-icon",
-           center_tooltip: true)
-      Icon(type: :chevron_up, title: :close.ti, center_tooltip: true)
-    end
+         data: collapse_toggle_data)
   end
 
   # For ID-based targets, omit data-target so Bootstrap reads href="#id"
@@ -158,14 +153,6 @@ class Components::Panel < Components::Base
   # data-target is required so Bootstrap can match multiple panes.
   def collapse_toggle_data
     @collapse_class ? { target: @collapse_target } : {}
-  end
-
-  def render_collapse_message
-    return if @collapse_message.blank?
-
-    span(class: "font-weight-normal mr-2") do
-      plain(@collapse_message)
-    end
   end
 
   def render_thumbnail_and_body

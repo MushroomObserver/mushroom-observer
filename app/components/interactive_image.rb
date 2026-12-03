@@ -28,6 +28,9 @@ class Components::InteractiveImage < Components::Image::Base
   # the model has no way to know which page's props to replay). See
   # the comment on Image::INTERACTIVE_BROADCAST_SIZES.
   prop :media_only, _Boolean, default: false
+  # Catch-all for class:, data:, and any other HTML attrs on the
+  # outer `.image-sizer` wrapper div.
+  prop :attributes, _Hash(Symbol, _Any?), :**
 
   def view_template
     return if @upload && @image.blank?
@@ -48,11 +51,11 @@ class Components::InteractiveImage < Components::Image::Base
   private
 
   def render_interactive_image
-    div(
-      id: @data[:html_id],
-      class: "image-sizer position-relative mx-auto",
-      style: build_width_style(@data[:width])
-    ) do
+    div(**mix({
+                id: @data[:html_id],
+                class: "image-sizer position-relative mx-auto",
+                style: build_width_style(@data[:width])
+              }, @attributes)) do
       render_image_container
       render_stretched_link if @data[:image_link]
       render_image_overlays

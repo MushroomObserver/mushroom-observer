@@ -2031,6 +2031,30 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   end
   private :check_radio
 
+  # Polls client-side state directly instead of assert_selector, per
+  # system_test_state_polling.md -- positive class-presence counts
+  # only, no `:not()`.
+  def wait_for_upload_checkmarks(count:, wait: 15)
+    shown = 0
+    Timeout.timeout(wait) do
+      loop do
+        total = evaluate_script(
+          'document.querySelectorAll(".upload-status-check").length'
+        )
+        hidden = evaluate_script(
+          'document.querySelectorAll(".upload-status-check.d-none").length'
+        )
+        shown = total - hidden
+        break if shown >= count
+
+        sleep(0.25)
+      end
+    end
+  rescue Timeout::Error
+    flunk("Timed out waiting for #{count} upload checkmarks " \
+          "(#{shown} appeared).")
+  end
+
   def assert_image_exif_available(image_data)
     assert_selector('[id$="when_1i"]', visible: :all)
     assert_selector('[id$="when_2i"]', visible: :all)
