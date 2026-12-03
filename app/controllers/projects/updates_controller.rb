@@ -17,8 +17,26 @@ module Projects
       update_stored_query(updates_query)
       render(Views::Controllers::Projects::Updates::Index.new(
                project: @project, user: @user, results: results,
-               show_excluded: show_excluded?
+               show_excluded: show_excluded?,
+               inat_site: inat_import_site,
+               inat_candidates: inat_candidates
              ))
+    end
+
+    # The page shows the number stored when iNat last answered, so this
+    # is how a project admin asks again after changing something there.
+    # The job answers by replacing the count on the page, which keeps
+    # the request off iNat and the grid where it was.
+    def refresh_count
+      site = inat_import_site
+      return head(:not_found) unless site
+
+      InatCandidateCountJob.count_later(site)
+      flash_notice(:project_updates_count_refreshing.t)
+      respond_to do |format|
+        format.turbo_stream { render(turbo_stream: turbo_stream_flash_update) }
+        format.html { redirect_to(updates_path) }
+      end
     end
 
     # Single observation add via Turbo. If excluded, un-excludes as a side
@@ -68,6 +86,26 @@ module Projects
 
     def filter_query_params
       { show_excluded: show_excluded? }
+    end
+
+    def updates_path
+      project_updates_path(project_id: @project.id, **filter_query_params)
+    end
+
+    # The iNat row a project may import from, which is what the count
+    # counts. A project with no such row has no count and no button.
+    def inat_import_site
+      return @inat_import_site if defined?(@inat_import_site)
+
+      @inat_import_site = @project.project_external_sites.importing.
+                          find_by(external_site: ExternalSite.inaturalist)
+    end
+
+    def inat_candidates
+      site = inat_import_site
+      return nil unless site
+
+      Inat::CandidateCount.for(project_site: site)
     end
 
     # The observation list the Updates tab is currently showing.

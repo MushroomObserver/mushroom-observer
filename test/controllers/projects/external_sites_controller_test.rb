@@ -14,16 +14,6 @@ module Projects
       @controller = Projects::ExternalSitesController.new
       @project = projects(:eol_project)
       @inat = external_sites(:inaturalist)
-      stub_candidate_counts
-    end
-
-    # Every render of the page asks iNat what a configuration would
-    # bring in; the numbers themselves are Inat::CandidateCount's
-    # own test.
-    def stub_candidate_counts(total = 238)
-      stub_request(:get, inat_api_matcher("observations")).
-        to_return(status: 200,
-                  body: { total_results: total }.to_json)
     end
 
     def project_site
@@ -130,8 +120,12 @@ module Projects
     # below both shapes rather than beside either.
     def test_a_configured_project_says_what_it_would_bring_in
       project = projects(:rare_fungi_project)
+      # The number is whatever iNat last answered, which the count job
+      # stores; a render reads the row and asks iNat nothing.
       ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+                                  use_constraints: true,
+                                  candidate_count: 238,
+                                  candidate_count_checked_at: Time.zone.now)
       stub_request(:get, inat_api_matcher("taxa")).
         to_return(status: 200, body: { results: [] }.to_json)
       stub_request(:get, inat_api_matcher("places")).
@@ -198,7 +192,8 @@ module Projects
     def test_a_count_over_the_import_limit_says_so
       create_project_site(remote_project_id: "303327",
                           remote_project_name: "2026 NAMA Yoop",
-                          import_limit: 100)
+                          import_limit: 100, candidate_count: 238,
+                          candidate_count_checked_at: Time.zone.now)
       make_admin("dick")
       get(:index, params: { project_id: @project.id })
 
@@ -312,6 +307,10 @@ module Projects
       )
       assert_equal("303327", project_site.remote_project_id)
       assert_equal("2026 NAMA Yoop", project_site.remote_project_name)
+      # The page shows a stored count, so a saved search queues the
+      # job that fills it (#5729).
+      assert_enqueued_with(job: InatCandidateCountJob,
+                           args: [project_site])
     end
 
     def test_create_rejects_a_value_naming_no_inat_project

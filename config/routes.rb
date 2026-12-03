@@ -749,6 +749,7 @@ MushroomObserver::Application.routes.draw do
       end
       collection do
         post :add_all
+        post :refresh_count
       end
     end
   end

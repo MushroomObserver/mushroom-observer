@@ -4,6 +4,8 @@ require("test_helper")
 
 module Projects
   class UpdatesControllerTest < FunctionalTestCase
+    include InatStubHelpers
+
     def setup
       super
       @project = projects(:rare_fungi_project)
@@ -229,7 +231,123 @@ module Projects
                     new_inat_import_path(project_site: site.id), count: 0)
     end
 
+    # --- the iNat candidate count (#5729) ----------------------------
+
+    # The count a site admin reads on the External Sites tab, here
+    # beside the button a project admin starts the import with. Stored
+    # when iNat last answered, so the page asks iNat nothing.
+    def test_index_shows_the_inat_candidate_count
+      site = inat_import_site(remote_project_id: "303327")
+      site.record_candidate_count(238)
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_response(:success)
+      assert_select("##{candidates_region} p",
+                    text: :project_sites_candidates.t(count: 238).
+                          as_displayed)
+      # Both sit outside the region the job replaces, so they stay
+      # put while the number changes.
+      assert_select("form[action=?]",
+                    refresh_count_project_updates_path(
+                      project_id: @project.id
+                    ))
+      assert_select("a[href=?]", Inat::ProjectSearch.new(site).url)
+      assert_not_requested(:get, inat_api_matcher("observations"))
+    end
+
+    # A stored number is only as good as its date, so the page says
+    # which, and says so when there is no date yet.
+    def test_index_dates_the_count_it_shows
+      site = inat_import_site(remote_project_id: "303327")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("##{candidates_region} p",
+                    text: :project_sites_count_never_checked.t.as_displayed)
+
+      site.record_candidate_count(238)
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(
+        "##{candidates_region} p",
+        text: :project_sites_count_checked.
+              t(time: site.reload.candidate_count_checked_at.web_time).
+              as_displayed
+      )
+    end
+
+    # A search built from targets iNat has not answered for yet would
+    # show something narrower than the count means, so the link waits.
+    def test_index_links_no_search_until_the_targets_are_looked_up
+      inat_import_site(use_constraints: true)
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_response(:success)
+      assert_select("#inat_target_lookup_progress")
+      assert_select("a[href^=?]", Inat::Constants::SITE, count: 0)
+      assert_not_requested(:get, inat_api_matcher("observations"))
+    end
+
+    # A project MO may not import for has no count to show, and the
+    # page asks iNat nothing.
+    def test_index_without_an_inat_import_row_asks_inat_nothing
+      get(:index, params: { project_id: @project.id })
+
+      assert_response(:success)
+      assert_select("##{candidates_region}", count: 0)
+      assert_not_requested(:get, inat_api_matcher("observations"))
+    end
+
+    # The button queues the job and answers at once; the job replaces
+    # the number on the page when iNat answers.
+    def test_refresh_count_queues_the_job
+      site = inat_import_site(remote_project_id: "303327")
+
+      assert_enqueued_with(job: InatCandidateCountJob, args: [site]) do
+        post(:refresh_count, params: { project_id: @project.id },
+                             as: :turbo_stream)
+      end
+
+      assert_response(:success)
+      assert_flash_success
+      assert_select("turbo-stream[action=update][target$=_flash]")
+      assert_not_requested(:get, inat_api_matcher("observations"))
+    end
+
+    def test_refresh_count_redirects_without_turbo
+      inat_import_site(remote_project_id: "303327")
+
+      post(:refresh_count, params: { project_id: @project.id })
+
+      assert_redirected_to(
+        project_updates_path(project_id: @project.id, show_excluded: false)
+      )
+    end
+
+    # Nothing to count, so nothing to refresh.
+    def test_refresh_count_without_an_inat_import_row
+      assert_no_enqueued_jobs(only: InatCandidateCountJob) do
+        post(:refresh_count, params: { project_id: @project.id },
+                             as: :turbo_stream)
+      end
+
+      assert_response(:not_found)
+    end
+
     private
+
+    def candidates_region
+      Views::Controllers::Projects::Candidates::REGION_ID
+    end
+
+    def inat_import_site(**args)
+      ProjectExternalSite.create!(
+        project: @project, external_site: external_sites(:inaturalist),
+        importing: true, **args
+      )
+    end
 
     # A candidate and a copy of it made into one occurrence, so the
     # Updates list shows only the primary.

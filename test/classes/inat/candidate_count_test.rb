@@ -13,8 +13,10 @@ class Inat::CandidateCountTest < UnitTestCase
     @site = external_sites(:inaturalist)
   end
 
+  # Persisted, since the count is stored on the row.
   def project_site(**args)
-    ProjectExternalSite.new(project: @project, external_site: @site, **args)
+    ProjectExternalSite.create!(project: @project, external_site: @site,
+                                **args)
   end
 
   def stub_count(query_fragment, total)
@@ -23,8 +25,9 @@ class Inat::CandidateCountTest < UnitTestCase
       to_return(status: 200, body: { total_results: total }.to_json)
   end
 
+  # Asks iNat and stores what it answers, which is what the job does.
   def candidates_for(**args)
-    Inat::CandidateCount.for(project_site: project_site(**args))
+    Inat::CandidateCount.ask(project_site: project_site(**args))
   end
 
   # Neither shape set means every fungus on iNat, which is not a number
@@ -107,10 +110,11 @@ class Inat::CandidateCountTest < UnitTestCase
     stub_count({ "taxon_id" =>
                  Inat::Constants::IMPORTABLE_TAXON_IDS_ARG }, 9_999)
     save_inat_lookups(project)
-    site = ProjectExternalSite.new(project: project, external_site: @site,
-                                   use_constraints: true)
+    site = ProjectExternalSite.create!(project: project,
+                                       external_site: @site,
+                                       use_constraints: true)
 
-    candidates = Inat::CandidateCount.for(project_site: site)
+    candidates = Inat::CandidateCount.ask(project_site: site)
 
     assert_equal(9_999, candidates.total,
                  "Lookups that all answered should give a count")
@@ -125,10 +129,11 @@ class Inat::CandidateCountTest < UnitTestCase
   # for a different search. Nothing is looked up while the page waits.
   def test_targets_with_no_saved_lookup_give_no_number
     project = projects(:rare_fungi_project)
-    site = ProjectExternalSite.new(project: project, external_site: @site,
-                                   use_constraints: true)
+    site = ProjectExternalSite.create!(project: project,
+                                       external_site: @site,
+                                       use_constraints: true)
 
-    candidates = Inat::CandidateCount.for(project_site: site)
+    candidates = Inat::CandidateCount.ask(project_site: site)
 
     assert(candidates.incomplete?, "No target has a saved lookup")
     assert_equal(0, candidates.looked_up, "No target has a saved lookup")
@@ -143,10 +148,11 @@ class Inat::CandidateCountTest < UnitTestCase
   def test_unfollowed_constraints_need_no_lookups
     project = projects(:rare_fungi_project)
     stub_count({ "project_id" => "303327" }, 338)
-    site = ProjectExternalSite.new(project: project, external_site: @site,
-                                   remote_project_id: "303327")
+    site = ProjectExternalSite.create!(project: project,
+                                       external_site: @site,
+                                       remote_project_id: "303327")
 
-    candidates = Inat::CandidateCount.for(project_site: site)
+    candidates = Inat::CandidateCount.ask(project_site: site)
 
     assert_not(candidates.incomplete?,
                "A search not following the constraints needs no lookups")
@@ -158,5 +164,50 @@ class Inat::CandidateCountTest < UnitTestCase
 
     assert_empty(candidates.unresolved_names)
     assert_empty(candidates.unresolved_locations)
+  end
+
+  # What a page reads: the stored number and its date, no network
+  # (#5729).
+  def test_a_page_reads_the_stored_number_and_asks_inat_nothing
+    stub_count({ "project_id" => "303327" }, 338)
+    site = project_site(remote_project_id: "303327")
+
+    Inat::CandidateCount.ask(project_site: site)
+    assert_requested(:get, inat_api_matcher("observations"), times: 1)
+    assert_equal(338, site.reload.candidate_count)
+    assert_not_nil(site.candidate_count_checked_at)
+
+    candidates = Inat::CandidateCount.for(project_site: site)
+
+    assert_equal(338, candidates.total)
+    assert_equal(site.candidate_count_checked_at, candidates.checked_at)
+    assert_requested(:get, inat_api_matcher("observations"), times: 1)
+  end
+
+  # A refusal leaves the number and its date as they were, so the page
+  # keeps saying when what it shows was answered.
+  def test_a_refusal_leaves_the_stored_number_alone
+    site = project_site(remote_project_id: "303327")
+    site.record_candidate_count(338)
+    checked = site.candidate_count_checked_at
+    stub_request(:get, inat_api_matcher("observations")).
+      to_return(status: 500)
+
+    candidates = Inat::CandidateCount.ask(project_site: site)
+
+    assert_equal(338, candidates.total)
+    assert_equal(checked, candidates.checked_at)
+  end
+
+  # A changed source shape describes a different search, so the number
+  # stored under the old one is not an answer to the new question.
+  def test_a_changed_search_forgets_the_stored_number
+    site = project_site(remote_project_id: "303327")
+    site.record_candidate_count(338)
+
+    site.update!(remote_project_id: "999999")
+
+    assert_nil(site.reload.candidate_count)
+    assert_nil(site.candidate_count_checked_at)
   end
 end
