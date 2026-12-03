@@ -63,6 +63,9 @@ module Views::Layouts
     MODEL_HIDDEN_PARAMS = { Interest => [:by_users] }.freeze
 
     prop :query, ::Query
+    # The result total, shown at the head of the caption line. Nil on
+    # a page that captions a query without paginating one.
+    prop :result_count, _Nilable(Integer), default: nil
 
     # Whether `query` has any filter params to caption, beyond the
     # sort order -- used by `Views::FullPageBase#add_query_filters` to
@@ -127,8 +130,17 @@ module Views::Layouts
 
     def render_caption_params(truncate:)
       div(class: "small") do
+        render_result_count(truncate: truncate)
         render_caption_param_text(truncate: truncate)
       end
+    end
+
+    def render_result_count(truncate:)
+      return if @result_count.blank?
+
+      render(Header::IndexBar::ResultCount.new(
+               count: @result_count, inline: truncate
+             ))
     end
 
     def render_caption_param_text(truncate:)

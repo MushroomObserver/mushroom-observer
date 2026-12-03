@@ -13,12 +13,14 @@ when "test"
   workers(0)
   threads(1, 1)
 when "production"
-  # Total concurrency = workers x threads. Workers are the safe lever:
-  # the app has always run single-threaded in production, so raise
-  # RAILS_MAX_THREADS only as a deliberate, tested change (and size
-  # database.yml's pool to match).
+  # Total concurrency = workers x threads. Threads are what keep one
+  # slow request from taking a worker out of service: a request
+  # waiting on MySQL holds no GVL, so a second thread serves other
+  # requests meanwhile. Six single-threaded workers meant six slow
+  # queries could leave the site with no free request slot. Size
+  # database.yml's pool to match (threads + Solid Cache's writer).
   workers(Integer(ENV.fetch("WEB_CONCURRENCY", 6)))
-  max_threads = Integer(ENV.fetch("RAILS_MAX_THREADS", 1))
+  max_threads = Integer(ENV.fetch("RAILS_MAX_THREADS", 2))
   threads(max_threads, max_threads)
 
   if ENV["PORT"]
