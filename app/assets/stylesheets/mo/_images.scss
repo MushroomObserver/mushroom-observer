@@ -78,12 +78,11 @@ svg.placeholder {
 }
 
 // `context: :lightbox` (`Components::ImageFragment::VoteInterface`) --
-// same dark background/link treatment as `.vote-section`, minus the
-// absolute positioning: it's laid out inline in the caption, not
-// overlaying a thumbnail, and always visible rather than
-// hover-revealed.
+// laid out inline in the caption, not overlaying a thumbnail, and
+// always visible rather than hover-revealed. The dark backdrop that
+// makes it (and the rest of the caption) legible lives on
+// `.lg-sub-html`, the caption's wrapper -- see `mo/_lightgallery.scss`.
 .vote-section-lightbox {
-  background: rgba(0, 0, 0, 0.8);
   color: white;
   text-align: center;
 }
