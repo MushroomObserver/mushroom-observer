@@ -69,6 +69,16 @@
   @extend .p-card;
 }
 
+// Bootstrap's `.card > .list-group { border-bottom: inherit; }` only
+// zeroes that border when the list-group is the card's last child --
+// a flush list followed by a card-footer (e.g. the namings panel)
+// still gets it, doubling with the last item's bottom border. A
+// flush list has no outer border, wherever it sits in the card.
+.card > .list-group-flush {
+  border-top: 0;
+  border-bottom: 0;
+}
+
 .list-group-item.none-yet {
   display: none;
 
