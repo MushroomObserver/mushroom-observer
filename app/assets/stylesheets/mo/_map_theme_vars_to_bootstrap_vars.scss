@@ -15,6 +15,12 @@
 // NOTE: This file contains NO hardcoded colors. All colors come from
 // theme variables defined in app/assets/stylesheets/variables/
 //
+// `mo/_variables.scss` is a reference-only copy of Bootstrap's stock
+// declarations for comparison -- a variable's value there is NOT
+// live unless this file has no entry for it. Every variable set here
+// (no `!default`) overrides the gem's stock value before Bootstrap's
+// `!default` declarations load.
+//
 // ==================================================
 
 // ==================================================
@@ -121,6 +127,12 @@ $line-height-base:       1.428571429;
 
 // Headings
 $headings-color: $BODY_TEXT_COLOR;
+
+// Trimmed down from Bootstrap's stock $font-size-base multiples
+// (21px/17.5px/14px) toward main's BS3 scale (18px/14px/12px).
+$h4-font-size: 1.25rem;    // 20px at 16px root
+$h5-font-size: 1rem;       // 16px
+$h6-font-size: 0.9375rem;  // 15px
 
 // ==================================================
 // SECTION 4: SPACING & BORDERS
