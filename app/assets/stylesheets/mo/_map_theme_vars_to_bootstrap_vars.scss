@@ -287,6 +287,9 @@ $table-head-color: $LIST_HEADER_TEXT_COLOR;
 
 $alert-border-width:  2px;
 $alert-border-radius: 0.3125rem;
+$alert-padding-y:      0.5em;
+$alert-margin-bottom:  0.5em;
+// $alert-padding-x set in Section 16 (Cards), after $card-spacer-x.
 
 // `.alert-success`/`.alert-info`/`.alert-warning`/`.alert-danger` get
 // translucent backgrounds instead of Bootstrap's default bg/border/
@@ -368,6 +371,10 @@ $card-cap-bg: mix($LIST_BG_COLOR, $BODY_BG_COLOR, 50%);
 // $card-spacer-y already matches; only the wider horizontal default
 // (1.25rem) needs narrowing.
 $card-spacer-x: 0.75rem;
+
+// Matches a card's horizontal padding -- set here (Section 11 above
+// reads it) since this has to come after $card-spacer-x is defined.
+$alert-padding-x: $card-spacer-x;
 
 // ==================================================
 // SECTION 17: MISCELLANEOUS COMPONENTS

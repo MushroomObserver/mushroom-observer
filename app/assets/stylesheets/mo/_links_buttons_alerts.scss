@@ -324,10 +324,12 @@ form:has(> .inline-icon-link) {
 // alerts
 // --------------------------------------------------
 
+// Vendor's .alert rule (padding, border, border-radius) is already
+// driven by the $alert-* variables set upstream -- only margin-top
+// (no Bootstrap variable for it) and text-align need a declaration
+// here.
 .alert {
-  margin: 0.5em 0;
-  border-width: 2px;
-  padding: 0.5em 1.0em;
+  margin-top: 0.5em;
   text-align: left;
 
   // message banner at top
