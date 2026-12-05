@@ -64,9 +64,11 @@
   }
 }
 
-// Card padding for list-group-flush, which appears within cards generally.
+// Card padding for list-group-flush, which appears within cards
+// generally. Set directly rather than `@extend .p-card` -- its
+// `!important` would block a later `.p-0` on a specific item.
 .list-group-flush .list-group-item {
-  @extend .p-card;
+  padding: $card-spacer-x;
 }
 
 // Bootstrap's `.card > .list-group { border-bottom: inherit; }` only
@@ -77,6 +79,14 @@
 .card > .list-group-flush {
   border-top: 0;
   border-bottom: 0;
+}
+
+.list-group-item {
+  .card,
+  .card-img,
+  .card-img-top {
+    border-radius: 0;
+  }
 }
 
 .list-group-item.none-yet {
