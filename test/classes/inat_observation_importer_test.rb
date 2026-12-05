@@ -30,6 +30,38 @@ class InatObservationImporterTest < UnitTestCase
                     "of both elapsed times")
   end
 
+  # Elapsed time is what the observation itself cost. Anything measured
+  # before its import starts -- the skips walked ahead of it, the page
+  # fetch, a continuation batch's wait in the queue -- used to land on
+  # the next observation to import, which is how avg_import_time came to
+  # hold values measured in hours.
+  def test_the_per_obs_clock_restarts_for_each_observation
+    import = inat_imports(:rolf_inat_import)
+    importer = ::Inat::ObservationImporter.new(import, import.user)
+    page = JSON.parse(File.read("test/inat/euglena.txt"))
+    result = JSON.generate(page["results"].first)
+    import.update(last_obs_start: 1.hour.ago)
+
+    # Euglena is not importable, so this result skips.
+    importer.import_one_result(result)
+
+    assert_operator(
+      import.reload.last_obs_start, :>, 1.minute.ago,
+      "A skipped observation should leave the clock reading its own " \
+      "start, not an hour ago"
+    )
+
+    import.update(last_obs_start: 1.hour.ago)
+    def importer.skip? = false
+    def importer.create_mo_observation = nil
+    importer.import_one_result(result)
+
+    assert_operator(
+      import.reload.last_obs_start, :>, 1.minute.ago,
+      "An imported observation should be timed from its own start"
+    )
+  end
+
   # accumulate_counts also threads a builder's created_image_ids up onto
   # the importer -- InatImportJob reads this after each batch to enqueue
   # one TransferImagesJob per batch (see #4791's target design).
