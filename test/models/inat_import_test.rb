@@ -452,6 +452,25 @@ class InatImportTest < ActiveSupport::TestCase
     assert(import.reached_import_cap?)
   end
 
+  # A project's limit is what the project allows altogether, so a run
+  # that resumes in the next cycle cannot start over against it.
+  def test_reached_import_cap_reads_a_project_limit_against_the_total
+    project = projects(:eol_project)
+    ProjectExternalSite.create!(
+      project: project, external_site: external_sites(:inaturalist),
+      use_constraints: true, importing: true, import_limit: 5
+    )
+    import = inat_imports(:rolf_inat_import)
+    import.update_columns(project_id: project.id, imported_count: 0,
+                          total_imported_count: 4)
+
+    assert_not(import.reached_import_cap?)
+
+    import.update_columns(total_imported_count: 5)
+
+    assert(import.reached_import_cap?)
+  end
+
   def test_reached_import_cap_false_when_nil
     import = inat_imports(:rolf_inat_import)
     import.update_columns(imported_count: nil)

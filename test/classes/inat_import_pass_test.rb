@@ -12,9 +12,9 @@ class InatImportPassTest < UnitTestCase
     @site = external_sites(:inaturalist)
   end
 
-  def importing_source(**args)
+  def auto_source(**args)
     ProjectExternalSite.create!(project: @project, external_site: @site,
-                                importing: true,
+                                importing: true, auto_import: true,
                                 remote_project_id: "303327", **args)
   end
 
@@ -54,7 +54,7 @@ class InatImportPassTest < UnitTestCase
   # handing the same observation back, so a pass that cannot write it
   # imports nothing.
   def test_no_credential_imports_nothing_and_says_why
-    importing_source
+    auto_source
 
     pass = pass_with(unusable_credential) { run_pass }
 
@@ -63,7 +63,7 @@ class InatImportPassTest < UnitTestCase
   end
 
   def test_a_configured_project_imports_under_the_service_token
-    source = importing_source
+    source = auto_source
 
     pass = pass_with(usable_credential) { run_pass }
 
@@ -84,7 +84,7 @@ class InatImportPassTest < UnitTestCase
   # One record per project, so its counters and log read as the history
   # of that project's automatic imports.
   def test_a_second_pass_reuses_the_record
-    importing_source
+    auto_source
 
     pass_with(usable_credential) { run_pass }
     first = InatImport.find_by(project_id: @project.id)
@@ -97,7 +97,7 @@ class InatImportPassTest < UnitTestCase
   # What the import recorded against itself reaches #alerts once per
   # project, rather than once per observation.
   def test_an_import_error_is_carried_out_of_the_pass
-    importing_source
+    auto_source
     recorder = lambda do |record, **|
       record.update!(response_errors: "iNat declined observation 12345")
     end
@@ -113,8 +113,39 @@ class InatImportPassTest < UnitTestCase
   # from nothing is drift rather than a shape the form allows. Reported
   # rather than searched for, since the search would be every fungus on
   # iNaturalist.
+  # Enabling imports permits the arrangement and lets a project admin
+  # import by hand. The cycle waits for the second choice (#5416).
+  def test_a_project_that_has_not_asked_for_the_cycle_is_left_alone
+    ProjectExternalSite.create!(project: @project, external_site: @site,
+                                importing: true,
+                                remote_project_id: "303327")
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_empty(pass.warnings)
+  end
+
+  # A sweep spans cycles, so the next one picks the walk up where the
+  # batch stopped rather than re-reading what it already walked past.
+  def test_a_pass_resumes_from_the_walk_cursor
+    source = auto_source
+    InatImport.create!(project_id: source.project_id, user: @project.user,
+                       import_others: true, walk_cursor: 4242)
+    seen = []
+    capture = ->(_record, **args) { seen << args }
+
+    Inat::ServiceCredential.stub(:mint, usable_credential) do
+      InatImportJob.stub(:perform_now, capture) { run_pass }
+    end
+
+    assert_equal([{ id_above: 4242, continuation: true,
+                    single_batch: true }], seen)
+    assert_equal(1, InatImport.where(project_id: @project.id).count)
+  end
+
   def test_a_source_with_nothing_configured_is_reported
-    importing_source.update_column(:remote_project_id, nil)
+    auto_source.update_column(:remote_project_id, nil)
 
     pass = pass_with(usable_credential) { run_pass }
 
@@ -126,7 +157,7 @@ class InatImportPassTest < UnitTestCase
   # every fungus in the project's area and dates, which the manual
   # import refuses too.
   def test_unresolved_targets_hold_the_import
-    source = importing_source(use_constraints: true)
+    source = auto_source(use_constraints: true)
     search = Inat::ProjectSearch.new(source)
     search.stub(:complete?, true) do
       search.stub(:targets_resolved?, false) do

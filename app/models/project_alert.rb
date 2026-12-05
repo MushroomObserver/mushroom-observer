@@ -232,14 +232,14 @@ class ProjectAlert < AbstractModel
       exists?
   end
 
-  # A project configured to import from this site will bring the
-  # observation in, and may not have reached it yet: a cycle imports one
-  # batch per project and leaves the rest to its continuation jobs.
+  # A project whose imports run automatically will bring the
+  # observation in, and may not have reached it yet: a cycle takes one
+  # batch per project and resumes the walk in the next one.
   def being_imported?
     return false if external_site_id.blank?
     return false if on_mo?
 
-    ProjectExternalSite.importing.
+    ProjectExternalSite.auto_importing.
       exists?(project_id: project_id, external_site_id: external_site_id)
   end
 

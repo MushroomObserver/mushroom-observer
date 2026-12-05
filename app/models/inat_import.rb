@@ -224,15 +224,15 @@ class InatImport < ApplicationRecord
     update!(unlicensed_image_events: unlicensed_image_events + [event])
   end
 
+  # MAX_IMPORTABLE bounds one run. A project's import limit is what the
+  # project allows altogether, so it is read against what this record
+  # has ever brought in: a project's automatic import resumes across
+  # cycles, each cycle a run with its own counters (#5416).
   def reached_import_cap?
-    imported_count.to_i >= import_cap
-  end
+    return true if imported_count.to_i >= MAX_IMPORTABLE
 
-  # MAX_IMPORTABLE bounds any run. An import scoped to a project is
-  # bounded by what that project allows as well, which is what a
-  # project's automatic imports run against each cycle (#5416).
-  def import_cap
-    [MAX_IMPORTABLE, project_import_limit].compact.min
+    limit = project_import_limit
+    limit.present? && total_imported_count.to_i >= limit
   end
 
   # This run will never import more than MAX_IMPORTABLE, regardless of how

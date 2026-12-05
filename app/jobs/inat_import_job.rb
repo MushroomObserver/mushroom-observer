@@ -22,11 +22,16 @@ class InatImportJob < ApplicationJob
   # id_above: iNat observation ID cursor — 0 for the first job,
   #   last_import_id of the previous batch for continuations.
   # continuation: true skips auth + state init (already done by first job).
+  # single_batch: true records where the walk reached instead of
+  #   enqueueing a continuation, which is how a project's automatic
+  #   import takes one batch a cycle (#5416).
   # An import mails nobody about what it brings in: whoever ran it
   # knows, and iNaturalist told a watching project there (#5721). The
   # rows are written all the same -- a watched name arriving is what a
   # later move off it reads as activity on (#5705).
-  def perform(inat_import, id_above: 0, continuation: false)
+  def perform(inat_import, id_above: 0, continuation: false,
+              single_batch: false)
+    @single_batch = single_batch
     create_ivars(inat_import)
     prepare_first_job unless continuation
     ProjectAlert::Collector.around(mail: false) do
@@ -128,8 +133,26 @@ class InatImportJob < ApplicationJob
     more_pages = import_batch(parser)
     log_unlicensed_summary
     enqueue_batch_transfer
-    enqueue_continuation(parser.last_import_id) if more_pages &&
-                                                   !inat_import.reload.canceled?
+    carry_on(parser, more_pages)
+  end
+
+  # Where the rest of the walk is picked up: the job queue for an
+  # import a person started, the next cycle for a project's automatic
+  # one.
+  def carry_on(parser, more_pages)
+    return record_walk_cursor(parser, more_pages) if @single_batch
+    return unless more_pages && !inat_import.reload.canceled?
+
+    enqueue_continuation(parser.last_import_id)
+  end
+
+  # 0 once the walk has covered the project's candidates, so the next
+  # sweep starts at the beginning and reaches what has been identified
+  # since -- an observation can be identified years after its upload.
+  def record_walk_cursor(parser, more_pages)
+    cursor = more_pages ? parser.last_import_id.to_i : 0
+    inat_import.update_column(:walk_cursor, cursor)
+    log("Walk cursor at #{cursor}")
   end
 
   # One TransferImagesJob per batch, not per job -- so images go out

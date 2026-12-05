@@ -10,14 +10,18 @@ class Inat
   # through `Inat::ProjectSearch` -- the same search the candidate
   # count and a project admin's manual import read, so the number an
   # admin is shown and what a cycle brings in answer one question.
-  #
+
   # Each project keeps one import record for its automatic imports,
-  # separate from any a project admin starts by hand. The record is
-  # handed to `InatImportJob` as a continuation, which skips the OAuth
-  # handshake a person would do and imports with the service account's
-  # token: one batch here, the rest through the continuation jobs the
-  # import enqueues for itself.
-  #
+  # separate from any a project admin starts by hand, handed to
+  # `InatImportJob` as a continuation: no OAuth handshake, and the
+  # service account's token.
+
+  # One batch a project a cycle, resumed next cycle from the cursor the
+  # batch leaves on the record, so a sweep spans cycles instead of
+  # restarting in each one -- which is what keeps a candidate MO
+  # declines from being re-read every ten minutes. Backfilling a
+  # project is a manual import's job.
+
   # Oldest record first, so a project with a long backlog cannot hold
   # the others out of a cycle.
   class ImportPass
@@ -47,7 +51,7 @@ class Inat
 
     def sources
       @sources ||=
-        ProjectExternalSite.importing.where(external_site: @site).
+        ProjectExternalSite.auto_importing.where(external_site: @site).
         includes(project: [:target_names, :target_locations, :location]).
         sort_by { |source| record_for(source)&.updated_at || Time.zone.at(0) }
     end
@@ -67,7 +71,9 @@ class Inat
 
       record = prepare(source, search)
       @started += 1
-      InatImportJob.perform_now(record, continuation: true)
+      InatImportJob.perform_now(record, id_above: record.walk_cursor,
+                                        continuation: true,
+                                        single_batch: true)
       @imported += record.reload.imported_count.to_i
       collect_errors(source, record)
     rescue StandardError => e

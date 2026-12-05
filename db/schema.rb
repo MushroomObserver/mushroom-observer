@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_28_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_05_130000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -319,6 +319,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_28_120000) do
     t.boolean "create_skeletons", default: true, null: false
     t.integer "skeleton_imported_count", default: 0, null: false
     t.text "unlicensed_inat_ids"
+    t.bigint "walk_cursor", default: 0, null: false
   end
 
   create_table "inat_obs_extracts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -795,6 +796,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_28_120000) do
     t.integer "import_limit", default: 10000, null: false
     t.datetime "created_at"
     t.datetime "updated_at"
+    t.boolean "auto_import", default: false, null: false
     t.index ["external_site_id"], name: "index_project_external_sites_on_external_site_id"
     t.index ["project_id", "external_site_id"], name: "index_project_sites_on_project_and_site", unique: true
   end

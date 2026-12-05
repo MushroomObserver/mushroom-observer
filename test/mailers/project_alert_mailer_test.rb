@@ -79,7 +79,7 @@ class ProjectAlertMailerTest < MailerTestCase
 
   def test_a_row_says_an_import_is_coming
     ProjectExternalSite.create!(project: @project, external_site: @site,
-                                importing: true,
+                                importing: true, auto_import: true,
                                 remote_project_id: "303327")
 
     mail = ProjectAlertMailer.build(
@@ -88,6 +88,22 @@ class ProjectAlertMailerTest < MailerTestCase
     ).message
 
     assert_includes(mail.body.to_s, :email_project_alert_row_importing.l)
+  end
+
+  # A project whose imports are enabled but not automatic has nobody
+  # scheduled to fetch the observation, so the row says nothing about
+  # one (#5416).
+  def test_a_row_about_a_project_that_imports_by_hand_says_nothing
+    ProjectExternalSite.create!(project: @project, external_site: @site,
+                                importing: true,
+                                remote_project_id: "303327")
+
+    mail = ProjectAlertMailer.build(
+      receiver: mary, alerts: [alert(remote_observation_id: "99999",
+                                     remote_identification_id: "998")]
+    ).message
+
+    assert_not_includes(mail.body.to_s, :email_project_alert_row_importing.l)
   end
 
   # A project that does not import leaves the row saying nothing about
