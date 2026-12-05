@@ -66,7 +66,8 @@ class Components::Grid::Box::FooterTest < ComponentTestCase
     assert_html(html, ".log-detail")
     assert_html(html,
                 "a[href='#{routes.observations_path(by_user: user.id)}']",
-                text: :observations.ti.as_displayed)
+                text: :list_users_observations.t(login: user.login).
+                      as_displayed)
   end
 
   # ---------------------------------------------------------------

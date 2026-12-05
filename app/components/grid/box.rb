@@ -123,6 +123,7 @@ class Components::Grid::Box < Components::Base
         render_where_section
         render_filename_section
         render_when_who_section
+        render_user_detail_lines
         render_source_credit
         render_occurrence_link
       end
@@ -245,6 +246,18 @@ class Components::Grid::Box < Components::Base
       render(Components::Grid::Box::Who.new(obs: @data[:who_obs]))
     else
       span(class: "log-who") { Link(type: :user, user: @data[:who]) }
+    end
+  end
+
+  def render_user_detail_lines
+    return unless @data[:type] == :user
+
+    user = @data[:what]
+    li(class: "log-user-detail hanging-indent") do
+      plain("#{:list_users_joined.l}: #{user.created_at.web_date}")
+    end
+    li(class: "log-user-detail hanging-indent") do
+      plain("#{:list_users_contribution.l}: #{user.contribution}")
     end
   end
 

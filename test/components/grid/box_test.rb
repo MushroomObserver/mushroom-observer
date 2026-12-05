@@ -58,6 +58,26 @@ class Components::Grid::BoxTest < ComponentTestCase
     assert_no_html(html, "turbo-cable-stream-source")
   end
 
+  # Joined/Contribution sit in the body details list; the footer
+  # holds only the "<login>'s observations" link.
+  def test_renders_user_joined_and_contribution_in_body
+    contributor = users(:mary)
+    html = render_box(object: contributor)
+
+    assert_html(html, ".log-details .log-user-detail",
+                text: "#{:list_users_joined.l}: " \
+                      "#{contributor.created_at.web_date}")
+    assert_html(html, ".log-details .log-user-detail",
+                text: "#{:list_users_contribution.l}: " \
+                      "#{contributor.contribution}")
+    assert_no_html(html, ".log-footer .log-user-detail")
+    obs_path = routes.observations_path(by_user: contributor.id)
+    assert_html(
+      html, ".log-footer a[href='#{obs_path}']",
+      text: :list_users_observations.t(login: contributor.login).as_displayed
+    )
+  end
+
   def test_renders_observation_without_thumbnail
     obs = observations(:minimal_unknown_obs)
     component = Components::Grid::Box.new(user: @user, object: obs)

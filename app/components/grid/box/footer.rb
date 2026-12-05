@@ -63,11 +63,8 @@ class Components::Grid::Box
 
     def render_user_detail(user)
       li(class: "log-detail") do
-        plain("#{:list_users_joined.l}: #{user.created_at.web_date}")
-        br
-        plain("#{:list_users_contribution.l}: #{user.contribution}")
-        br
-        Link(type: :get, name: :observations.ti,
+        Link(type: :get, icon: :grid, show_label: :always,
+             name: :list_users_observations.t(login: user.login),
              target: observations_path(by_user: user.id))
       end
     end
