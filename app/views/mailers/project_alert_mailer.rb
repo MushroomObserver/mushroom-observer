@@ -113,6 +113,25 @@ class Views::Mailers::ProjectAlertMailer < Views::Mailers::Base
     else
       plain(alert.url.to_s)
     end
+    emit_import_state(alert)
+  end
+
+  # Whether a coordinator has to do anything to put this observation on
+  # MO, which is the question an alert about an iNaturalist observation
+  # raises (#5831).
+  def emit_import_state(alert)
+    tag = import_state_tag(alert)
+    return if tag.nil?
+
+    whitespace
+    plain(tag.l)
+  end
+
+  def import_state_tag(alert)
+    return :email_project_alert_row_on_mo if alert.on_mo?
+    return :email_project_alert_row_importing if alert.being_imported?
+
+    nil
   end
 
   def row_text(alert, projects)

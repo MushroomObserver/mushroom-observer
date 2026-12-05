@@ -220,6 +220,29 @@ class ProjectAlert < AbstractModel
           remote_observation_id: id)
   end
 
+  # Whether MO holds the observation this row is about. An alert from
+  # an external site carries the site's id, so the answer is the import
+  # link rather than this row's own observation_id, which a remote row
+  # does not fill (#5831).
+  def on_mo?
+    return true if observation_id.present?
+    return false if external_site_id.blank? || remote_observation_id.blank?
+
+    self.class.linked_observations(external_site, remote_observation_id).
+      exists?
+  end
+
+  # A project configured to import from this site will bring the
+  # observation in, and may not have reached it yet: a cycle imports one
+  # batch per project and leaves the rest to its continuation jobs.
+  def being_imported?
+    return false if external_site_id.blank?
+    return false if on_mo?
+
+    ProjectExternalSite.importing.
+      exists?(project_id: project_id, external_site_id: external_site_id)
+  end
+
   # Whichever source this came from, this is where to read it.
   def url
     return external_site&.observation_url(remote_observation_id) if

@@ -3647,6 +3647,8 @@
   email_project_alert_row_undated: "[name], date unknown, in [projects]:"
   email_project_alert_row_activity: "[name], observed [date], in [projects] - [what]:"
   email_project_alert_row_activity_undated: "[name], date unknown, in [projects] - [what]:"
+  email_project_alert_row_on_mo: "(already on Mushroom Observer)"
+  email_project_alert_row_importing: "(being imported into Mushroom Observer)"
   email_project_alert_what_changed_from: "changed from [name]"
   email_project_alert_what_comment: a comment was added
   email_project_alert_what_confirmed: the current name was confirmed

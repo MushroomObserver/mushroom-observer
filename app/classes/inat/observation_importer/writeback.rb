@@ -46,7 +46,25 @@ class Inat
       rescue *RETRYABLE_WRITEBACK_ERRORS => e
         retry_or_raise_writeback(e, payload, attempt)
       rescue ::RestClient::ExceptionWithResponse => e
+        return note_refused_writeback(e, payload) if refused_by_observer?(e)
+
         log_and_raise_writeback_error(e, payload)
+      end
+
+      # iNaturalist answers a field it will not let this account write
+      # with a 403, and a field one of its own rules declines -- a value
+      # already there, a field closed to anyone but the observer -- with
+      # a 422. Either way the observation imported correctly and MO can
+      # do nothing about the refusal, so it is logged and the import
+      # stands rather than being backed out (#5831).
+      def refused_by_observer?(error)
+        [403, 422].include?(error.http_code)
+      end
+
+      def note_refused_writeback(error, payload)
+        id = payload.dig(:observation_field_value, :observation_id)
+        log("iNat declined the MO URL field on #{id} " \
+            "(#{error.http_code}); the import stands without it")
       end
 
       # iNat can return a transient error (503, etc.) after the field value

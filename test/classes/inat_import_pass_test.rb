@@ -1,0 +1,144 @@
+# frozen_string_literal: true
+
+require("test_helper")
+
+# The import half of the ten-minute cycle (#5416, #5831).
+class InatImportPassTest < UnitTestCase
+  include InatStubHelpers
+
+  def setup
+    super
+    @project = projects(:eol_project)
+    @site = external_sites(:inaturalist)
+  end
+
+  def importing_source(**args)
+    ProjectExternalSite.create!(project: @project, external_site: @site,
+                                importing: true,
+                                remote_project_id: "303327", **args)
+  end
+
+  def usable_credential
+    Inat::ServiceCredential::Credential.new(api_token: "jwt", problem: nil)
+  end
+
+  def unusable_credential
+    Inat::ServiceCredential::Credential.new(api_token: nil,
+                                            problem: "no token installed")
+  end
+
+  def pass_with(credential, &block)
+    Inat::ServiceCredential.stub(:mint, credential) do
+      InatImportJob.stub(:perform_now, nil, &block)
+    end
+  end
+
+  def run_pass
+    Inat::ImportPass.run
+  end
+
+  def test_no_configured_project_asks_inaturalist_nothing
+    pass = Inat::ServiceCredential.stub(:mint, usable_credential) do
+      run_pass
+    end
+
+    assert_equal(0, pass.started)
+    assert_empty(pass.warnings)
+    assert_equal(0, InatImport.where(project: @project).count,
+                 "A pass with no importing project should write no " \
+                 "import record")
+  end
+
+  # The back-link is what tells an iNaturalist observer their
+  # observation is on MO, and what keeps the candidate search from
+  # handing the same observation back, so a pass that cannot write it
+  # imports nothing.
+  def test_no_credential_imports_nothing_and_says_why
+    importing_source
+
+    pass = pass_with(unusable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_equal(["no token installed"], pass.warnings)
+  end
+
+  def test_a_configured_project_imports_under_the_service_token
+    source = importing_source
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(1, pass.started)
+    assert_empty(pass.warnings)
+    record = InatImport.find_by(project_id: source.project_id)
+    assert_not_nil(record, "The pass should keep an import record for " \
+                           "the project")
+    assert_equal("jwt", record.token)
+    assert_equal("Importing", record.state)
+    assert_equal(@project.user, record.user,
+                 "An automatic import belongs to the project's owner")
+    assert(record.import_others,
+           "A project's import covers its participants' observations")
+    assert_match("project_id=303327", record.inat_url)
+  end
+
+  # One record per project, so its counters and log read as the history
+  # of that project's automatic imports.
+  def test_a_second_pass_reuses_the_record
+    importing_source
+
+    pass_with(usable_credential) { run_pass }
+    first = InatImport.find_by(project_id: @project.id)
+    pass_with(usable_credential) { run_pass }
+
+    assert_equal(1, InatImport.where(project_id: @project.id).count)
+    assert_equal(first.id, InatImport.find_by(project_id: @project.id).id)
+  end
+
+  # What the import recorded against itself reaches #alerts once per
+  # project, rather than once per observation.
+  def test_an_import_error_is_carried_out_of_the_pass
+    importing_source
+    recorder = lambda do |record, **|
+      record.update!(response_errors: "iNat declined observation 12345")
+    end
+
+    pass = Inat::ServiceCredential.stub(:mint, usable_credential) do
+      InatImportJob.stub(:perform_now, recorder) { run_pass }
+    end
+
+    assert_match(/iNat declined observation 12345/, pass.warnings.first)
+  end
+
+  # The configuration is validated when it is saved, so a row importing
+  # from nothing is drift rather than a shape the form allows. Reported
+  # rather than searched for, since the search would be every fungus on
+  # iNaturalist.
+  def test_a_source_with_nothing_configured_is_reported
+    importing_source.update_column(:remote_project_id, nil)
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_match(/no source configured/, pass.warnings.first)
+  end
+
+  # Importing against a search iNaturalist cannot resolve would bring in
+  # every fungus in the project's area and dates, which the manual
+  # import refuses too.
+  def test_unresolved_targets_hold_the_import
+    source = importing_source(use_constraints: true)
+    search = Inat::ProjectSearch.new(source)
+    search.stub(:complete?, true) do
+      search.stub(:targets_resolved?, false) do
+        search.stub(:unresolved_names, ["Hygrocybe conicoides"]) do
+          pass = Inat::ServiceCredential.stub(:mint, usable_credential) do
+            Inat::ProjectSearch.stub(:new, search) { run_pass }
+          end
+
+          assert_equal(0, pass.started)
+          assert_match(/Hygrocybe conicoides/, pass.warnings.first)
+        end
+      end
+    end
+  end
+end

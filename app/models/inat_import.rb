@@ -225,7 +225,14 @@ class InatImport < ApplicationRecord
   end
 
   def reached_import_cap?
-    imported_count.to_i >= MAX_IMPORTABLE
+    imported_count.to_i >= import_cap
+  end
+
+  # MAX_IMPORTABLE bounds any run. An import scoped to a project is
+  # bounded by what that project allows as well, which is what a
+  # project's automatic imports run against each cycle (#5416).
+  def import_cap
+    [MAX_IMPORTABLE, project_import_limit].compact.min
   end
 
   # This run will never import more than MAX_IMPORTABLE, regardless of how
@@ -352,6 +359,14 @@ class InatImport < ApplicationRecord
   #########
 
   private
+
+  def project_import_limit
+    return nil if project_id.blank?
+
+    ProjectExternalSite.
+      find_by(project_id: project_id,
+              external_site: ExternalSite.inaturalist)&.import_limit
+  end
 
   def user_import_history?
     InatImport.where(user: user).sum(:total_imported_count).to_i.positive?

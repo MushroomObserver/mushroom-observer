@@ -1,0 +1,153 @@
+# frozen_string_literal: true
+
+class Inat
+  # The import half of the cycle (#5416, #5831): one pass over the
+  # projects configured to bring iNaturalist observations in, run from
+  # the ten-minute cycle ahead of the alert emails, so a message can
+  # say an observation is already on MO.
+  #
+  # What a pass covers is the project's saved configuration, read
+  # through `Inat::ProjectSearch` -- the same search the candidate
+  # count and a project admin's manual import read, so the number an
+  # admin is shown and what a cycle brings in answer one question.
+  #
+  # Each project keeps one import record for its automatic imports,
+  # separate from any a project admin starts by hand. The record is
+  # handed to `InatImportJob` as a continuation, which skips the OAuth
+  # handshake a person would do and imports with the service account's
+  # token: one batch here, the rest through the continuation jobs the
+  # import enqueues for itself.
+  #
+  # Oldest record first, so a project with a long backlog cannot hold
+  # the others out of a cycle.
+  class ImportPass
+    attr_reader :warnings, :started, :imported
+
+    def self.run(...) = new(...).run
+
+    def initialize(site: ExternalSite.inaturalist)
+      @site = site
+      @warnings = []
+      @started = 0
+      @imported = 0
+    end
+
+    def run
+      return self if sources.empty?
+
+      credential = Inat::ServiceCredential.mint
+      return refuse(credential) unless credential.usable?
+
+      @api_token = credential.api_token
+      sources.each { |source| import_from(source) }
+      self
+    end
+
+    private
+
+    def sources
+      @sources ||=
+        ProjectExternalSite.importing.where(external_site: @site).
+        includes(project: [:target_names, :target_locations, :location]).
+        sort_by { |source| record_for(source)&.updated_at || Time.zone.at(0) }
+    end
+
+    # Importing without writing the back-link would leave iNaturalist
+    # with no sign MO holds the observation, and the candidate search
+    # relies on that field to stop handing the same observation back,
+    # so a pass with no credential imports nothing.
+    def refuse(credential)
+      @warnings << credential.problem
+      self
+    end
+
+    def import_from(source)
+      search = Inat::ProjectSearch.new(source)
+      return unless ready?(source, search)
+
+      record = prepare(source, search)
+      @started += 1
+      InatImportJob.perform_now(record, continuation: true)
+      @imported += record.reload.imported_count.to_i
+      collect_errors(source, record)
+    rescue StandardError => e
+      @warnings << "Automatic iNat import for project #{source.project_id} " \
+                   "failed: #{e.message}"
+    end
+
+    def ready?(source, search)
+      return false unless configured?(source)
+      return false unless targets_checked?(source, search)
+
+      targets_resolved?(source, search)
+    end
+
+    def configured?(source)
+      return true if source.configured?
+
+      @warnings << "Project #{source.project_id} imports from " \
+                   "iNaturalist with no source configured."
+      false
+    end
+
+    # A target with no saved lookup would narrow the search to the
+    # targets that do have one, which is a different import. The lookup
+    # job runs daily anyway; this queues it and waits for the next
+    # cycle.
+    def targets_checked?(source, search)
+      return true if search.complete?
+
+      InatTargetLookupJob.perform_later(source.project)
+      false
+    end
+
+    # A project whose target names iNaturalist does not know would
+    # import every fungus in its area and dates, which is the case the
+    # manual import refuses too.
+    def targets_resolved?(source, search)
+      return true if search.targets_resolved?
+
+      @warnings << "Automatic iNat import for project " \
+                   "#{source.project_id} is held: iNaturalist knows " \
+                   "none of #{search.unresolved_names.join(", ")}."
+      false
+    end
+
+    # One record per project, reused by every pass, so its counters and
+    # its log read as the history of that project's automatic imports.
+    def record_for(source)
+      InatImport.find_by(project_id: source.project_id,
+                         inat_username: nil, import_others: true)
+    end
+
+    def prepare(source, search)
+      record = record_for(source) ||
+               InatImport.new(project_id: source.project_id,
+                              import_others: true)
+      record.user = source.project.user
+      record.update!(fresh_pass_attributes(search))
+      record
+    end
+
+    def fresh_pass_attributes(search)
+      { state: "Importing", token: @api_token, inat_url: search.url,
+        original_inat_url: nil, inat_ids: "", import_all: false,
+        recheck_all: false, create_skeletons: true, imported_count: 0,
+        ignored_not_importable_count: 0, ignored_date_missing_count: 0,
+        ignored_already_imported_count: 0, ignored_unlicensed_count: 0,
+        unlicensed_inat_ids: [], skeleton_imported_count: 0,
+        response_errors: "", started_at: Time.zone.now, ended_at: nil,
+        cancel: false }
+    end
+
+    # Whatever the import recorded against itself reaches #alerts once,
+    # per project, rather than per observation.
+    def collect_errors(source, record)
+      errors = record.response_errors.to_s.strip
+      return if errors.blank?
+
+      @warnings << "Automatic iNat import for project " \
+                   "#{source.project_id} reported: #{errors}"
+    end
+  end
+end

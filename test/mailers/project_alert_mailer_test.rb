@@ -65,6 +65,44 @@ class ProjectAlertMailerTest < MailerTestCase
     assert_no_match(/<div class="textile"><div class="textile">/, body)
   end
 
+  # Whether a coordinator has to do anything to put the observation on
+  # MO is the question an alert about an iNaturalist observation raises
+  # (#5831).
+  # Observation 12345 is linked to an MO observation by the external
+  # link fixtures, which is the case a coordinator needs nothing to do
+  # about.
+  def test_a_row_says_the_observation_is_already_on_mo
+    mail = ProjectAlertMailer.build(receiver: mary, alerts: [alert]).message
+
+    assert_includes(mail.body.to_s, :email_project_alert_row_on_mo.l)
+  end
+
+  def test_a_row_says_an_import_is_coming
+    ProjectExternalSite.create!(project: @project, external_site: @site,
+                                importing: true,
+                                remote_project_id: "303327")
+
+    mail = ProjectAlertMailer.build(
+      receiver: mary, alerts: [alert(remote_observation_id: "99999",
+                                     remote_identification_id: "998")]
+    ).message
+
+    assert_includes(mail.body.to_s, :email_project_alert_row_importing.l)
+  end
+
+  # A project that does not import leaves the row saying nothing about
+  # it: there is nothing to wait for.
+  def test_a_row_about_a_project_that_does_not_import_says_nothing
+    mail = ProjectAlertMailer.build(
+      receiver: mary, alerts: [alert(remote_observation_id: "99999",
+                                     remote_identification_id: "998")]
+    ).message
+    body = mail.body.to_s
+
+    assert_not_includes(body, :email_project_alert_row_on_mo.l)
+    assert_not_includes(body, :email_project_alert_row_importing.l)
+  end
+
   def test_text_digest
     mary.update!(email_html: false)
 

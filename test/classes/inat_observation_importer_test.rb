@@ -230,6 +230,23 @@ class InatObservationImporterTest < UnitTestCase
                  "ignored in favor of the doubling default")
   end
 
+  # iNat answers a field this account may not write with a 403, and one
+  # its own rules decline with a 422. The observation imported either
+  # way and MO can do nothing about the refusal, so the import stands
+  # without the stamp rather than being backed out (#5831).
+  def test_writeback_lets_a_refused_field_stand
+    [403, 422].each do |status|
+      importer, args = writeback_call_args
+      stub_writeback_post(status: status)
+
+      assert_nothing_raised do
+        importer.send(:update_inat_observation_field, **args)
+      end
+      assert_requested(:post, writeback_post_url, times: 1)
+      WebMock.reset!
+    end
+  end
+
   def test_writeback_raises_after_exhausting_retries
     importer, args = writeback_call_args
     sleeps = stub_sleep_spy(importer)
