@@ -3133,6 +3133,7 @@
   # observer/list_users
   list_users_joined: Joined
   list_users_contribution: Contribution
+  list_users_observations: "[login]'s observations"
 
   # description/merge_descriptions
   merge_descriptions_title: Merge [object]
