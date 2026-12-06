@@ -18,30 +18,27 @@ class ChecklistsController < ApplicationController
   # ----------------------------  --------------------------------
   # observer_checklist (get)      Checklists (get)
 
-  # Display a checklist of species seen by a User, Project,
-  # SpeciesList or the entire site.
-  def show
+  # Displays a checklist of species seen by a User, Project, or
+  # SpeciesList, or redirects to the Names index (filtered to names
+  # with observations) when none of those params is given.
+  def index
     user_id = params[:user_id] || params[:id]
     proj_id = params[:project_id]
     list_id = params[:species_list_id]
+    if user_id.blank? && proj_id.blank? && list_id.blank?
+      return redirect_to(names_path(has_observations: true))
+    end
+
     # Picks up a `project` param (or single-project query) so a
     # checklist reached from a project-scoped page keeps the project
     # banner -- same context passing as SpeciesListsController#show.
     set_project_ivar
 
-    @data = if user_id.present?
-              user_checklist(user_id)
-            elsif proj_id.present?
-              project_checklist(proj_id, params[:location_id])
-            elsif list_id.present?
-              species_list_checklist(list_id)
-            else
-              Checklist::ForSite.new
-            end
+    @data = scoped_checklist(user_id, proj_id, list_id)
     return unless @data
 
     response.set_header("X-Robots-Tag", "noindex")
-    render(Views::Controllers::Checklists::Show.new(
+    render(Views::Controllers::Checklists::Index.new(
              data: @data, context: checklist_context,
              project_data: @project_checklist
            ))
@@ -57,6 +54,16 @@ class ChecklistsController < ApplicationController
       query.values.all? { |value| value.to_s.match?(/\A\d+\z/) }
   end
 
+  def scoped_checklist(user_id, proj_id, list_id)
+    if user_id.present?
+      user_checklist(user_id)
+    elsif proj_id.present?
+      project_checklist(proj_id, params[:location_id])
+    else
+      species_list_checklist(list_id)
+    end
+  end
+
   def checklist_context
     Views::Controllers::Checklists::Context.new(
       user: @user, project: @project, show_user: @show_user,
@@ -66,13 +73,13 @@ class ChecklistsController < ApplicationController
   end
 
   def user_checklist(user_id)
-    return unless (@show_user = find_or_goto_index(User, user_id))
+    return unless (@show_user = find_or_goto_index_light(User, user_id))
 
     Checklist::ForUser.new(@show_user)
   end
 
   def project_checklist(proj_id, location_id)
-    return unless (@project = find_or_goto_index(Project, proj_id))
+    return unless (@project = find_or_goto_index_light(Project, proj_id))
 
     @location = Location.safe_find(location_id)
     sub = params[:sub_locations] == "1"
@@ -82,7 +89,8 @@ class ChecklistsController < ApplicationController
   end
 
   def species_list_checklist(list_id)
-    return unless (@species_list = find_or_goto_index(SpeciesList, list_id))
+    @species_list = find_or_goto_index_light(SpeciesList, list_id)
+    return unless @species_list
 
     # Feeds the "Missing Taxa" panel (project taxa absent from the list)
     # when the checklist carries project context.

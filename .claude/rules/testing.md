@@ -94,6 +94,23 @@ the lookup so a nil return fails with a clear message instead of a cryptic
 - In-process queues: `ActionMailer::Base.deliveries.last`
 - Fixture lookups where no record is being created (though a fixture name is clearer)
 
+## Search tests use committed fixture data, not rows they create
+
+`Observation.pattern` reads MySQL FULLTEXT indexes through `MATCH ... AGAINST`. **InnoDB does not add a row to a FULLTEXT index until its transaction commits**, so a row a test creates or edits inside the test transaction is invisible to `MATCH` — and an edited row answers with its stale indexed text:
+
+```
+inside txn, LIKE:                      2 rows
+inside txn, MATCH:                     1 row   (the committed one only)
+after UPDATE in txn, MATCH old term:   1 row   (stale)
+after UPDATE in txn, MATCH new term:   0 rows
+```
+
+Fixtures are loaded and committed before the test transaction opens, so they *are* indexed. A test that needs particular searchable text therefore needs a **fixture** carrying it, not an `Observation.create!`/`update_column` in the test body. `test/models/observation/pattern_scope_test.rb` is the worked example: it searches `observations(:coprinus_comatus_obs)`, whose `where` is "Glendale, California" and whose Name is Coprinus comatus.
+
+This bites indirectly too. A bare multi-word phrase in `PatternSearch` falls through to the pattern search, while a bare single word that exactly matches a Name becomes a name filter instead — so a test can pass with one bare term and fail with two. Where an existing test built rows to control dates and then searched for them by phrase, the fix was to filter by `location:<id>` and keep the bare term that resolves to a Name (see `PatternSearch::ObservationTest#test_observation_search`).
+
+To assert that a search result was cached, count the queries it issues rather than changing data between the two searches — changing the data proves nothing when `MATCH` cannot see the change. `test/classes/query/result_ids_cache_test.rb#count_match_queries` is the pattern.
+
 ## Test Structure
 - Framework: MiniTest (not RSpec)
 - Test files: `test/**/*_test.rb`

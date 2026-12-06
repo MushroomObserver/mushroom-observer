@@ -116,6 +116,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     end
 
     assert_selector("#modal_collection_number_#{c_n.id}", wait: 6)
+    # Wait for the fade-in to finish so a click can't land on the backdrop.
+    assert_selector(".modal-backdrop.#{EXPANDED}", wait: 2)
 
     # Edit to a new unique number
     updated_number = "#{unique_number}-UPDATED"
@@ -161,6 +163,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     end
 
     assert_selector("#modal_herbarium_record_#{fmr.id}", wait: 6)
+    # Wait for the fade-in to finish so a click can't land on the backdrop.
+    assert_selector(".modal-backdrop.#{EXPANDED}", wait: 2)
 
     # Edit herbarium record
     within("#modal_herbarium_record_#{fmr.id}") do

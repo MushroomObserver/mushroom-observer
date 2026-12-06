@@ -41,14 +41,14 @@ module Views::Controllers::Checklists
     private
 
     def render_taxon(taxon)
-      name, name_id, deprecated, synonym_id = taxon
+      name, name_id, deprecated, synonym_id, _rank, display_name = taxon
       li_class = target_name?(name_id) ? "checklist-target-name" : nil
       li(class: li_class) do
         if @context.logged_out
-          render_taxon_name(name)
+          render_taxon_name(display_name)
         else
           Link(type: :get, name: name, target: taxon_link_path(name_id)) do
-            render_taxon_name(name)
+            render_taxon_name(display_name)
           end
         end
         # One InlineIconBlock for the count badge, markers, and the
@@ -61,12 +61,14 @@ module Views::Controllers::Checklists
       end
     end
 
-    def render_taxon_name(name)
-      i { plain(name) }
+    # display_name carries bold/italic textile markup (bold for
+    # accepted, plain italic for deprecated) -- no outer <i> needed.
+    def render_taxon_name(display_name)
+      trusted_html(display_name.t)
     end
 
     def taxon_marker_items(name, deprecated, synonym_id)
-      items = [Components::Badge.new(variant: :count,
+      items = [Components::Badge.new(type: :count,
                                      count: @data.counts[name],
                                      class: "badge-outline ml-2")]
       if deprecated

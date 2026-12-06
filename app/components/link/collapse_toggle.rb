@@ -7,9 +7,10 @@
 # `collapsed: false` when the target pane starts open (e.g. a cancel button
 # shown inside an already-expanded accordion pane).
 #
-# Accepts `icon:`, `icon_title:`, `open_text:`, `closed_text:` kwargs
-# for content when no block is given. The icon title defaults to the
-# toggle text when not explicitly supplied.
+# Accepts `icon:`, `icon_title:`, `name:`, `open_text:`, `closed_text:`
+# kwargs for content when no block is given -- see
+# `Components::Button::CollapseContent` for how they combine. The
+# icon title defaults to the toggle text when not explicitly supplied.
 #
 # When the trigger also needs a navigation fallback for no-JS (e.g. a
 # "+ New" link that opens an inline form with JS but falls back to
@@ -52,21 +53,33 @@ class Components::Link::CollapseToggle < Components::Link
   prop :icon, _Nilable(_Union(*Components::Button::ICONS)), default: nil
   prop :icon_class, _Nilable(String), default: nil
   prop :icon_title, _Nilable(String), default: nil
+  prop :active_icon, _Nilable(_Union(*Components::Button::ICONS)),
+       default: nil
+  prop :active_icon_title, _Nilable(String), default: nil
+  prop :tooltip_placement, _Nilable(_Union(:top, :bottom, :left, :right)),
+       default: nil
+  prop :name, _Nilable(String), default: nil
   prop :open_text, _Nilable(String), default: nil
   prop :closed_text, _Nilable(String), default: nil
   prop :attributes, _Hash(Symbol, _Any?), :**
 
   def initialize(target_id:, collapsed: true, fallback_href: nil,
                  size: nil, **opts)
-    icon        = opts.delete(:icon)
-    icon_class  = opts.delete(:icon_class)
-    icon_title  = opts.delete(:icon_title)
+    icon              = opts.delete(:icon)
+    icon_class        = opts.delete(:icon_class)
+    icon_title        = opts.delete(:icon_title)
+    active_icon       = opts.delete(:active_icon)
+    active_icon_title = opts.delete(:active_icon_title)
+    tooltip_placement = opts.delete(:tooltip_placement)
+    name        = opts.delete(:name)
     open_text   = opts.delete(:open_text)
     closed_text = opts.delete(:closed_text)
     button      = opts.delete(:button)
     super(target_id: target_id, collapsed: collapsed,
           fallback_href: fallback_href, size: size, icon: icon,
           icon_class: icon_class, icon_title: icon_title,
+          active_icon: active_icon, active_icon_title: active_icon_title,
+          tooltip_placement: tooltip_placement, name: name,
           open_text: open_text, closed_text: closed_text,
           button: button, **opts)
   end

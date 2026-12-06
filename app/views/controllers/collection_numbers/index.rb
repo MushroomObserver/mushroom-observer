@@ -29,12 +29,11 @@ module Views::Controllers::CollectionNumbers
 
     private
 
-    # Headerless `Components::Table` (`show_headers: false`).
     def render_rows_table
-      Table(@objects, variant: :striped, show_headers: false) do |t|
-        t.column("") { |cn| render_format_name_link(cn) }
-        t.column("") { |cn| render_observation_links(cn) }
-        t.column("") { |cn| render_actions(cn) }
+      Table(@objects, variant: :striped) do |t|
+        t.column(:collection_number.ti) { |cn| render_format_name_link(cn) }
+        t.column(:observations.ti) { |cn| render_observation_links(cn) }
+        t.column(nil) { |cn| render_actions(cn) }
       end
     end
 
@@ -53,11 +52,19 @@ module Views::Controllers::CollectionNumbers
     def render_observation_links(collection_number)
       collection_number.observations.each_with_index do |obs, idx|
         plain(", ") if idx.positive?
-        Link(type: :get, name: obs.unique_format_name.t,
-             target: permanent_observation_path(obs)) do
-          trusted_html(obs.unique_format_name.t)
-        end
+        render_observation_link(obs)
       end
+    end
+
+    # format_name, not unique_format_name -- the badge already shows
+    # the id (see Observations::Show::MatchingObservationsPanel for
+    # the same convention).
+    def render_observation_link(obs)
+      Link(type: :get, name: obs.format_name.t,
+           target: permanent_observation_path(obs)) do
+        trusted_html(obs.format_name.t)
+      end
+      Badge(type: :id, object: obs, size: :md, class: "ml-2")
     end
   end
 end

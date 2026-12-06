@@ -350,8 +350,35 @@ class Query::LocationsTest < UnitTestCase
     scope = Location.observation_query(locations: locations.map(&:name))
     assert_query_scope(
       expects, scope,
-      :Location, observation_query: { locations: locations.map(&:name) }
+      :Location,
+      observation_query: { locations: { lookup: locations.map(&:name) } }
     )
+  end
+
+  # A :locations value with include_sub_locations set has no equivalent
+  # on Location's :locations scope, so it skips the optimization above
+  # and goes through the Observation subquery instead -- still has to
+  # produce the right result.
+  def test_location_with_observations_locations_include_sub_locations
+    california = locations(:california)
+    albion = locations(:albion)
+    Observation.create!(
+      name: names(:coprinus_comatus), user: rolf, location: albion,
+      when: Time.zone.now
+    )
+
+    scope = Location.observation_query(
+      locations: { lookup: california, include_sub_locations: true }
+    ).order_by_default
+    assert_query_scope(
+      scope, scope, :Location,
+      observation_query: {
+        locations: { lookup: california, include_sub_locations: true }
+      }
+    )
+    assert_includes(scope.map(&:id), albion.id,
+                    "Albion should be included via California's " \
+                    "sub-locations")
   end
 
   # Test that a :region subquery param is likewise moved to the Location query.

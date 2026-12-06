@@ -82,7 +82,7 @@ module Observations
     end
 
     def find_species_list!
-      find_or_goto_index(SpeciesList, params[:species_list_id])
+      find_or_goto_index_light(SpeciesList, params[:species_list_id])
     end
 
     # Used by manage_species_lists.

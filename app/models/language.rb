@@ -48,17 +48,27 @@ class Language < AbstractModel
     where(official: false)
   end
 
+  @for_locale_lock = Mutex.new
+
   # Lookup a Language record by its locale string, memoized per
   # process -- languages don't change at runtime. Only successful
   # lookups are memoized, not nil: a lookup this early (e.g. a test
   # worker's fixtures not loaded yet) could cache a nil that outlasts
   # the row's creation.
   def self.for_locale(locale)
-    @for_locale_cache ||= {}
     key = locale.to_s
-    return @for_locale_cache[key] if @for_locale_cache.key?(key)
+    cached = @for_locale_cache&.[](key)
+    return cached if cached
 
-    result = find_by(locale: locale)
+    @for_locale_lock.synchronize do
+      @for_locale_cache ||= {}
+      # Re-check inside the lock -- another thread may have filled it.
+      @for_locale_cache[key] || memoize_locale(key)
+    end
+  end
+
+  private_class_method def self.memoize_locale(key)
+    result = find_by(locale: key)
     @for_locale_cache[key] = result if result
     result
   end

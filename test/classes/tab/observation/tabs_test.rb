@@ -116,7 +116,7 @@ module Tab::Observation
     def test_reuse_images
       tab = Tab::Observation::ReuseImages.new(observation: @obs)
 
-      assert_equal(:show_observation_reuse_image.l, tab.title)
+      assert_equal(:reuse_photo.l, tab.title)
       assert_equal(
         routes.images_reuse_path(target_type: "Observation",
                                  target_id: @obs.id),

@@ -83,11 +83,21 @@ module Views::FullPageBase::Title
     return unless query&.params && klass.filters_present?(query)
 
     content_for(:filters) do
-      capture { render(klass.new(query: query)) }
+      capture do
+        render(klass.new(query: query, result_count: query_result_count))
+      end
     end
   end
 
   private
+
+  # An index view carries `@pagination_data`; a show view that
+  # captions a query does not.
+  def query_result_count
+    return nil unless instance_variable_defined?(:@pagination_data)
+
+    @pagination_data&.num_total
+  end
 
   # Splits the raw template, not the rendered title -- locale word
   # order (ja, zh, ru put the placeholder before the label) varies.
@@ -104,7 +114,7 @@ module Views::FullPageBase::Title
   end
 
   def render_name_line(object, user)
-    render(::Components::Badge.new(variant: :id, object: object, size: :sm,
+    render(::Components::Badge.new(type: :id, object: object, size: :sm,
                                    class: "mr-3"))
     span do
       trusted_html(viewer_aware_format_name(object, user).t.small_author)
@@ -139,7 +149,7 @@ module Views::FullPageBase::Title
   def add_id_badge(object)
     content_for(:id_badge) do
       capture do
-        render(::Components::Badge.new(variant: :id, object: object,
+        render(::Components::Badge.new(type: :id, object: object,
                                        size: :xl))
       end
     end

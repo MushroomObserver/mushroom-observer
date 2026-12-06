@@ -337,8 +337,8 @@ MushroomObserver::Application.routes.draw do
   # ----- Autocompleters: fetch get ------------------------------------
   get "/autocompleters/new/:type", to: "autocompleters#new"
 
-  # ----- Checklist: just the show --------------------------------------
-  get "/checklist", to: "checklists#show"
+  # ----- Checklist: just the index --------------------------------------
+  get "/checklist", to: "checklists#index"
 
   # ----- Collection Numbers: standard actions --------------------------------
   resources :collection_numbers
