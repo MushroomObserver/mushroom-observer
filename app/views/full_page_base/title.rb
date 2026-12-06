@@ -83,11 +83,21 @@ module Views::FullPageBase::Title
     return unless query&.params && klass.filters_present?(query)
 
     content_for(:filters) do
-      capture { render(klass.new(query: query)) }
+      capture do
+        render(klass.new(query: query, result_count: query_result_count))
+      end
     end
   end
 
   private
+
+  # An index view carries `@pagination_data`; a show view that
+  # captions a query does not.
+  def query_result_count
+    return nil unless instance_variable_defined?(:@pagination_data)
+
+    @pagination_data&.num_total
+  end
 
   # Splits the raw template, not the rendered title -- locale word
   # order (ja, zh, ru put the placeholder before the label) varies.
