@@ -29,7 +29,6 @@ module Views::Controllers::Account::Verifications
     def help_text
       capture do
         trusted_html(:reverify_note.tp(user: @unverified_user.login))
-        br
         trusted_html(:email_spam_notice.tp)
       end
     end

@@ -26,8 +26,8 @@ module Views::Controllers::Account::Preferences::Form::EmailSection
   ].freeze
 
   def render_email_section
-    h5(class: "mt-4 font-weight-bold") { plain(:prefs_email_prefs.t) }
-    checkbox_field(:no_emails, prefs: true)
+    h5(class: "mt-4 font-weight-bold") { plain(:prefs_email_prefs.l) }
+    checkbox_field(:no_emails, prefs: true, wrap_class: "form-group")
     checkbox_field(:email_html, prefs: true)
     EMAIL_GROUPS.each do |(label_key, fields)|
       render_email_group(label_key, fields)
@@ -40,7 +40,7 @@ module Views::Controllers::Account::Preferences::Form::EmailSection
     div(class: "mt-4") do
       trusted_html(append_colon(label_key.t))
       Help(element: :span,
-           content: ["(", :prefs_email_please_notify.t, ")"].safe_join)
+           content: ["(", :prefs_email_please_notify.l, ")"].safe_join)
     end
     fields.each { |field| checkbox_field(field, prefs: true) }
   end

@@ -125,8 +125,8 @@ module Views::Layouts
       )
       url = pagination_link_url(page)
 
-      Link(type: :get, name: direction.to_s.to_sym.ti, target: url,
-           icon: direction, button: :link, size: :lg, class: classes)
+      Button(type: :get, name: direction.to_s.to_sym.ti, target: url,
+             icon: direction, variant: :link, size: :lg, class: classes)
     end
 
     # Build URL for pagination links (prev/next page, max page link).
@@ -175,10 +175,15 @@ module Views::Layouts
     # goToLink target name is shared by the page and letter widgets --
     # safe since each InputGroup carries a separate data-controller,
     # so goToLinkTarget only sees the one link in its DOM scope.
+    # Not converted to `icon:`/`icon_title:` -- `type: :get` routes
+    # through `Link::Get`, which adds a whole-link tooltip (driven by
+    # `name:`) whenever `icon:` is set, on top of the icon's `title:`
+    # here -- two overlapping `data-tooltip-target="tip"` triggers on
+    # one element.
     def render_goto_link(href:, tooltip:)
       render(Components::InputGroup::Addon.new) do
-        Link(
-          type: :get, name: :goto.ti, target: href, button: :outline,
+        Button(
+          type: :get, name: :goto.ti, target: href, variant: :outline,
           class: "px-2", data: { page_input_target: "goToLink" }
         ) { Icon(type: :goto, title: tooltip, center_tooltip: true) }
       end

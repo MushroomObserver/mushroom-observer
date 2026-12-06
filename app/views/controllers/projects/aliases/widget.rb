@@ -13,9 +13,7 @@ module Views::Controllers::Projects::Aliases
     def view_template
       div(id: "target_project_alias_#{@target.id}") do
         render_existing_aliases
-        br if alias_data.any?
         render_new_link
-        br
       end
     end
 
@@ -27,11 +25,12 @@ module Views::Controllers::Projects::Aliases
 
     def render_existing_aliases
       alias_data.each do |project_alias|
-        InlineCRUDLinks(
-          target: project_alias, user: current_user, edit: false,
-          extras: [edit_button(project_alias)]
-        )
-        br
+        div(class: "mb-1") do
+          InlineCRUDLinks(
+            target: project_alias, user: current_user, edit: false,
+            extras: [edit_button(project_alias)], margin_class: ""
+          )
+        end
       end
     end
 
@@ -50,7 +49,7 @@ module Views::Controllers::Projects::Aliases
     end
 
     def render_new_link
-      span(id: "project_alias") do
+      div(id: "project_alias") do
         Button(
           type: :modal,
           name: :add.ti,
