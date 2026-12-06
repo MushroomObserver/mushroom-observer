@@ -623,6 +623,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_05_130000) do
     t.string "lifeform", limit: 1024, default: " ", null: false
     t.boolean "locked", default: false, null: false
     t.integer "icn_id"
+    t.index ["search_name"], name: "fulltext_names_search_name", type: :fulltext
     t.index ["search_name"], name: "index_names_on_search_name"
     t.index ["synonym_id"], name: "synonym_index"
     t.index ["text_name"], name: "index_names_on_text_name"
@@ -722,6 +723,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_05_130000) do
     t.index ["reflected_at"], name: "index_observations_on_reflected_at"
     t.index ["user_id", "created_at"], name: "index_observations_on_user_id_and_created_at"
     t.index ["when", "id"], name: "index_observations_on_when_and_id"
+    t.index ["where"], name: "fulltext_observations_where", type: :fulltext
   end
 
   create_table "occurrences", id: :integer, charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
