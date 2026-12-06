@@ -66,13 +66,13 @@ class Views::Layouts::SearchBar < Views::Base
   # (`#search_bar_help`). Starts hidden via `d-none` when the
   # current search-type has no help content.
   def render_help_toggle
-    Link(type: :collapse_toggle,
-         target_id: "search_bar_help",
-         icon: :info,
-         icon_title: :search_bar_help.l,
-         button: :link,
-         class: bar_toggle_class(visible: help_visible?),
-         data: { search_type_target: "helpToggle" })
+    Button(type: :collapse_toggle,
+           target_id: "search_bar_help",
+           icon: :info,
+           icon_title: :search_bar_help.l,
+           variant: :link,
+           class: bar_toggle_class(visible: help_visible?),
+           data: { search_type_target: "helpToggle" })
   end
 
   # Owns the `formToggle` Stimulus target and its `d-none` availability
@@ -89,28 +89,28 @@ class Views::Layouts::SearchBar < Views::Base
 
   # Icon-only toggle, shown below `md`.
   def render_form_toggle_icon
-    Link(type: :collapse_toggle,
-         target_id: "search_nav_form",
-         collapsed: !advanced_default?,
-         icon: :plus,
-         icon_title: :search_bar_more_options.l,
-         button: :link,
-         class: class_names(BAR_TOGGLE_CLASSES,
-                            Components::Column.visibility_classes(
-                              hide_at: :md
-                            )))
+    Button(type: :collapse_toggle,
+           target_id: "search_nav_form",
+           collapsed: !advanced_default?,
+           icon: :plus,
+           icon_title: :search_bar_more_options.l,
+           variant: :link,
+           class: class_names(BAR_TOGGLE_CLASSES,
+                              Components::Column.visibility_classes(
+                                hide_at: :md
+                              )))
   end
 
   # Labeled outline-button toggle, shown from `md` up.
   def render_form_toggle_button
-    Link(type: :collapse_toggle,
-         target_id: "search_nav_form",
-         collapsed: !advanced_default?,
-         button: :outline,
-         class: class_names(Components::Column.visibility_classes(
-                              hide_at: :xs, show_at: :md,
-                              display: :"inline-block"
-                            ))) { :search_bar_more_options.l }
+    Button(type: :collapse_toggle,
+           target_id: "search_nav_form",
+           collapsed: !advanced_default?,
+           variant: :outline,
+           class: class_names(Components::Column.visibility_classes(
+                                hide_at: :xs, show_at: :md,
+                                display: :"inline-block"
+                              ))) { :search_bar_more_options.l }
   end
 
   def bar_toggle_class(visible:)

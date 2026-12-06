@@ -30,9 +30,10 @@ module Views::Controllers::Account::APIKeys
       assert_html(html, ".input-group")
       assert_html(html, ".input-group-btn")
       assert_html(html, "#api_key_notes")
-      assert_html(html, "a[data-toggle='collapse']")
-      assert_html(html, "a span[aria-label='#{:cancel.ti}']")
-      assert_html(html, "a svg.mo-icon-cancel")
+      assert_html(html, "[data-toggle='collapse']")
+      assert_html(html, "[data-toggle='collapse'] span[aria-label='" \
+                        "#{:cancel.ti}']")
+      assert_html(html, "[data-toggle='collapse'] svg.mo-icon-cancel")
       assert_html(
         html, "label",
         text: "#{:account_api_keys_notes_label.l}:".as_displayed
@@ -43,10 +44,10 @@ module Views::Controllers::Account::APIKeys
       html = render_form_with_cancel
 
       assert_html(html,
-                  "a[href='#test_target']" \
+                  "[data-target='#test_target']" \
                   "[aria-controls='test_target']" \
                   "[aria-expanded='true']")
-      assert_html(html, "a[data-parent='#test_parent']")
+      assert_html(html, "[data-parent='#test_parent']")
     end
 
     def test_cancel_button_not_rendered_when_nil
@@ -135,8 +136,8 @@ module Views::Controllers::Account::APIKeys
       # Cancel button (button, not submit) with the per-row collapse
       # data attributes to swap back to the view pane.
       assert_html(html,
-                  ".input-group a[data-toggle='collapse']" \
-                  "[href='#view_notes_#{key.id}_container']" \
+                  ".input-group [data-toggle='collapse']" \
+                  "[data-target='#view_notes_#{key.id}_container']" \
                   "[aria-controls='view_notes_#{key.id}_container']" \
                   "[aria-expanded='true']" \
                   "[data-parent='#notes_#{key.id}']")

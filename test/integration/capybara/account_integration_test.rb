@@ -533,13 +533,13 @@ class AccountIntegrationTest < CapybaraIntegrationTestCase
     # Reuse one of mary's images for profile
     assert_nil(mary.image_id)
     visit(edit_account_profile_path)
-    click_on(:profile_image_reuse.t)
+    click_on(:reuse_photo.l)
     first(:button, class: "image-link").click
     assert_not_nil(mary.reload.image_id)
 
     # Click the button on user profile edit page to remove image
     visit(edit_account_profile_path)
-    click_button(:profile_image_remove.t)
+    click_button(:remove_photo.l)
     assert_flash(:runtime_profile_removed_image)
     assert_nil(mary.reload.image_id)
   end

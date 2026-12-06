@@ -153,12 +153,14 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
 
     Button(
       size: :sm,
+      name: :image_remove_remove.l,
+      icon: :remove,
+      icon_class: "text-danger",
+      icon_position: :after,
+      show_label: :always,
       class: class_names("remove_image_button fade",
                          Components::Collapsible::EXPANDED_CLASS),
       data: data
-    ) do
-      span { :image_remove_remove.l }
-      Icon(type: :remove, class: "text-danger ml-3")
-    end
+    )
   end
 end

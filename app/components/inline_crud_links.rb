@@ -71,6 +71,10 @@ class Components::InlineCRUDLinks < Components::Base
   # Add-link mode (`target:` absent) needs these instead.
   prop :tab, _Nilable(::Tab::Base), default: nil
   prop :modal_id, _Nilable(String), default: nil
+  # Forwarded to `InlineIconBlock` -- override when the rendered group
+  # is the sole content of a column/row, not inline after other
+  # content (the default `ml-3` separates it from what precedes it).
+  prop :margin_class, String, default: "ml-3"
 
   # Per-target dispatch table. Keys: model class. Values: hash of
   # method-symbols this component calls to derive the per-target
@@ -156,7 +160,7 @@ class Components::InlineCRUDLinks < Components::Base
   }.freeze
 
   def view_template
-    InlineIconBlock(items: items)
+    InlineIconBlock(items: items, margin_class: @margin_class)
   end
 
   private

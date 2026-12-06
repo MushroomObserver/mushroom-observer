@@ -23,7 +23,6 @@ module Views::Controllers::Account::PasswordResets
     def help_text
       capture do
         trusted_html(:email_new_password_help.tp)
-        br
         trusted_html(:email_spam_notice.tp)
       end
     end
