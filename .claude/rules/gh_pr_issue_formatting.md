@@ -88,11 +88,104 @@ Lists and tables and code blocks still use their natural line structure — this
 
 Cut the word outright rather than substituting a synonym ("truly," "legitimately," etc. have the same problem). "A real caller" → "a caller." "This actually broke" → "this broke." If the sentence needs support for the claim, add the evidence instead of an intensifier.
 
-## Test plan: only what you verified, never a full-suite line
+## Summary: what changed for a user, not how it works
 
-**Never add a checklist line like "Full suite -- ask the user to run"** (or any variant implying the full suite is still an open step). CI already runs the full suite automatically on every PR, whether or not the session does anything — listing it as a checklist item misrepresents it as a manual step someone still has to remember.
+**Open with what someone can now do, and where.** A paragraph explaining how things work today, so the next sentence can say "this changes it", is the most common opening and the least useful one. The before state is in the diff and in the issue.
 
-List only what the session actually did: specific test files run (`bin/rails test test/...`), specific manual/browser checks performed. If a broader local run would be useful before opening the PR, ask the user to run it in chat — that's a chat request, not a PR checklist line.
+Wrong:
+
+```
+The iNat import count rendered only on the External Sites tab, which takes a site admin in admin mode to open, and it was a synchronous iNat query made while the page rendered, held in `Rails.cache` for ten minutes. This moves the count to the Updates tab and stores it in the database.
+```
+
+Right:
+
+```
+On the project Updates tab a project admin can now see how many iNaturalist observations are waiting to be imported. The number is stored along with the date iNaturalist answered it, so opening the page doesn't wait on an iNaturalist API call.
+```
+
+**Name things as a user sees them, not as the code spells them.** No class, job, queue, column, or view-file names, and no "X moved to Y" file moves — the diff carries all of it, and a reviewer who wants the mechanism reads the code. The exceptions are commands the reviewer types (`bin/rails db:migrate`) and issue or PR numbers.
+
+Wrong:
+
+```
+Two columns on `project_external_sites` hold the number and when iNaturalist answered it. `InatCandidateCountJob` asks iNat and broadcasts a replace of the count region. It runs on `:default` rather than `:inat_lookups`, since that pool runs one thread. A change to `remote_project_id` or `use_constraints` clears both columns, and `save_site` queues a fresh count.
+```
+
+Right:
+
+```
+Two settings on the External Sites tab decide what an import looks for: which iNaturalist project it mirrors, and whether it narrows that by the project's constraints. Saving a change to either clears the stored number and asks for a new one.
+```
+
+**One word per thing.** A noun that could mean two things ("the search", "the count") either gets named concretely or gets replaced. Two paragraphs using one such word in different senses read as a contradiction, and a reviewer cannot tell which sense was meant.
+
+**Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead.
+
+Wrong:
+
+```
+### Known gap, left for PR 4
+
+`InatTargetRefreshJob`'s daily re-confirmation can adopt a new taxon id, which changes what the search covers without touching the stored count — so the number stays stale until someone refreshes it, and the date does not reveal that. Keeping the count maintained by the daily jobs or the alert cycle is PR 4's half of #5729, so this PR stops short of it.
+
+Part of #5729, following PR #5806.
+```
+
+Right:
+
+```
+Part of #5729. Remaining work: "Keeping N current without asking iNat per page".
+```
+
+Aim for three or four short paragraphs. When the summary wants more, the extra is usually mechanism.
+
+## Test plan: name records the reviewer can open
+
+**Point at existing data, with clickable local URLs.** A reviewer should not have to build a fixture to see the change. Every reviewer here runs a stripped production snapshot locally (`db/download_checkpoint`), so list the records that already show each state, and say what each one is worth seeing. A table of three or four, chosen for different states, beats one generic example.
+
+Wrong:
+
+```
+Setup: `bin/rails db:migrate` for the two new columns, and a Project with iNaturalist imports enabled — on its External Sites tab in admin mode, enter an iNat project, check Enable imports, Save.
+```
+
+Right:
+
+```
+Setup: `bin/rails db:migrate`.
+
+| Project | Targets looked up | Worth seeing |
+| --- | --- | --- |
+| [416 FUNDIS Hygrocybe flavifolia](http://localhost:3000/projects/416) | 0 of 1 | quickest route from a lookup to a number |
+| [327 Northeast Rare Fungi Challenge](http://localhost:3000/projects/327) | 35 of 35 | a number and its date, no lookups wanted |
+```
+
+**Pick the smallest action that exercises the behavior.** Adding one target Name shows a widened search; re-pointing the project's iNaturalist id shows the same thing and is a bigger move to undo.
+
+**Steps say what the reviewer should see**, in the words on the screen.
+
+Wrong:
+
+```
+2. Click Refresh Count. `InatCandidateCountJob` is queued on the default queue and broadcasts a replace of the count region when iNat answers.
+```
+
+Right:
+
+```
+2. Press Refresh Count. The progress line gives way to a number and its date, and the Observation grid stays where it was, with no reload.
+```
+
+**Don't list the automated tests.** No test files, no test counts, no RuboCop, no `zeitwerk:check`. CI runs all of it on every PR and everyone knows it; in the body it is noise.
+
+Wrong:
+
+```
+Automated, run locally and green: `test/classes/inat/candidate_count_test.rb` (15 tests), `test/controllers/projects/updates_controller_test.rb` (27). RuboCop clean on all 17 changed files; `bin/rails zeitwerk:check` passes.
+```
+
+**Don't add a checklist line like "Full suite -- ask the user to run"**, or any variant implying the full suite is an open step. CI runs it on every PR whether or not the session does anything, so a checklist item misrepresents it as something someone has to remember. When a broader local run would be useful before opening the PR, ask the user in chat — that is a chat request, not a line in the body.
 
 ## Update `.claude/local/todos.md` as part of opening/merging the PR
 
@@ -117,11 +210,10 @@ not a "remember next time" thing.
 ```bash
 cat > /tmp/pr_body.md <<'EOF'
 ## Summary
-- `Foo::Bar` renamed to `Baz::Qux`
-- `app/components/foo.rb` → `app/views/controllers/foo/form.rb`
+A curator can now merge two `Herbarium` records from the show page, keeping the records of both.
 
 ## Test plan
-- [x] `bin/rails test ...`
+1. Open [a herbarium you curate](http://localhost:3000/herbaria/1) and press Merge.
 EOF
 
 gh pr create --title "..." --body-file /tmp/pr_body.md
