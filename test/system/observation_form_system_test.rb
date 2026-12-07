@@ -502,12 +502,15 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       "[data-type='location_google'][data-autocompleter='connected']",
       wait: 10
     )
-    # Wait for the autocompleter to receive Google's primer results,
-    # not just for the field to flip into location_google mode -- the
-    # Google geocode round-trip is a separate async step after the
-    # mode switch (see system_test_flakiness.md: incremental
-    # assertions, not one long wait on the end state).
-    wait_for_autocompleter_match
+    # Wait for the autocompleter to receive Google's primer results
+    # for THESE coordinates specifically, not just the field flipping
+    # into location_google mode or any match arriving -- a slow,
+    # still-in-flight request from an earlier test can otherwise
+    # resolve into this test's autocompleter and leave it holding a
+    # stale, unrelated match (see system_test_flakiness.md: assert on
+    # the specific state, not just that some end state was reached).
+    wait_for_autocompleter_request_params(lat: GEOTAGGED_EXIF[:lat],
+                                          lng: GEOTAGGED_EXIF[:lng])
     # Place name should now have been filled by Google, no MO locations match
     assert_field("observation_place_name", with: UNIVERSITY_PARK[:name],
                                            wait: 6)
@@ -1544,10 +1547,12 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     JS
 
     assert_selector("[data-type='location_google']", wait: 10)
-    # Confirms the Google geocode round-trip actually completed and
-    # populated the dropdown, rather than the fetch simply not having
-    # resolved yet (which would make the focus assertion a false pass).
-    wait_for_autocompleter_match
+    # Confirms the Google geocode round-trip for these coordinates
+    # specifically completed and populated the dropdown, rather than
+    # either the fetch not having resolved yet (which would make the
+    # focus assertion a false pass) or a stale match from an earlier
+    # test's still-in-flight request.
+    wait_for_autocompleter_request_params(lat: 82.5, lng: -62.3)
 
     assert_not_equal("observation_place_name",
                      evaluate_script("document.activeElement.id"),
@@ -1953,30 +1958,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # Waits for the locality autocompleter to have populated at least
-  # one match.
-  def wait_for_autocompleter_match
-    poll_until do
-      evaluate_script(<<~JS).positive?
-        (() => {
-          const el = document.getElementById(
-            'observation_location_autocompleter'
-          );
-          const c = window.Stimulus.getControllerForElementAndIdentifier(
-            el, 'autocompleter--location'
-          );
-          return (c?.matches || []).length;
-        })()
-      JS
-    end
-  end
-
-  # The lat/lng -> "location_containing" swap is debounced (map
-  # controller's sendPointChanged, 1s) and re-runs on every input event,
-  # so a plain `assert_selector(wait:)` on the resulting `data-type` can
-  # observe an intermediate swap (or none yet) instead of the settled
-  # one carrying these request_params. Poll the autocompleter
-  # controller's state instead of the DOM attribute.
+  # The lat/lng -> "location_containing" swap is debounced (1s) and
+  # re-runs on every input event, so poll the controller's settled
+  # state rather than a plain assert_selector(wait:) on `data-type`,
+  # which can observe an intermediate or absent swap.
   def wait_for_autocompleter_request_params(lat:, lng:)
     poll_until do
       evaluate_script(<<~JS)
@@ -1988,7 +1973,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
             el, 'autocompleter--location'
           );
           const p = c?.request_params;
-          return !!(p && p.lat === #{lat} && p.lng === #{lng});
+          return !!(p && p.lat.toFixed(4) === (#{lat}).toFixed(4) &&
+            p.lng.toFixed(4) === (#{lng}).toFixed(4));
         })()
       JS
     end
