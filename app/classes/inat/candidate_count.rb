@@ -14,32 +14,40 @@ class Inat
   # A configuration that sets neither shape has no number, since the
   # search would be every fungus on iNat; the page says so instead.
   #
-  # Counts are cached briefly: a page reloaded twice should not ask
-  # iNat twice, and nothing here needs to be accurate to the minute.
+  # A page reads the number stored on the row rather than asking iNat,
+  # so nobody waits on another site to read a page. `ask` is what
+  # queries iNat and stores what it answers; InatCandidateCountJob is
+  # what calls it.
   class CandidateCount
     include Inat::Constants
     include Inat::JsonFetch
 
-    CACHE_TTL = 10.minutes
-
-    # Candidate names and locations to be looked up in iNat
-    # total is nil when iNat could not answer, so the page can show
-    # nothing rather than a wrong number. The unresolved lists are what
-    # the constraints asked for and iNat does not know: left out of the
-    # search rather than guessed at, and named on the page so an admin
-    # can see why a number is bigger than the project means. looked_up
-    # of targets have a saved iNat lookup; until all do there is no
-    # total, since it would count a different search.
-    Candidates = Data.define(:configured, :total, :unresolved_names,
-                             :unresolved_locations, :looked_up,
-                             :targets) do
+    # total is nil when nothing is stored yet or iNat could not answer,
+    # so the page shows nothing rather than a wrong number. checked_at
+    # is when iNat answered it, which the page shows beside it.
+    #
+    # The unresolved lists are targets iNat does not know, left out of
+    # the search rather than guessed at: that is why a count can be
+    # bigger than the project means. looked_up of targets have a saved
+    # lookup; until all do there is no total, since it would count a
+    # narrower search.
+    Candidates = Data.define(:configured, :total, :checked_at,
+                             :unresolved_names, :unresolved_locations,
+                             :looked_up, :targets) do
       def incomplete?
         looked_up < targets
       end
     end
 
+    # What a page shows: the stored number and its date. No network.
     def self.for(project_site:)
       new(project_site).candidates
+    end
+
+    # Asks iNat and stores what it answers, returning the same shape
+    # `for` gives.
+    def self.ask(project_site:)
+      new(project_site).refresh
     end
 
     def initialize(project_site)
@@ -52,33 +60,54 @@ class Inat
       return unconfigured unless @project_site.configured?
 
       # The mapper fills its unresolved lists while the search is
-      # built, so they are read after the count, not before.
-      total = count
-      Candidates.new(configured: true, total: total,
+      # built, so the search is built before they are read.
+      search_params
+      Candidates.new(configured: true, total: stored_total,
+                     checked_at: @project_site.candidate_count_checked_at,
                      unresolved_names: @mapper.unresolved_names,
                      unresolved_locations: @mapper.unresolved_locations,
                      looked_up: @search.targets_looked_up,
                      targets: @search.targets_to_look_up)
     end
 
+    def refresh
+      store(count) if @project_site.configured?
+      candidates
+    end
+
     private
 
     def unconfigured
-      Candidates.new(configured: false, total: nil, unresolved_names: [],
-                     unresolved_locations: [], looked_up: 0, targets: 0)
+      Candidates.new(configured: false, total: nil, checked_at: nil,
+                     unresolved_names: [], unresolved_locations: [],
+                     looked_up: 0, targets: 0)
     end
 
-    def search_params = @search.params
+    def search_params = @search_params ||= @search.params
 
-    def count
-      query = search_params.merge(BASE_FILTER_PARAMS).
-              merge(only_id: true, per_page: 1).to_query
+    # A number the page should not show yet: a search missing a target
+    # lookup counts something narrower than the project means.
+    def stored_total
       return nil unless @search.complete?
 
-      Rails.cache.fetch(["inat_candidate_count", query],
-                        expires_in: CACHE_TTL, skip_nil: true) do
-        fetch_json("observations?#{query}")&.dig("total_results")
-      end
+      @project_site.candidate_count
+    end
+
+    # A refusal leaves the stored number and its date alone, so the
+    # page keeps saying when the number it shows was answered. Zero is
+    # an answer, not a refusal.
+    def store(total)
+      return if total.nil? || !@project_site.persisted?
+
+      @project_site.record_candidate_count(total)
+    end
+
+    def count
+      return nil unless @search.complete?
+
+      query = search_params.merge(BASE_FILTER_PARAMS).
+              merge(only_id: true, per_page: 1).to_query
+      fetch_json("observations?#{query}")&.dig("total_results")
     end
   end
 end

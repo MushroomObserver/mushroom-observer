@@ -19,8 +19,6 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
       })
     stub_request(:get, inat_api_matcher("places")).
       to_return(status: 200, body: { results: [] }.to_json)
-    stub_request(:get, inat_api_matcher("observations")).
-      to_return(status: 200, body: { total_results: 238 }.to_json)
   end
 
   def project_site(**args)
@@ -79,9 +77,10 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
     assert_enqueued_with(job: InatTargetLookupJob, args: [@project])
   end
 
-  # The External Sites page follows along, then gets the count.
-  def test_progress_and_the_count_are_broadcast
-    project_site(use_constraints: true)
+  # The External Sites page follows along, and the lookups just
+  # changed what the search covers, so a fresh count is queued.
+  def test_progress_is_broadcast_and_the_count_requeued
+    site = project_site(use_constraints: true)
 
     stub_const(InatTargetLookupJob, :PROGRESS_EVERY, 1) { perform }
 
@@ -91,12 +90,12 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
                  "1 progress msg/lookup, the count, then the button's removal")
     assert_includes(messages.first, "inat_target_lookup_progress",
                     "Progress should replace the progress line")
-    count = messages[-2]
-    assert_includes(count, "project_site_candidates",
-                    "The count should replace the candidates lines")
-    assert_includes(count, "238", "The count should be the one iNat gave")
+    assert_includes(messages[-2],
+                    Views::Controllers::Projects::Candidates::REGION_ID,
+                    "The completed lookups should clear the progress line")
     assert_includes(messages.last, InatTargetLookupJob::LOOK_UP_BUTTON_ID,
                     "The look-up button should be removed")
+    assert_enqueued_with(job: InatCandidateCountJob, args: [site])
   end
 
   # ---- look_up_later -----------------------------------------------------
