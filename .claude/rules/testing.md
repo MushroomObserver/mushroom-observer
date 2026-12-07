@@ -43,15 +43,16 @@ bin/rails test:system test/system/help_identify_system_test.rb
 
 ## Who Runs Tests
 
-- **One test file in question:** run it directly (`bin/rails test
-  path/to/file_test.rb`), once. Don't ask first, and don't re-run it
-  hoping for a different result — if it's red, diagnose and fix, then
-  run it again exactly once to confirm.
-- **More than one test file in question** (a directory, a full suite,
-  `test:controllers`/`test:system`, or several files from one change):
-  hand the list to the user and let them run it. Don't work through
-  the list file-by-file either — that's the same thing with extra
-  steps.
+- **The test files a change touches:** run them, in one
+  `bin/rails test <file> <file> ...` invocation, however many there
+  are. Don't ask first, and don't re-run hoping for a different
+  result — if it's red, diagnose and fix, then run it again once to
+  confirm.
+- **A directory, `test:controllers`/`test:system`, or the whole
+  suite:** don't start one from a Claude session unless the user asks
+  for that run. Print the command instead and let them run it in a
+  separate shell. Don't work through the directory file-by-file
+  either — that's the same thing with extra steps.
 - **The user states ownership** ("I run tests", "I'll run tests"):
   this is a stronger, explicit override that stops *every* test run
   by Claude — including single files — for the rest of that work
@@ -65,6 +66,21 @@ bin/rails test:system test/system/help_identify_system_test.rb
   overcorrecting (e.g. refusing to run anything for the rest of the
   session when the user never asked for that) creates the same
   back-and-forth as undercorrecting.
+
+### Why a broad run is handed off and a file list is not
+
+A directory or whole-suite run started inside a Claude session takes
+far longer than the same command typed into a separate shell. That is
+what separates the two cases — not how many files are involved. CI
+runs the whole suite on every PR anyway, so a suite run from a session
+spends a lot of the user's waiting time on something already
+happening elsewhere. A handful of named files is short enough that the
+difference does not matter, and handing that list over is friction for
+no gain.
+
+Agreed by Nimmo and Nathan, 2026-12-03. The earlier version of this
+section handed off any list of two or more files; that threshold had
+no stated reason behind it and is gone.
 
 ## Finding Records After Creation
 
@@ -215,6 +231,9 @@ place to clean up whatever forbidden assertions live in it.
 - Controllers: `bin/rails test:controllers`
 - Models: `bin/rails test test/models/`
 - Coverage: `bin/rails test:coverage`
+
+All four are broad runs — print the command for the user instead of
+starting it from a session, per "Who Runs Tests" above.
 
 ## Verify per-file coverage on every open PR
 
