@@ -7,10 +7,10 @@
 # `collapsed: false` when the target pane starts open (e.g. a cancel button
 # shown inside an already-expanded accordion pane).
 #
-# Accepts `icon:`, `icon_title:`, `name:`, `open_text:`, `closed_text:`
+# Accepts `icon:`, `title:`, `name:`, `open_text:`, `closed_text:`
 # kwargs for content when no block is given -- see
-# `Components::Button::CollapseContent` for how they combine. The
-# icon title defaults to the toggle text when not explicitly supplied.
+# `Components::Button::CollapseContent` for how they combine. `title:`
+# defaults to the toggle text when not explicitly supplied.
 #
 # When the trigger also needs a navigation fallback for no-JS (e.g. a
 # "+ New" link that opens an inline form with JS but falls back to
@@ -52,10 +52,14 @@ class Components::Link::CollapseToggle < Components::Link
   prop :size, _Nilable(_Union(*Components::Button::SIZES)), default: nil
   prop :icon, _Nilable(_Union(*Components::Button::ICONS)), default: nil
   prop :icon_class, _Nilable(String), default: nil
-  prop :icon_title, _Nilable(String), default: nil
+  # Tooltip text for the link itself -- an icon rendered inside it is
+  # decorative and does not carry a separate title. See Button's
+  # `title:` for why this also becomes an `aria-label`. Defaults to
+  # whichever of open_text:/closed_text:/name: is present, so a
+  # label-only toggle still gets a tooltip matching its visible text.
+  prop :title, _Nilable(String), default: nil
   prop :active_icon, _Nilable(_Union(*Components::Button::ICONS)),
        default: nil
-  prop :active_icon_title, _Nilable(String), default: nil
   prop :tooltip_placement, _Nilable(_Union(:top, :bottom, :left, :right)),
        default: nil
   prop :name, _Nilable(String), default: nil
@@ -67,9 +71,8 @@ class Components::Link::CollapseToggle < Components::Link
                  size: nil, **opts)
     icon              = opts.delete(:icon)
     icon_class        = opts.delete(:icon_class)
-    icon_title        = opts.delete(:icon_title)
+    title             = opts.delete(:title)
     active_icon       = opts.delete(:active_icon)
-    active_icon_title = opts.delete(:active_icon_title)
     tooltip_placement = opts.delete(:tooltip_placement)
     name        = opts.delete(:name)
     open_text   = opts.delete(:open_text)
@@ -77,8 +80,7 @@ class Components::Link::CollapseToggle < Components::Link
     button      = opts.delete(:button)
     super(target_id: target_id, collapsed: collapsed,
           fallback_href: fallback_href, size: size, icon: icon,
-          icon_class: icon_class, icon_title: icon_title,
-          active_icon: active_icon, active_icon_title: active_icon_title,
+          icon_class: icon_class, title: title, active_icon: active_icon,
           tooltip_placement: tooltip_placement, name: name,
           open_text: open_text, closed_text: closed_text,
           button: button, **opts)
@@ -86,9 +88,10 @@ class Components::Link::CollapseToggle < Components::Link
 
   def view_template(&block)
     a(href: link_href, role: "button",
-      **mix({ class: toggle_class }, @attributes.except(:data, :aria)),
-      data: { toggle: "collapse", **collapse_data },
-      aria: collapse_aria) do
+      **mix({ class: toggle_class, title: effective_title },
+            @attributes.except(:data, :aria, :title)),
+      data: { toggle: "collapse", **title_data, **collapse_data },
+      aria: title_aria.merge(collapse_aria)) do
       block ? yield : collapse_content
     end
   end
@@ -101,5 +104,29 @@ class Components::Link::CollapseToggle < Components::Link
 
   def size_class
     Components::Button::Styling.size_class(@size)
+  end
+
+  # A bare toggle (no icon:/open_text:/closed_text:/name: -- the
+  # stateful default chevron) has no visible text, so it needs a
+  # title even when the caller gave none: whichever action is
+  # currently available, matching the chevron direction CSS shows for
+  # @collapsed's current value (see Components::Button::CollapseContent).
+  def effective_title
+    @title || single_label ||
+      (bare_toggle? && (@collapsed ? :open.ti : :close.ti))
+  end
+
+  def title_aria
+    return {} unless effective_title
+
+    { label: effective_title }
+  end
+
+  def title_data
+    return {} unless effective_title
+
+    data = { tooltip_target: "tip" }
+    data[:placement] = @tooltip_placement if @tooltip_placement
+    data
   end
 end

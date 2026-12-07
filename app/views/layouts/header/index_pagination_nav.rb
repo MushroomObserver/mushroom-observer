@@ -175,7 +175,7 @@ module Views::Layouts
     # goToLink target name is shared by the page and letter widgets --
     # safe since each InputGroup carries a separate data-controller,
     # so goToLinkTarget only sees the one link in its DOM scope.
-    # Not converted to `icon:`/`icon_title:` -- `type: :get` routes
+    # Not converted to `icon:`/`title:` -- `type: :get` routes
     # through `Link::Get`, which adds a whole-link tooltip (driven by
     # `name:`) whenever `icon:` is set, on top of the icon's `title:`
     # here -- two overlapping `data-tooltip-target="tip"` triggers on

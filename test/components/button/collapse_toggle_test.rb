@@ -114,6 +114,18 @@ class CollapseToggleButtonTest < ComponentTestCase
     assert_html(html, ".mo-icon-chevron-down.active-icon")
   end
 
+  def test_bare_toggle_defaults_title_to_open_when_collapsed
+    html = render_it(collapsed: true)
+
+    assert_html(html, "button[aria-label='#{:open.ti}']")
+  end
+
+  def test_bare_toggle_defaults_title_to_close_when_not_collapsed
+    html = render_it(collapsed: false)
+
+    assert_html(html, "button[aria-label='#{:close.ti}']")
+  end
+
   # fallback_href: needs a navigable element -- delegates to
   # Link::CollapseToggle instead of rendering a <button>.
   def test_fallback_href_delegates_to_link_and_renders_an_anchor

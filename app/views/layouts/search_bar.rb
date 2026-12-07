@@ -69,7 +69,7 @@ class Views::Layouts::SearchBar < Views::Base
     Button(type: :collapse_toggle,
            target_id: "search_bar_help",
            icon: :info,
-           icon_title: :search_bar_help.l,
+           title: :search_bar_help.l,
            variant: :link,
            class: bar_toggle_class(visible: help_visible?),
            data: { search_type_target: "helpToggle" })
@@ -93,7 +93,7 @@ class Views::Layouts::SearchBar < Views::Base
            target_id: "search_nav_form",
            collapsed: !advanced_default?,
            icon: :plus,
-           icon_title: :search_bar_more_options.l,
+           title: :search_bar_more_options.l,
            variant: :link,
            class: class_names(BAR_TOGGLE_CLASSES,
                               Components::Column.visibility_classes(

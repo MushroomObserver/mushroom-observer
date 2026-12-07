@@ -31,9 +31,8 @@ module Components::Button::Content
     if @icon
       render_icon_with_text(
         @icon, @name, show_label: @show_label,
-                      icon_opts: { class: @icon_class, title: @icon_title,
-                                   position: @icon_position,
-                                   placement: @tooltip_placement },
+                      icon_opts: { class: @icon_class,
+                                   position: @icon_position },
                       active: { icon: @active_icon, content: @active_content }
       )
     elsif @name

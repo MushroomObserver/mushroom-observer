@@ -32,7 +32,6 @@ class Components::Button::CollapseToggle < Components::Button
   prop :open_text, _Nilable(String), default: nil
   prop :closed_text, _Nilable(String), default: nil
   prop :collapsed, _Boolean, default: true
-  prop :active_icon_title, _Nilable(String), default: nil
 
   # variant: is this family's name for Link::CollapseToggle's button:
   # -- same color/frame concept, renamed on the Button side of the
@@ -70,5 +69,15 @@ class Components::Button::CollapseToggle < Components::Button
 
   def button_content
     collapse_content
+  end
+
+  # A bare toggle (no icon:/open_text:/closed_text:/name: -- the
+  # stateful default chevron) has no visible text, so it needs a
+  # title even when the caller gave none: whichever action is
+  # currently available, matching the chevron direction CSS shows for
+  # @collapsed's current value (see Components::Button::CollapseContent).
+  def effective_title
+    @title || single_label ||
+      (bare_toggle? && (@collapsed ? :open.ti : :close.ti))
   end
 end
