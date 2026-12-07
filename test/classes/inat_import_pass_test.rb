@@ -4,6 +4,7 @@ require("test_helper")
 
 # The import half of the ten-minute cycle (#5416, #5831).
 class InatImportPassTest < UnitTestCase
+  include ActiveJob::TestHelper
   include InatStubHelpers
 
   def setup
@@ -142,6 +143,40 @@ class InatImportPassTest < UnitTestCase
     assert_equal([{ id_above: 4242, continuation: true,
                     single_batch: true }], seen)
     assert_equal(1, InatImport.where(project_id: @project.id).count)
+  end
+
+  # A target with no saved lookup would narrow the search to the
+  # targets that have one, which is a different import, so the pass
+  # asks for the lookup and leaves the import to a later cycle.
+  def test_a_target_with_no_saved_lookup_is_asked_for_and_the_import_waits
+    source = auto_source(use_constraints: true)
+    search = Inat::ProjectSearch.new(source)
+    pass = nil
+
+    search.stub(:complete?, false) do
+      Inat::ServiceCredential.stub(:mint, usable_credential) do
+        Inat::ProjectSearch.stub(:new, search) do
+          assert_enqueued_with(job: InatTargetLookupJob,
+                               args: [@project]) { pass = run_pass }
+        end
+      end
+    end
+
+    assert_equal(0, pass.started)
+    assert_empty(pass.warnings)
+  end
+
+  # One project's import failing cannot take the rest of the pass with
+  # it, so what it raised is carried out as a warning.
+  def test_a_failed_import_is_reported_and_the_pass_carries_on
+    auto_source
+    raiser = ->(*, **) { raise("iNaturalist timed out") }
+
+    pass = Inat::ServiceCredential.stub(:mint, usable_credential) do
+      InatImportJob.stub(:perform_now, raiser) { run_pass }
+    end
+
+    assert_match(/iNaturalist timed out/, pass.warnings.first)
   end
 
   def test_a_source_with_nothing_configured_is_reported

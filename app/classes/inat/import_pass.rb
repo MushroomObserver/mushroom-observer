@@ -121,9 +121,15 @@ class Inat
 
     # One record per project, reused by every pass, so its counters and
     # its log read as the history of that project's automatic imports.
+    # Held against the project id, since a pass reads it twice: once to
+    # order the sources, once to run one.
     def record_for(source)
-      InatImport.find_by(project_id: source.project_id,
-                         inat_username: nil, import_others: true)
+      @records ||= {}
+      return @records[source.project_id] if @records.key?(source.project_id)
+
+      @records[source.project_id] =
+        InatImport.find_by(project_id: source.project_id,
+                           inat_username: nil, import_others: true)
     end
 
     def prepare(source, search)
@@ -132,7 +138,7 @@ class Inat
                               import_others: true)
       record.user = source.project.user
       record.update!(fresh_pass_attributes(search))
-      record
+      @records[source.project_id] = record
     end
 
     def fresh_pass_attributes(search)

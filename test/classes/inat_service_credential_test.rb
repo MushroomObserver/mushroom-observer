@@ -47,6 +47,21 @@ class InatServiceCredentialTest < UnitTestCase
     assert_match(/revoked/i, credential.problem)
   end
 
+  # Anything else iNaturalist answers with is reported as it stands:
+  # the pass cannot tell a bad gateway from a changed endpoint, and
+  # whoever reads #alerts can.
+  def test_another_refusal_is_reported_as_inaturalist_put_it
+    stub_request(:get, api_token_url).to_return(status: 503)
+
+    credential = with_stored_token("access-token") do
+      Inat::ServiceCredential.mint
+    end
+
+    assert_not(credential.usable?)
+    assert_match(/would not mint a token/i, credential.problem)
+    assert_match(/503/, credential.problem)
+  end
+
   def test_an_answer_with_no_token_is_not_usable
     stub_request(:get, api_token_url).
       to_return(status: 200, body: {}.to_json)

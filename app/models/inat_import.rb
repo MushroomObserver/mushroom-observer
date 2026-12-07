@@ -360,7 +360,15 @@ class InatImport < ApplicationRecord
 
   private
 
+  # Memoized: the cap is read for each observation a run handles. A
+  # limit edited while a run is in flight applies to the next one.
   def project_import_limit
+    return @project_import_limit if defined?(@project_import_limit)
+
+    @project_import_limit = stored_project_import_limit
+  end
+
+  def stored_project_import_limit
     return nil if project_id.blank?
 
     ProjectExternalSite.
