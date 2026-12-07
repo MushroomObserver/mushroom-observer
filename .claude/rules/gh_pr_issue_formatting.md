@@ -120,7 +120,7 @@ Two settings on the External Sites tab decide what an import looks for: which iN
 
 **One word per thing.** A noun that could mean two things ("the search", "the count") either gets named concretely or gets replaced. Two paragraphs using one such word in different senses read as a contradiction, and a reviewer cannot tell which sense was meant.
 
-**Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead.
+**Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead. When the PR leaves out something a reviewer would otherwise raise, an `### Out of scope` heading carrying a line or two says so; it is a boundary, not a design discussion.
 
 Wrong:
 
@@ -160,6 +160,8 @@ Setup: `bin/rails db:migrate`.
 | [416 FUNDIS Hygrocybe flavifolia](http://localhost:3000/projects/416) | 0 of 1 | quickest route from a lookup to a number |
 | [327 Northeast Rare Fungi Challenge](http://localhost:3000/projects/327) | 35 of 35 | a number and its date, no lookups wanted |
 ```
+
+**Write the whole URL, and make it an example rather than a template.** `http://localhost:3000/obs/614405`, not `/obs/614405` and not `http://localhost:3000/obs/nnn`. A bare path in a GitHub body resolves against github.com, and a placeholder id hands the reviewer the job the test plan was supposed to do for them: finding a record that shows the behavior. When no single record shows it, say what to look for instead of inventing an id.
 
 **Pick the smallest action that exercises the behavior.** Adding one target Name shows a widened search; re-pointing the project's iNaturalist id shows the same thing and is a bigger move to undo.
 
@@ -213,7 +215,13 @@ cat > /tmp/pr_body.md <<'EOF'
 A curator can now merge two `Herbarium` records from the show page, keeping the records of both.
 
 ## Test plan
-1. Open [a herbarium you curate](http://localhost:3000/herbaria/1) and press Merge.
+1. Open [the New York Botanical Garden](http://localhost:3000/herbaria/2) and press Merge.
+
+### Changelog
+<!-- changelog -->
+article: yes
+Merge two Herbaria from a Herbarium page
+<!-- /changelog -->
 EOF
 
 gh pr create --title "..." --body-file /tmp/pr_body.md
