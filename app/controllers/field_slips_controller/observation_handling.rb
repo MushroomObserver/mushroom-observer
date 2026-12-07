@@ -205,9 +205,6 @@ module FieldSlipsController::ObservationHandling
       obs = Observation.find_by(id: obs_id)
       next unless obs
 
-      # FIXME: doesn't check whether obs already belongs to a different
-      # occurrence -- can leave that occurrence with a stale
-      # primary_observation_id.
       obs.update!(occurrence: occ)
       added << obs
     end
