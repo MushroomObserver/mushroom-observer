@@ -41,11 +41,11 @@ module Views::Controllers::Contributors
       end
 
       def render_toggle_button
-        Link(type: :collapse_toggle,
-             target_id: "contribution_legend_body",
-             icon: :info_circle,
-             button: :link,
-             size: :xs)
+        Button(type: :collapse_toggle,
+               target_id: "contribution_legend_body",
+               icon: :info_circle,
+               variant: :link,
+               size: :xs)
       end
 
       def render_body

@@ -6,6 +6,6 @@ class Tab::Info::SiteStatsActions < Tab::Collection
 
   def tabs
     [Tab::Contributor::Index.new,
-     Tab::Checklist::SiteList.new]
+     Tab::Name::ObservedTaxa.new]
   end
 end

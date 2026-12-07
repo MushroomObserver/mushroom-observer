@@ -56,13 +56,13 @@ module Views::Layouts::App
       Button(
         variant: :strip,
         id: "dismiss-banner",
+        icon: :chevron_up,
+        icon_title: :close.ti,
         class: "close",
         data: { banner_target: "dismissButton",
                 version: banner.version },
         aria: { label: :close.ti }
-      ) do
-        Icon(type: :chevron_up, title: :close.ti, center_tooltip: true)
-      end
+      )
       div(class: "banner-message") { trusted_html(banner.message.t) }
     end
   end

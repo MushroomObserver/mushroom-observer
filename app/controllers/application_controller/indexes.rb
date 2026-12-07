@@ -547,6 +547,15 @@ module ApplicationController::Indexes # rubocop:disable Metrics/ModuleLength
     finder.find_by(id: id) || flash_error_and_goto_index(model, id)
   end
 
+  # Same lookup, skipping the model's `show_includes` dispatch. For a
+  # caller that needs the bare record (banner title, permission check,
+  # error-redirect) rather than the content a show page renders --
+  # `show_includes` can carry a preload tree sized for that content
+  # (e.g. a list or project's observations), which this bypasses.
+  def find_or_goto_index_light(model, id)
+    model.find_by(id: id) || flash_error_and_goto_index(model, id)
+  end
+
   def flash_error_and_goto_index(model, id)
     flash_error(:runtime_object_not_found.t(id: id || "0",
                                             type: model.type_tag))

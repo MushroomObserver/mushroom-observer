@@ -7,7 +7,7 @@ class Tab::Observation::ReuseImages < Tab::Base
   end
 
   def title
-    :show_observation_reuse_image.l
+    :reuse_photo.l
   end
 
   def path

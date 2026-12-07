@@ -67,9 +67,7 @@ class Views::Controllers::Account::Preferences::Form <
   # is the only in-page mutation, so it stays a same-tab PUT gated
   # by a turbo-confirm.
   def render_privacy_section
-    div(class: "form-group mt-3 font-weight-bold") do
-      plain(:prefs_privacy.t)
-    end
+    h5(class: "mt-4 font-weight-bold") { plain(:prefs_privacy.l) }
     render_votes_anonymous_select
     render_keep_filenames_select
     render_license_id_select
@@ -77,7 +75,7 @@ class Views::Controllers::Account::Preferences::Form <
   end
 
   def render_votes_anonymous_select
-    addon = external_addon(:prefs_apply_to_votes.t,
+    addon = external_addon(:prefs_apply_to_votes.l,
                            images_edit_vote_anonymity_path)
     select_field(:votes_anonymous, anon_values, prefs: true, **addon)
   end
@@ -91,7 +89,7 @@ class Views::Controllers::Account::Preferences::Form <
     select_field(:keep_filenames, filename_values,
                  label: :prefs_keep_image_filenames,
                  **addon_button_defaults,
-                 button: :prefs_purge_filenames.t,
+                 button: :prefs_purge_filenames.l,
                  button_href: images_bulk_filename_purge_path,
                  button_data: filename_purge_data)
   end
@@ -102,7 +100,7 @@ class Views::Controllers::Account::Preferences::Form <
   end
 
   def render_license_id_select
-    addon = external_addon(:prefs_apply_to_images.t,
+    addon = external_addon(:prefs_apply_to_images.l,
                            images_edit_licenses_path)
     select_field(:license_id, @licenses,
                  label: :license.ti, **addon) do |f|
@@ -123,7 +121,7 @@ class Views::Controllers::Account::Preferences::Form <
     addon_button_defaults.merge(
       button: text, button_href: href,
       button_target: "_blank", button_rel: "noopener noreferrer",
-      button_title: :opens_in_new_tab.t
+      button_title: :opens_in_new_tab.l
     )
   end
 
@@ -158,9 +156,7 @@ class Views::Controllers::Account::Preferences::Form <
   # ====================================================================
 
   def render_appearance_section
-    div(class: "form-group mt-3 font-weight-bold") do
-      plain(:prefs_appearance.t)
-    end
+    h5(class: "mt-4 font-weight-bold") { plain(:prefs_appearance.l) }
     render_appearance_text_selects
     render_appearance_obs_options
     render_appearance_image_selects
@@ -180,7 +176,7 @@ class Views::Controllers::Account::Preferences::Form <
   end
 
   def render_appearance_obs_options
-    checkbox_field(:thumbnail_maps, prefs: true)
+    checkbox_field(:thumbnail_maps, prefs: true, wrap_class: "form-group")
     checkbox_field(:view_owner_id, prefs: true)
     number_field(:layout_count, prefs: true, class: "mt-3", inline: true)
   end
@@ -212,7 +208,7 @@ class Views::Controllers::Account::Preferences::Form <
   end
 
   def render_theme_about_link
-    Link(type: :get, name: :prefs_themes_about.t,
+    Link(type: :get, name: :prefs_themes_about.l,
          target: theme_color_themes_path, class: "ml-4")
   end
 
@@ -242,14 +238,14 @@ class Views::Controllers::Account::Preferences::Form <
   end
 
   def render_notes_field
-    textarea_field(:notes_template, prefs: true, rows: 1,
+    textarea_field(:notes_template, prefs: true, rows: 2,
                                     help_placement: :above) do |f|
       f.with_help { render_notes_help }
     end
   end
 
   def render_notes_help
-    trusted_html(:prefs_notes_template_explanation.t)
+    trusted_html(:prefs_notes_template_explanation.l)
   end
 
   # ====================================================================
@@ -257,17 +253,26 @@ class Views::Controllers::Account::Preferences::Form <
   # ====================================================================
 
   def render_filters_section
-    div(class: "form-group mt-3") do
-      span(class: "font-weight-bold") { plain(:prefs_content_filters.t) }
-      # Two paragraphs: explanation, then a blank one to push the
-      # first filter row down.
-      p { plain(:prefs_content_filters_explanation.t) }
-      p { nil }
-    end
-    Query::Filter.all.each do |filter| # rubocop:disable Rails/FindEach
-      render_filter_field(filter)
-    end
+    h5(class: "mt-4 font-weight-bold") { plain(:prefs_content_filters.l) }
+    div(class: "mb-2") { plain(:prefs_content_filters_explanation.l) }
+    render_has_images_and_specimen_filters
+    remaining_filters.each { |filter| render_filter_field(filter) }
     submit(:save_edits.ti, center: true)
+  end
+
+  # "Hide observations with no images"/"...no specimens" share one
+  # form-group -- they read as a pair, not two separate settings.
+  def render_has_images_and_specimen_filters
+    div(class: "form-group") do
+      render_filter_field(Query::Filter.find(:has_images))
+      render_filter_field(Query::Filter.find(:has_specimen))
+    end
+  end
+
+  def remaining_filters
+    Query::Filter.all.reject do |filter|
+      [:has_images, :has_specimen].include?(filter.sym)
+    end
   end
 
   # Renders one content-filter field. Branches on the filter's
@@ -302,7 +307,7 @@ class Views::Controllers::Account::Preferences::Form <
   end
 
   def render_boolean_select_filter(filter)
-    options = [[:prefs_filter_off.t, filter.off_val]] +
+    options = [[:prefs_filter_off.l, filter.off_val]] +
               filter.prefs_vals.map do |val|
                 [:"prefs_filters_#{filter.sym}_#{val}".t, val]
               end

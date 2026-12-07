@@ -464,9 +464,12 @@ class Query::ImagesTest < UnitTestCase
 
   def test_image_with_observations_locations
     expects = Image.joins(:observations).distinct.
-              merge(Observation.locations(locations(:burbank))).order_by_default
-    assert_image_obs_query(expects, locations: locations(:burbank).id)
-    assert_image_obs_query([], locations: locations(:mitrula_marsh).id)
+              merge(Observation.locations(lookup: locations(:burbank))).
+              order_by_default
+    assert_image_obs_query(expects,
+                           locations: { lookup: locations(:burbank).id })
+    assert_image_obs_query([],
+                           locations: { lookup: locations(:mitrula_marsh).id })
   end
 
   def test_image_with_observations_at_where

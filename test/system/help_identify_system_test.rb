@@ -114,9 +114,11 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     end
 
     # Mark as reviewed in the lightbox
+    arm_submit_end_listener
     within(".lg-sub-html") do
       find(".caption-reviewed-link").click
     end
+    wait_for_submit_end
 
     # Verify the grid box checkbox is now checked (synced via Turbo Stream)
     within(box_with_image) do
@@ -124,9 +126,11 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     end
 
     # Unmark in the lightbox, verify it syncs to grid box
+    arm_submit_end_listener
     within(".lg-sub-html") do
       find(".caption-reviewed-link").click
     end
+    wait_for_submit_end
 
     within(box_with_image) do
       assert_no_checked_field("box_reviewed_#{obs_id}_lb", wait: 5)
@@ -138,10 +142,11 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     end
     assert_no_selector(".lg-container")
 
-    # Mark in the grid box
-    within(box_with_image) do
-      find(".caption-reviewed-link").click
-    end
+    # Mark in the grid box by clicking the stretched-link wrapper --
+    # a click here lands on its overlay, not the label underneath.
+    arm_submit_end_listener
+    find("#box_reviewed_toggle_#{obs_id}").trigger("click")
+    wait_for_submit_end
 
     within(box_with_image) do
       assert_checked_field("box_reviewed_#{obs_id}_lb", wait: 5)
@@ -169,6 +174,32 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     # Clean up - close lightbox
     within(".lg-container") do
       first(".lg-close").trigger("click")
+    end
+  end
+
+  private
+
+  # Register before a click that triggers a Turbo submission --
+  # `wait_for_submit_end` then polls for it. checked= flips
+  # synchronously on click, well before the Turbo PUT it triggers
+  # even starts, so neither checked state nor network-idle timing
+  # proves the submission landed.
+  def arm_submit_end_listener
+    execute_script(<<~JS)
+      window.__turboSubmitEnded = false;
+      document.addEventListener("turbo:submit-end", () => {
+        window.__turboSubmitEnded = true;
+      }, { once: true });
+    JS
+  end
+
+  def wait_for_submit_end(wait: 5)
+    Timeout.timeout(wait) do
+      loop do
+        break if evaluate_script("window.__turboSubmitEnded")
+
+        sleep(0.1)
+      end
     end
   end
 end

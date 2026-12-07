@@ -104,14 +104,15 @@ module Views::Controllers::Projects::Locations
 
     def render_target_name_cell(target, collapse_id, subs)
       td(class: Components::Table.valign_class(:middle)) do
-        render_chevron(collapse_id) if subs.any?
-        whitespace if subs.any?
-        Link(
-          type: :get, name: target.display_name,
-          target: checklist_path(project_id: @project.id,
-                                 location_id: target.id,
-                                 sub_locations: 1)
-        )
+        div(class: "d-inline-flex align-items-center gap-2") do
+          render_chevron(collapse_id) if subs.any?
+          Link(
+            type: :get, name: target.display_name,
+            target: checklist_path(project_id: @project.id,
+                                   location_id: target.id,
+                                   sub_locations: 1)
+          )
+        end
       end
     end
 
@@ -123,11 +124,7 @@ module Views::Controllers::Projects::Locations
       Link(type: :collapse_toggle,
            target_id: collapse_id,
            collapsed: true,
-           class: "panel-collapse-trigger inline-flex-center") do
-        Icon(type: :chevron_down, title: :open.ti, class: "active-icon",
-             center_tooltip: true)
-        Icon(type: :chevron_up, title: :close.ti, center_tooltip: true)
-      end
+           class: "panel-collapse-trigger inline-flex-center")
     end
 
     def target_obs_count(target, subs)

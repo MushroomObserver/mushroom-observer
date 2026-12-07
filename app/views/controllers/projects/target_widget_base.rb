@@ -16,7 +16,7 @@ class Views::Controllers::Projects::TargetWidgetBase < Components::ApplicationFo
   end
 
   def around_template
-    @attributes[:class] = "mb-3 project-target-widget"
+    @attributes = mix({ class: "mb-3 project-target-widget" }, @attributes)
     super
   end
 

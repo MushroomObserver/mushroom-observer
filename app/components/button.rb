@@ -115,6 +115,9 @@ class Components::Button < Components::Base
   prop :icon, _Nilable(_Union(*ICONS)), default: nil
   prop :icon_class, _Nilable(String), default: nil
   prop :icon_title, _Nilable(String), default: nil
+  prop :icon_position, _Union(:before, :after), default: :before
+  prop :tooltip_placement, _Nilable(_Union(:top, :bottom, :left, :right)),
+       default: nil
   prop :active_icon, _Nilable(_Union(*ICONS)), default: nil
   prop :active_content, _Nilable(String), default: nil
   prop :show_label, _Union(:hidden, :responsive, :always), default: :hidden
@@ -149,6 +152,8 @@ class Components::Button < Components::Base
     {
       icon_class: html_attrs.delete(:icon_class),
       icon_title: html_attrs.delete(:icon_title),
+      icon_position: html_attrs.delete(:icon_position) || :before,
+      tooltip_placement: html_attrs.delete(:tooltip_placement),
       active_icon: html_attrs.delete(:active_icon),
       active_content: html_attrs.delete(:active_content),
       show_label: html_attrs.delete(:show_label) || :hidden

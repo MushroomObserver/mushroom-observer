@@ -43,15 +43,16 @@ bin/rails test:system test/system/help_identify_system_test.rb
 
 ## Who Runs Tests
 
-- **One test file in question:** run it directly (`bin/rails test
-  path/to/file_test.rb`), once. Don't ask first, and don't re-run it
-  hoping for a different result — if it's red, diagnose and fix, then
-  run it again exactly once to confirm.
-- **More than one test file in question** (a directory, a full suite,
-  `test:controllers`/`test:system`, or several files from one change):
-  hand the list to the user and let them run it. Don't work through
-  the list file-by-file either — that's the same thing with extra
-  steps.
+- **The test files a change touches:** run them, in one
+  `bin/rails test <file> <file> ...` invocation, however many there
+  are. Don't ask first, and don't re-run hoping for a different
+  result — if it's red, diagnose and fix, then run it again once to
+  confirm.
+- **A directory, `test:controllers`/`test:system`, or the whole
+  suite:** don't start one from a Claude session unless the user asks
+  for that run. Print the command instead and let them run it in a
+  separate shell. Don't work through the directory file-by-file
+  either — that's the same thing with extra steps.
 - **The user states ownership** ("I run tests", "I'll run tests"):
   this is a stronger, explicit override that stops *every* test run
   by Claude — including single files — for the rest of that work
@@ -65,6 +66,21 @@ bin/rails test:system test/system/help_identify_system_test.rb
   overcorrecting (e.g. refusing to run anything for the rest of the
   session when the user never asked for that) creates the same
   back-and-forth as undercorrecting.
+
+### Why a broad run is handed off and a file list is not
+
+A directory or whole-suite run started inside a Claude session takes
+far longer than the same command typed into a separate shell. That is
+what separates the two cases — not how many files are involved. CI
+runs the whole suite on every PR anyway, so a suite run from a session
+spends a lot of the user's waiting time on something already
+happening elsewhere. A handful of named files is short enough that the
+difference does not matter, and handing that list over is friction for
+no gain.
+
+Agreed by Nimmo and Nathan, 2026-12-03. The earlier version of this
+section handed off any list of two or more files; that threshold had
+no stated reason behind it and is gone.
 
 ## Finding Records After Creation
 
@@ -93,6 +109,23 @@ the lookup so a nil return fails with a clear message instead of a cryptic
 - Association-scoped: `obs.namings.order(:id).last` — scoped to a specific parent
 - In-process queues: `ActionMailer::Base.deliveries.last`
 - Fixture lookups where no record is being created (though a fixture name is clearer)
+
+## Search tests use committed fixture data, not rows they create
+
+`Observation.pattern` reads MySQL FULLTEXT indexes through `MATCH ... AGAINST`. **InnoDB does not add a row to a FULLTEXT index until its transaction commits**, so a row a test creates or edits inside the test transaction is invisible to `MATCH` — and an edited row answers with its stale indexed text:
+
+```
+inside txn, LIKE:                      2 rows
+inside txn, MATCH:                     1 row   (the committed one only)
+after UPDATE in txn, MATCH old term:   1 row   (stale)
+after UPDATE in txn, MATCH new term:   0 rows
+```
+
+Fixtures are loaded and committed before the test transaction opens, so they *are* indexed. A test that needs particular searchable text therefore needs a **fixture** carrying it, not an `Observation.create!`/`update_column` in the test body. `test/models/observation/pattern_scope_test.rb` is the worked example: it searches `observations(:coprinus_comatus_obs)`, whose `where` is "Glendale, California" and whose Name is Coprinus comatus.
+
+This bites indirectly too. A bare multi-word phrase in `PatternSearch` falls through to the pattern search, while a bare single word that exactly matches a Name becomes a name filter instead — so a test can pass with one bare term and fail with two. Where an existing test built rows to control dates and then searched for them by phrase, the fix was to filter by `location:<id>` and keep the bare term that resolves to a Name (see `PatternSearch::ObservationTest#test_observation_search`).
+
+To assert that a search result was cached, count the queries it issues rather than changing data between the two searches — changing the data proves nothing when `MATCH` cannot see the change. `test/classes/query/result_ids_cache_test.rb#count_match_queries` is the pattern.
 
 ## Test Structure
 - Framework: MiniTest (not RSpec)
@@ -198,6 +231,9 @@ place to clean up whatever forbidden assertions live in it.
 - Controllers: `bin/rails test:controllers`
 - Models: `bin/rails test test/models/`
 - Coverage: `bin/rails test:coverage`
+
+All four are broad runs — print the command for the user instead of
+starting it from a session, per "Who Runs Tests" above.
 
 ## Verify per-file coverage on every open PR
 

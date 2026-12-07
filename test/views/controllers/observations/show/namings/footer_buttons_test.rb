@@ -70,8 +70,8 @@ class Views::Controllers::Observations::Show::Namings::FooterButtonsTest <
     html = render_footer_buttons
 
     assert_html(html,
-                "a.d-sm-none[data-toggle='collapse']" \
-                "[href='#namings_consensus_help']" \
+                ".d-sm-none[data-toggle='collapse']" \
+                "[data-target='#namings_consensus_help']" \
                 "[aria-controls='namings_consensus_help']")
   end
 

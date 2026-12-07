@@ -56,7 +56,8 @@ class Query::Observations < Query
   query_attr(:in_box, { north: :float, south: :float,
                         east: :float, west: :float })
   query_attr(:location_undefined, { boolean: [true] })
-  query_attr(:locations, [Location])
+  query_attr(:locations,
+             { lookup: [Location], include_sub_locations: :boolean })
   query_attr(:within_locations, [Location], param_alias: :location,
                                             redirect_to: :model_index,
                                             always_index: false)

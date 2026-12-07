@@ -64,11 +64,11 @@ class Components::ApplicationForm < Superform::Rails::Form
     def render_help_icon
       Link(type: :collapse_toggle,
            target_id: help_id,
+           icon: :question,
+           icon_title: :help.ti,
            class: class_names("info-collapse-trigger",
                               FieldLabelRow::GAP_LEADING,
-                              "inline-flex-center")) do
-        Icon(type: :question, title: :help.ti, center_tooltip: true)
-      end
+                              "inline-flex-center"))
     end
 
     # `w-100` forces a flex break: an `inline: true` field's form-group

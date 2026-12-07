@@ -39,11 +39,12 @@ class Views::Layouts::Sidebar
 
     # The current-locale flag + "Languages:" label IS the collapse
     # trigger — no separate toggle affordance. `panel-collapse-trigger`
-    # reuses `Panel`'s established chevron-flip CSS (`.active-icon`
-    # shown/hidden via the `.collapsed` class) rather than inventing a
-    # new one. Standalone `ListGroup::LinkItem` (not the `ListGroup(...)
-    # do |list| ... end` builder) since this is the only row rendered
-    # by this view outside of any iteration.
+    # reuses `Panel`'s chevron-flip CSS (`.active-icon` shown/hidden
+    # via the `.collapsed` class). Still a block, not CollapseContent's
+    # bare-toggle chevron default -- the label and flag are leading
+    # content CollapseContent has no slot for. Standalone
+    # `ListGroup::LinkItem`, not the builder -- only row outside
+    # iteration.
     def render_toggle
       render(Components::ListGroup::LinkItem.new(
                class: "panel-collapse-trigger inline-flex-center"

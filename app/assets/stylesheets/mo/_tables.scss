@@ -2,6 +2,14 @@
 // tables
 // --------------------------------------------------
 
+// Bootstrap's header-specific border-bottom (2px) on thead th stacks
+// with the first body row's border-top (1px) at the header/body
+// boundary, rendering as a doubled/thicker line. Drop it on every
+// table -- the body row's border-top supplies that boundary.
+.table > thead > tr > th {
+  border-bottom: 0;
+}
+
 // Cell padding matching a `.list-group-item` row. Pair with
 // Components::Table's variant: :lg.
 .table-lg {
@@ -14,11 +22,18 @@
   > thead > tr > th {
     padding-top: $table-cell-padding !important;
     padding-bottom: $table-cell-padding !important;
-    // Bootstrap's header-specific border-bottom (2px) stacks with
-    // the next row's border-top (1px) -- drop it so every row
-    // boundary, including thead -> tbody, gets just the 1px border.
-    border-bottom: 0;
   }
+}
+
+// A table as a panel's only content stacks the panel's border-top
+// with its first row's border-top -- the row is in `<thead>` when
+// headers show, otherwise the first `<tbody>` row. Drop the row's.
+.panel > .table-responsive:first-child > .table > thead > tr > th,
+.panel > .table-responsive:first-child > .table > tbody:first-child >
+  tr:first-child > th,
+.panel > .table-responsive:first-child > .table > tbody:first-child >
+  tr:first-child > td {
+  border-top: 0;
 }
 
 thead tr {
