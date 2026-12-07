@@ -120,6 +120,20 @@ Two settings on the External Sites tab decide what an import looks for: which iN
 
 **One word per thing.** A noun that could mean two things ("the search", "the count") either gets named concretely or gets replaced. Two paragraphs using one such word in different senses read as a contradiction, and a reviewer cannot tell which sense was meant.
 
+**A bug fix says what was wrong and what the PR does about it**, not the mechanism behind the bug. A reviewer reads the summary to decide what to look at; a sentence that makes them work out cause and effect from an image ("a clock left running through waiting") spends their attention instead of saving it. Name the symptom, name the fix, and leave the explanation to the code. Don't repeat an instruction the Deploying section already carries.
+
+Wrong:
+
+```
+Also here: the time estimate an import shows was built from a clock that had been left running through waiting, so some stored averages read as minutes or hours an observation rather than seconds. New imports time themselves per observation, and a script repairs the stored figures, dry run by default.
+```
+
+Right:
+
+```
+In addition, the time estimates for observation imports were off, because the stored averages they are built from had counted time the import spent waiting in the job queue as time spent importing. This PR fixes the timing bug and includes a script for repairing the stored averages.
+```
+
 **Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead.
 
 Wrong:
