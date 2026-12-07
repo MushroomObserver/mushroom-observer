@@ -78,14 +78,18 @@ class PatternSearch::ObservationTest < UnitTestCase
     x = PatternSearch::Observation.new("Agaricus burbank date:2007-03")
     assert_obj_arrays_equal([observations(:agaricus_campestris_obs)],
                             x.query.results)
-    x = PatternSearch::Observation.new("Agaricus albion")
+    # `location:` rather than a bare "albion": a bare multi-word
+    # phrase is a FULLTEXT pattern search, and MATCH cannot see rows
+    # this test created inside its transaction.
+    x = PatternSearch::Observation.new("Agaricus location:#{albion.id}")
     assert_obj_arrays_equal([o1, o2], x.query.results, :sort)
     x = PatternSearch::Observation.new(
-      "Agaricus albion user:dick date:2001-2014"
+      "Agaricus location:#{albion.id} user:dick date:2001-2014"
     )
     assert_obj_arrays_equal([o1, o2], x.query.results, :sort)
     x = PatternSearch::Observation.new(
-      "Agaricus albion user:dick date:2001-2014 has_specimen:true"
+      "Agaricus location:#{albion.id} user:dick date:2001-2014 " \
+      "has_specimen:true"
     )
     assert_obj_arrays_equal([o1], x.query.results)
   end

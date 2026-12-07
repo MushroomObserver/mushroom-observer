@@ -368,14 +368,17 @@ class ObservationsControllerIndexTest < FunctionalTestCase
     modifiers = "#{:query_include_synonyms.l}, #{:query_include_subtaxa.l}"
     filter_txt = "#{:query_names.l}: #{pattern}, #{modifiers}"
     # We print both truncated and non-truncated filter captions, and show/hide
-    # via Stimulus, so the expected string will be duplicated.
-    assert_equal(filter_txt + filter_txt,
+    # via Stimulus, so the expected string will be duplicated. The
+    # result count heads each one -- after a middot inline, as a
+    # separate block in the expanded caption.
+    count = :pagination_num_results.l(count: 0)
+    assert_equal("#{count} · #{filter_txt}#{count}#{filter_txt}",
                  css_select("#filters").text, "Filter text is wrong.")
 
     filter_txt_dup =
       "#{:query_names.l}: #{pattern}, #{pattern}, #{modifiers}"
     assert_not_equal(
-      filter_txt_dup + filter_txt_dup,
+      "#{count} · #{filter_txt_dup}#{count}#{filter_txt_dup}",
       css_select("#filters").text,
       "Filter caption for 'Names' is repeating a text_name."
     )
