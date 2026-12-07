@@ -711,6 +711,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.datetime "reflected_at"
     t.boolean "placeholder", default: false, null: false
     t.text "skeleton_omissions"
+    t.decimal "inat_public_lat", precision: 15, scale: 10
+    t.decimal "inat_public_lng", precision: 15, scale: 10
+    t.float "inat_public_accuracy", limit: 53
     t.index ["collector_user_id"], name: "index_observations_on_collector_user_id"
     t.index ["created_at", "id"], name: "index_observations_on_created_at_and_id"
     t.index ["inat_import_id"], name: "index_observations_on_inat_import_id"
@@ -797,6 +800,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.integer "import_limit", default: 10000, null: false
     t.datetime "created_at"
     t.datetime "updated_at"
+    t.integer "candidate_count"
+    t.datetime "candidate_count_checked_at"
     t.index ["external_site_id"], name: "index_project_external_sites_on_external_site_id"
     t.index ["project_id", "external_site_id"], name: "index_project_sites_on_project_and_site", unique: true
   end

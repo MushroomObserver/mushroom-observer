@@ -3,7 +3,7 @@
 # How many of a project's targets have a saved iNat lookup, while
 # InatTargetLookupJob works through the rest. The job replaces it as
 # it goes.
-module Views::Controllers::Projects::ExternalSites
+module Views::Controllers::Projects
   class LookupProgress < Views::Base
     prop :looked_up, Integer
     prop :total, Integer

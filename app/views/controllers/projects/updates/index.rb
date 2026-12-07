@@ -8,6 +8,11 @@ module Views::Controllers::Projects::Updates
     prop :pagination, ::PaginationData
     prop :current_count, Integer
     prop :show_excluded, _Boolean
+    # Both nil unless the project has an iNat row it may import from,
+    # which is the only case with a count to show.
+    prop :inat_site, _Nilable(::ProjectExternalSite), default: nil
+    prop :inat_candidates,
+         _Nilable(::Inat::CandidateCount::Candidates), default: nil
 
     # `results:` bundles three values the controller computes
     # together (see Projects::UpdatesController#build_index_results)
@@ -41,8 +46,19 @@ module Views::Controllers::Projects::Updates
           render_count_and_toggle
           div { render_import_buttons }
         end
+        render_inat_candidates
         render_add_all_button
       end
+    end
+
+    # What an iNat import would bring in, under the button that starts
+    # one.
+    def render_inat_candidates
+      return unless @inat_site && @inat_candidates
+
+      render(InatCandidates.new(project: @project,
+                                project_site: @inat_site,
+                                candidates: @inat_candidates))
     end
 
     # A site admin says whether a project may be imported from; its

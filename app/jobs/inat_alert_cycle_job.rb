@@ -22,11 +22,34 @@ class InatAlertCycleJob < ApplicationJob
                      on_conflict: :discard)
 
   def perform
+    look_up_missing_targets
     scanner = Inat::AlertScanner.new
     digests = scanner.scan
     ProjectAlert.deliver_scanned(digests)
     log("InatAlertCycleJob: #{scanner.alerts_sent} alerts, " \
         "#{digests.size} recipients")
     scanner.warnings.each { |message| alert(message) }
+  end
+
+  private
+
+  # Every project MO acts on at iNaturalist wants its targets looked
+  # up, not the alerting ones alone: an importing project's candidate
+  # count and the search an import runs read the same lookups. This is
+  # the sweep that finds a target with no saved lookup; the nightly job
+  # re-confirms the lookups that are there.
+  def look_up_missing_targets
+    acting_projects.each do |project|
+      next if Inat::ConstraintMapper.new(project).complete?
+
+      InatTargetLookupJob.perform_later(project)
+    end
+  end
+
+  def acting_projects
+    ProjectExternalSite.acting.
+      where(external_site: ExternalSite.inaturalist).
+      includes(project: [:target_names, :target_locations]).
+      map(&:project)
   end
 end
