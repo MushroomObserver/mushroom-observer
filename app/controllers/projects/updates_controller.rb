@@ -31,6 +31,7 @@ module Projects
       site = inat_import_site
       return head(:not_found) unless site
 
+      look_up_targets_first(site)
       InatCandidateCountJob.count_later(site)
       flash_notice(:project_updates_count_refreshing.t)
       respond_to do |format|
@@ -106,6 +107,15 @@ module Projects
       return nil unless site
 
       Inat::CandidateCount.for(project_site: site)
+    end
+
+    # A count waits on every target having a saved iNat lookup, so a
+    # project still missing one has nothing for the count job to ask
+    # for. The lookup job queues the count itself when it finishes.
+    def look_up_targets_first(site)
+      return unless Inat::CandidateCount.for(project_site: site).incomplete?
+
+      InatTargetLookupJob.look_up_later(@project)
     end
 
     # The observation list the Updates tab is currently showing.

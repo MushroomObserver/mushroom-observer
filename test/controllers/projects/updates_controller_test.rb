@@ -316,6 +316,47 @@ module Projects
       assert_not_requested(:get, inat_api_matcher("observations"))
     end
 
+    # A count waits on every target having a saved lookup, so the
+    # button starts those too: a project admin has no other way to,
+    # and without them the count job has nothing to ask iNat for.
+    def test_refresh_count_looks_up_the_targets_it_is_waiting_on
+      inat_import_site(use_constraints: true)
+
+      assert_enqueued_with(job: InatTargetLookupJob, args: [@project]) do
+        post(:refresh_count, params: { project_id: @project.id },
+                             as: :turbo_stream)
+      end
+
+      assert_flash_success
+    end
+
+    def test_refresh_count_with_every_target_looked_up_asks_for_no_lookups
+      inat_import_site(remote_project_id: "303327")
+
+      assert_no_enqueued_jobs(only: InatTargetLookupJob) do
+        post(:refresh_count, params: { project_id: @project.id },
+                             as: :turbo_stream)
+      end
+    end
+
+    # The lookup job ticks its progress on a separate stream, so the
+    # tab listens to both or the progress line sits still until the
+    # lookups finish.
+    def test_index_listens_for_lookup_progress_and_for_the_count
+      inat_import_site(use_constraints: true)
+
+      get(:index, params: { project_id: @project.id })
+
+      [InatTargetLookupJob, InatCandidateCountJob].each do |job|
+        assert_select(
+          "turbo-cable-stream-source[signed-stream-name=?]",
+          Turbo::StreamsChannel.signed_stream_name(job.stream(@project)),
+          { count: 1 },
+          "#{job} broadcasts to a stream the page does not listen to"
+        )
+      end
+    end
+
     def test_refresh_count_redirects_without_turbo
       inat_import_site(remote_project_id: "303327")
 

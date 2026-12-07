@@ -18,8 +18,7 @@ class Inat
       ProjectExternalSite.where(external_site: site,
                                 project: Project.alerting).
         includes(project: [:target_names, :target_locations, :location]).
-        map { |row| new(row) }.
-        each(&:look_up_missing_targets).select(&:qualified?)
+        map { |row| new(row) }.select(&:qualified?)
     end
 
     attr_reader :project_site, :project
@@ -36,11 +35,6 @@ class Inat
 
     def taxon_ids
       @taxon_ids ||= target_taxa.keys
-    end
-
-    # Queue targets which lack a saved iNat lookup.
-    def look_up_missing_targets
-      InatTargetLookupJob.perform_later(project) unless mapper.complete?
     end
 
     # The identification this project would be told about: a current

@@ -19,6 +19,9 @@ module Views::Controllers::Projects::Updates
       # give it.
       div(class: "mb-3") do
         turbo_stream_from(InatCandidateCountJob.stream(@project))
+        # A separate stream, which the lookup job ticks the progress
+        # line on and replaces the region below on when it finishes.
+        turbo_stream_from(InatTargetLookupJob.stream(@project))
         render(Views::Controllers::Projects::Candidates.new(
                  candidates: @candidates,
                  import_limit: @project_site.import_limit
