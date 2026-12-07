@@ -2,9 +2,9 @@
 
 # Repair `inat_imports.avg_import_time` rows left holding hours (#5831).
 # The clock timing one observation used to start when the previous one
-# finished, so skips, page fetches and a continuation batch's wait in
-# the queue landed on the next observation to import; at a run count of
-# 1 the moving average collapses to that one reading. The repair falls
+# finished, so a page fetch and a continuation batch's wait in the
+# queue landed on the next observation to import; at a run count of 1
+# the moving average collapses to that one reading. The repair falls
 # back on the row's accumulated mean.
 
 # Dry run by default:

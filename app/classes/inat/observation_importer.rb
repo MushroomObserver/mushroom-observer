@@ -43,9 +43,8 @@ class Inat
     end
 
     # The per-obs clock starts here, so an observation's elapsed time
-    # covers its import and nothing else. Starting it earlier charges one
-    # observation for whatever came before it: the skips walked ahead of
-    # it, the page fetch, and -- for the first observation of a
+    # covers its import and nothing else. Started any earlier it carries
+    # the page fetch too, and -- for the first observation of a
     # continuation batch -- the wait in the job queue. That is how
     # `avg_import_time` came to hold values measured in hours.
     def import_one_result(result)
