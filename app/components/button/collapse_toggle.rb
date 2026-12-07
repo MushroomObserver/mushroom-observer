@@ -77,7 +77,18 @@ class Components::Button::CollapseToggle < Components::Button
   # currently available, matching the chevron direction CSS shows for
   # @collapsed's current value (see Components::Button::CollapseContent).
   def effective_title
-    @title || single_label ||
+    @title || toggle_label ||
       (bare_toggle? && (@collapsed ? :open.ti : :close.ti))
+  end
+
+  # When both open_text:/closed_text: are given, CSS shows only one
+  # at a time, swapped on @collapsed (see _form_elements.scss's
+  # .collapse-toggle-open/-closed rule) -- the title/aria-label must
+  # track the same state instead of resolving to open_text: via
+  # single_label's ||, which ignores @collapsed entirely.
+  def toggle_label
+    return @collapsed ? @closed_text : @open_text if @open_text && @closed_text
+
+    single_label
   end
 end
