@@ -271,10 +271,12 @@ class Inat
     # fetches iNat unauthenticated, so an obscured observation's
     # public coordinate is blurred and would overwrite the
     # authenticated import's accurate one (#4215 degraded 1,421
-    # reflections this way).
+    # reflections this way). The public point and accuracy always sync,
+    # since the blurred values are what they hold.
     def scalar_attributes(obs, inat_obs)
       attrs = { when: inat_obs.when, notes: notes(obs, inat_obs),
-                gps_hidden: inat_obs.obscured? }
+                gps_hidden: inat_obs.obscured?,
+                **inat_obs.public_gps_attributes }
       attrs.merge!(location_attributes(inat_obs)) unless inat_obs.obscured?
       attrs
     end

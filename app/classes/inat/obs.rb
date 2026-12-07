@@ -223,19 +223,20 @@ class Inat
 
     public
 
-    def lat
-      return nil if self[:location].blank?
+    def lat = point(self[:private_location] || self[:location])&.first
+    def lng = point(self[:private_location] || self[:location])&.second
 
-      location = self[:private_location] || self[:location]
-      location.split(",").first.to_f
+    # Observation columns for iNat's public lat, lng, and accuracy, which
+    # are blurred for obscured observations. nil if iNat lacks a location.
+    def public_gps_attributes
+      public_lat, public_lng = point(self[:location])
+      { inat_public_lat: public_lat, inat_public_lng: public_lng,
+        inat_public_accuracy: self[:public_positional_accuracy]&.to_f }
     end
 
-    def lng
-      return nil if self[:location].blank?
-
-      location = self[:private_location] || self[:location]
-      location.split(",").second.to_f
-    end
+    # [lat, lng] from an iNat "lat,lng" string, or nil when it is blank.
+    def point(lat_lng) = lat_lng.presence&.split(",")&.map(&:to_f)
+    private :point
 
     def sequences
       # NOTE: 2024-06-19 jdc. Need more investigation/test to handle
