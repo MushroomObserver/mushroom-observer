@@ -81,6 +81,8 @@ class LightboxImageLinksSystemTest < ApplicationSystemTestCase
         EXIFDataJob.perform_now(image.id)
         break if page.has_selector?("#exif_data_table", wait: 0.3)
 
+        # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
+        # pacing; the line above is the state check on each pass.
         sleep(0.2)
       end
     end

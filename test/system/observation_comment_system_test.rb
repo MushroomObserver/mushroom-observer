@@ -55,22 +55,19 @@ class ObservationCommentSystemTest < ApplicationSystemTestCase
         fill_in("comment_comment", with: "What do you mean, Coprinus?")
         click_commit
       end
-      # Cannot submit comment without a summary
-      sleep(1) # Give turbo time to process response
-
+      # Cannot submit comment without a summary.
       # Modal should still be open with error in flash
-      assert_selector("#modal_comment")
-      assert_selector("#modal_comment_flash", text: /Missing/)
+      assert_selector("#modal_comment", wait: 5)
+      assert_selector("#modal_comment_flash", text: /Missing/, wait: 5)
 
       # Now fill in summary and submit successfully
       within("#comment_form") do
         fill_in("comment_summary", with: "A load of bollocks")
         click_commit
       end
-      sleep(1) # Give turbo time to process response
 
       # Modal should close after successful submission
-      assert_no_selector("#modal_comment")
+      assert_no_selector("#modal_comment", wait: 5)
     end
 
     # Define `com` outside session context so it can be used in any session

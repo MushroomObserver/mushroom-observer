@@ -14,8 +14,9 @@ class ObservationFormCarouselSystemTest < ApplicationSystemTestCase
     # Upload first image
     click_attach_file("Coprinus_comatus.jpg")
 
-    # Wait for JavaScript to process the image
-    sleep(2)
+    # Wait for JavaScript to process the image into a base64 src
+    assert_selector(".carousel-item img.set-src[src^='data:image']",
+                    wait: 10)
 
     # Check carousel item img has base64 src
     carousel_item_img = first(".carousel-item img.set-src")
@@ -46,7 +47,6 @@ class ObservationFormCarouselSystemTest < ApplicationSystemTestCase
 
     # Upload first image
     click_attach_file("Coprinus_comatus.jpg")
-    sleep(0.5)
 
     # Wait for first carousel item to appear
     assert_selector(".carousel-item[data-image-status='upload']", count: 1,
@@ -54,7 +54,6 @@ class ObservationFormCarouselSystemTest < ApplicationSystemTestCase
 
     # Upload second image
     click_attach_file("geotagged.jpg")
-    sleep(0.5)
 
     # Wait for second carousel item to appear
     # (use visible: :all since carousel hides inactive items)
@@ -117,9 +116,8 @@ class ObservationFormCarouselSystemTest < ApplicationSystemTestCase
     image_wrapper = first(".carousel-item[data-image-status='upload']",
                           visible: :all)
     within(image_wrapper) { find(".remove_image_button").click }
-    sleep(1)
     assert_selector(".carousel-item[data-image-status='upload']",
-                    visible: :all, count: 1)
+                    visible: :all, count: 1, wait: 5)
     assert_no_selector("#{carousel} .carousel-control", visible: :visible)
   end
 

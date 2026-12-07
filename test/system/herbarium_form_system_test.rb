@@ -230,6 +230,8 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
         settled = evaluate_script("window.__geocodeSettledCount") || 0
         break if settled >= count
 
+        # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
+        # pacing; the line above is the state check on each pass.
         sleep(0.1)
       end
     end

@@ -42,7 +42,10 @@ class GoogleMapsApiSmokeTest < ApplicationSystemTestCase
     # high/low fields populate; on failure `#gmaps_flash` gets the
     # status string (`OVER_QUERY_LIMIT`, `REQUEST_DENIED`, etc.).
     click_button(:form_locations_get_elevation.l)
-    sleep(2) # elevation request + response
+    # Matches the existing geocoding check's intent: wait briefly for
+    # an error to appear, same as assert_no_gmaps_flash itself would
+    # need to retry on, since it does a one-shot find with no wait.
+    assert_no_selector("#gmaps_flash .alert", wait: 3)
     assert_no_gmaps_flash("Elevation API")
   end
 

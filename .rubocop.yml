@@ -40,6 +40,7 @@ require:
   - ./lib/rubocop/cop/mo/no_regexp_escape
   - ./lib/rubocop/cop/mo/no_render_phlex_method_name
   - ./lib/rubocop/cop/mo/no_resolved_errors_add_type
+  - ./lib/rubocop/cop/mo/no_sleep_in_system_tests
   - ./lib/rubocop/cop/mo/no_unscoped_assert_text
   - ./lib/rubocop/cop/mo/prefer_kit_syntax
   - ./lib/rubocop/cop/mo/redundant_render_view_invalid
@@ -290,6 +291,20 @@ MO/NoResolvedErrorsAddType:
     .tpl call -- see lib/rubocop/cop/mo/no_resolved_errors_add_type.rb
     and #4901/#4920.
   Enabled: true
+
+MO/NoSleepInSystemTests:
+  Description: >-
+    System tests must not call sleep to wait for the UI to settle --
+    assert on the specific DOM/state change instead. No exception is
+    built into the cop; a call site with no DOM-based wait (a poll
+    loop's own interval sleep included) needs its own inline
+    rubocop:disable/enable pair with a comment -- see
+    .claude/rules/system_test_flakiness.md,
+    .claude/rules/system_test_state_polling.md, and
+    lib/rubocop/cop/mo/no_sleep_in_system_tests.rb.
+  Enabled: true
+  Include:
+    - "test/system/**/*.rb"
 
 MO/NoUnscopedAssertText:
   Description: >-

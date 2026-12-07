@@ -14,8 +14,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # start at 3001 (not 3000) so a running `bin/rails server` on
   # 3000 is left alone. Bump (and widen the whitelist) for more
   # parallel workers.
+  #
+  # Serial on purpose: parallel Chromium workers contending for
+  # CPU/memory caused widespread, unrelated system-test timing
+  # failures (confirmed -- the same test passed standalone and only
+  # failed as part of a multi-test run), not an app regression.
   MAPS_API_PORT_FIRST = 3001
-  MAPS_API_PORT_COUNT = 3
+  MAPS_API_PORT_COUNT = 1
   parallelize(workers: MAPS_API_PORT_COUNT)
 
   driven_by :mo_cuprite, using: :chromium

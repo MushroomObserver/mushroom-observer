@@ -64,8 +64,8 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     assert_selector(".auto_complete .dropdown-item", text: "Roy Halling")
     assert_selector(".auto_complete .dropdown-item", text: "Roy Rogers")
     @browser.keyboard.type(:down, :down, :tab)
-    sleep(1)
-    assert_field("query_observations_by_users", with: "Roy Halling (roy)")
+    assert_field("query_observations_by_users", with: "Roy Halling (roy)",
+                                                wait: 5)
   end
 
   # Regression: a login that shares no word with the user's name (e.g.
@@ -181,8 +181,8 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     value = field.value
     assert_match(/Agaricus/, value)
 
-    # Wait for menu to close (has 0.5s delay), then add newline
-    sleep(0.6)
+    # Wait for menu to close, then add newline
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:enter)
     @browser.keyboard.type("coprinus")
     assert_selector(".auto_complete .dropdown-item", text: "Coprinus comatus",
@@ -211,8 +211,8 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     value = field.value
     assert_match(/Rolf/, value)
 
-    # Wait for menu to close (has 0.5s delay), then add newline
-    sleep(0.6)
+    # Wait for menu to close, then add newline
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:enter)
     @browser.keyboard.type("mary")
     assert_selector(".auto_complete .dropdown-item", text: "Mary Newbie",
@@ -241,8 +241,8 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     value = field.value
     assert_match(/Bolete/, value)
 
-    # Wait for menu to close (has 0.5s delay), then add newline
-    sleep(0.6)
+    # Wait for menu to close, then add newline
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:enter)
     @browser.keyboard.type("eol")
     assert_selector(".auto_complete .dropdown-item", text: "EOL Project",
@@ -271,8 +271,8 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     value = field.value
     assert_match(/Burbank/i, value)
 
-    # Wait for menu to close (has 0.5s delay), then add newline
-    sleep(0.6)
+    # Wait for menu to close, then add newline
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:enter)
     @browser.keyboard.type("albion")
     assert_selector(".auto_complete .dropdown-item", text: /Albion/i, wait: 3)
@@ -296,18 +296,19 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     scroll_to(find_by_id("observation_namings"), align: :center)
     assert_link(text: /Propose/)
     click_link(text: /Propose/)
-    assert_selector("#modal_obs_#{obs.id}_naming", wait: 9)
-    assert_selector("#obs_#{obs.id}_naming_form", wait: 9)
-    find_field("naming_name").click
+    assert_selector("#modal_obs_#{obs.id}_naming", wait: 3)
+    assert_selector("#obs_#{obs.id}_naming_form", wait: 3)
+    field = find_field("naming_name")
+    field.click
     browser.keyboard.type("Peltige")
-    assert_selector(".auto_complete", wait: 3) # wait
+    assert_selector(".auto_complete", wait: 5) # wait
     assert_selector(".auto_complete .dropdown-item")
     browser.keyboard.type(:down, :down, :tab)
     assert_field("naming_name", with: "Peltigeraceae ")
     browser.keyboard.type(:tab)
-    assert_no_selector(".auto_complete")
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 3)
     within("#obs_#{obs.id}_naming_form") { click_commit }
-    assert_no_selector("#modal_obs_#{obs.id}_naming", wait: 9)
+    assert_no_selector("#modal_obs_#{obs.id}_naming", wait: 3)
     within("#observation_namings") { assert_text("Peltigeraceae", wait: 6) }
   end
 
@@ -352,7 +353,7 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     assert_field("query_observations_by_users", with: /Rolf/)
 
     # Wait for menu to close, then add second user
-    sleep(0.6)
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:enter)
     @browser.keyboard.type("mary")
     assert_selector(".auto_complete .dropdown-item", text: "Mary Newbie",
@@ -360,7 +361,7 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     @browser.keyboard.type(:down, :tab)
 
     # Wait for menu to close, then add third user
-    sleep(0.6)
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:enter)
     @browser.keyboard.type("dick")
     assert_selector(".auto_complete .dropdown-item", text: "Tricky Dick",
@@ -417,12 +418,17 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     # Wait for staggered fetch requests: 0ms, 450ms, 900ms for 3 users
     hidden_field = find_by_id("query_observations_by_users_id", visible: :all)
 
-    # Poll for IDs to appear (up to 5 seconds)
+    # Poll for IDs to appear (up to 5 seconds) -- the state check is
+    # the hidden field's value each pass; the sleep only paces the
+    # re-checks, with nothing to assert on in between.
     ids = []
     10.times do
-      sleep(0.5)
       ids = hidden_field.value.split(",").map(&:to_i).reject(&:zero?)
       break if ids.length >= 3
+
+      # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
+      # pacing; the line above is the state check on each pass.
+      sleep(0.5)
     end
 
     assert_includes(ids, rolf.id, "Rolf's ID should be in hidden field")

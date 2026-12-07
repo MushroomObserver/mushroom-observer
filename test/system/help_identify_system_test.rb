@@ -35,12 +35,13 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     within("#obs_#{obs.id}_naming_form") do
       fill_in("naming_name", with: ncc.text_name)
       browser.keyboard.type(:tab)
-      sleep(1)
-      assert_no_selector(".auto_complete")
+      naming_name_field = find_field("naming_name")
+      wrap = naming_name_field.ancestor(".dropdown")
+      wrap.assert_matches_selector(".closed", wait: 3)
       select("Promising", from: "naming_vote_value")
       click_commit
     end
-    assert_no_selector("#modal_obs_#{obs.id}_naming", wait: 9)
+    assert_no_selector("#modal_obs_#{obs.id}_naming", wait: 3)
     assert_no_selector("#observation_identify_#{obs.id}")
 
     # lightgallery specific:
@@ -198,6 +199,8 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
       loop do
         break if evaluate_script("window.__turboSubmitEnded")
 
+        # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
+        # pacing; the line above is the state check on each pass.
         sleep(0.1)
       end
     end
