@@ -106,25 +106,15 @@ class Inat::AlertScannerTest < UnitTestCase
     end
   end
 
-  # A cycle watches the targets with a saved lookup and queues the
-  # lookups for the rest, rather than asking iNat itself.
-  def test_targets_with_no_saved_lookup_are_queued_for_lookup
+  # A scan watches the targets with a saved lookup and asks iNat for
+  # none itself. InatAlertCycleJob is what queues the missing ones.
+  def test_targets_with_no_saved_lookup_are_not_watched
     InatTargetLookup.delete_all
     alerting_row
     WebMock.reset_executed_requests!
 
     assert_empty(scan, "With no saved lookup there is nothing to watch")
-    assert_enqueued_with(job: InatTargetLookupJob, args: [@project])
     assert_not_requested(:get, inat_api_matcher("taxa"))
-  end
-
-  def test_a_cycle_with_every_lookup_saved_queues_none
-    alerting_row
-    stub_observations([])
-
-    scan
-
-    assert_no_enqueued_jobs(only: InatTargetLookupJob)
   end
 
   # Alerting is opt-in, so a project nobody subscribed to asks iNat

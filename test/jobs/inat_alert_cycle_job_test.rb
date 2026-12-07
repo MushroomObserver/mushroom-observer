@@ -109,6 +109,56 @@ class InatAlertCycleJobTest < ActiveJob::TestCase
     fake
   end
 
+  # Saved lookups are what the alert poll, the candidate count and an
+  # import all read, so a cycle sweeps every project MO acts on at
+  # iNaturalist -- an importing project included, which has no alert to
+  # drive it.
+  def test_an_importing_projects_missing_targets_are_queued
+    project = projects(:rare_fungi_project)
+    acting_row(project, importing: true)
+
+    assert_enqueued_with(job: InatTargetLookupJob, args: [project]) do
+      run_cycle
+    end
+  end
+
+  def test_a_project_with_every_target_looked_up_queues_none
+    project = projects(:rare_fungi_project)
+    acting_row(project, importing: true)
+    save_lookups(project)
+
+    assert_no_enqueued_jobs(only: InatTargetLookupJob) { run_cycle }
+  end
+
+  # A row that neither imports nor alerts is not MO acting at
+  # iNaturalist, so its targets are nothing to ask about.
+  def test_a_row_that_does_neither_is_left_alone
+    acting_row(projects(:rare_fungi_project), importing: false)
+
+    assert_no_enqueued_jobs(only: InatTargetLookupJob) { run_cycle }
+  end
+
+  def run_cycle
+    Inat::AlertScanner.stub(:new, fake_scanner({})) do
+      InatAlertCycleJob.perform_now
+    end
+  end
+
+  def acting_row(project, **args)
+    ProjectExternalSite.create!(project: project,
+                                external_site: external_sites(:inaturalist),
+                                use_constraints: true, **args)
+  end
+
+  # The rows InatTargetLookupJob would save, without asking iNat.
+  def save_lookups(project)
+    (project.target_names + project.target_locations).each do |target|
+      InatTargetLookup.record(
+        target, 4242, version: Inat::TargetSearch.matching_version(target)
+      )
+    end
+  end
+
   def project_alert(**args)
     ProjectAlert.create!(
       { project: projects(:rare_fungi_project),

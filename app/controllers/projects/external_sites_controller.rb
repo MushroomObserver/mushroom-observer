@@ -60,6 +60,9 @@ module Projects
       return render_index_view_invalid unless @site.save
 
       InatTargetLookupJob.look_up_later(@project)
+      # A saved change to the search leaves the stored count describing
+      # the old one, which the row clears; this is what fills it again.
+      InatCandidateCountJob.count_later(@site)
       flash_notice(:project_site_updated.t)
       redirect_to(project_external_sites_path(project_id: @project.id))
     end
@@ -143,8 +146,9 @@ module Projects
       @inat_site ||= ExternalSite.inaturalist
     end
 
-    # What the saved configuration would bring in, asked of iNat.
-    # The page reports the saved target lookups and starts none.
+    # What the saved configuration would bring in, as stored when
+    # iNat last answered. The page asks iNat nothing and starts no
+    # lookups.
     def candidates
       Inat::CandidateCount.for(project_site: project_sites[inat_site.id])
     end

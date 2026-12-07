@@ -39,6 +39,12 @@
 #                  cycle should look at it
 #  remote_url::    the sister collection's page on the site
 #
+#  candidate_count:: how many observations the site holds that an
+#                    import would bring in, as of
+#                    candidate_count_checked_at. Stored rather than
+#                    asked per page view, so no one waits on iNat to
+#                    read a page; InatCandidateCountJob writes it.
+#
 class ProjectExternalSite < AbstractModel
   belongs_to :project
   belongs_to :external_site
@@ -52,6 +58,11 @@ class ProjectExternalSite < AbstractModel
 
   validate :importing_needs_a_source
   validate :auto_import_needs_importing
+
+  # A changed source shape describes a different search, so the number
+  # stored under the old one is not an answer to the new question.
+  # Whoever saves the row queues a fresh count.
+  before_update :forget_candidate_count, if: :search_shape_changed?
 
   scope :importing, -> { where(importing: true) }
   scope :auto_importing, -> { where(importing: true, auto_import: true) }
@@ -75,7 +86,24 @@ class ProjectExternalSite < AbstractModel
     "#{Inat::Constants::SITE}/projects/#{remote_project_id}"
   end
 
+  # Written by InatCandidateCountJob. update_columns rather than
+  # update!, so storing a number neither trips the callback above nor
+  # moves updated_at, which tracks what an admin changed.
+  def record_candidate_count(total)
+    update_columns(candidate_count: total,
+                   candidate_count_checked_at: Time.zone.now)
+  end
+
   private
+
+  def search_shape_changed?
+    remote_project_id_changed? || use_constraints_changed?
+  end
+
+  def forget_candidate_count
+    self.candidate_count = nil
+    self.candidate_count_checked_at = nil
+  end
 
   def importing_needs_a_source
     return unless importing?
