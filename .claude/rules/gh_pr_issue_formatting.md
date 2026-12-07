@@ -104,7 +104,7 @@ Right:
 On the project Updates tab a project admin can now see how many iNaturalist observations are waiting to be imported. The number is stored along with the date iNaturalist answered it, so opening the page doesn't wait on an iNaturalist API call.
 ```
 
-**Name things as a user sees them, not as the code spells them.** No class, job, queue, column, or view-file names, and no "X moved to Y" file moves — the diff carries all of it, and a reviewer who wants the mechanism reads the code. The exceptions are commands the reviewer types (`bin/rails db:migrate`) and issue or PR numbers.
+**Name things as a user sees them, not as the code spells them.** No class, job, queue, column, or view-file names, and no "X moved to Y" file moves — the diff carries all of it, and a reviewer who wants the mechanism reads the code. The exceptions are commands the reviewer types (`bin/rails db:migrate`) and issue or PR numbers. When a thing has no name a user would recognize and the sentence needs it anyway, name the class and put it in backticks — the rule is to avoid reaching for code names, not to strip the formatting off one that has to be there. An MO record name is not one of these: Herbarium, Observation and Name are words a user reads on the page, so they go in plain text, capitalized.
 
 Wrong:
 
@@ -226,7 +226,7 @@ not a "remember next time" thing.
 ```bash
 cat > /tmp/pr_body.md <<'EOF'
 ## Summary
-A curator can now merge two `Herbarium` records from the show page, keeping the records of both.
+A curator can now merge two Herbaria from a Herbarium page, keeping the records of both.
 
 ## Test plan
 1. Open [the New York Botanical Garden](http://localhost:3000/herbaria/2) and press Merge.
