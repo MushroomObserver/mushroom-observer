@@ -120,7 +120,7 @@ Two settings on the External Sites tab decide what an import looks for: which iN
 
 **One word per thing.** A noun that could mean two things ("the search", "the count") either gets named concretely or gets replaced. Two paragraphs using one such word in different senses read as a contradiction, and a reviewer cannot tell which sense was meant.
 
-**Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead. When the PR leaves out something a reviewer would otherwise raise, an `### Out of scope` heading carrying a line or two says so; it is a boundary, not a design discussion.
+**Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead.
 
 Wrong:
 
