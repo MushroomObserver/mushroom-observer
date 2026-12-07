@@ -457,11 +457,26 @@ class InatObsTest < UnitTestCase
     )
   end
 
+  def test_public_gps_attributes_obscured
+    assert_equal(
+      { inat_public_lat: 44.546867251, inat_public_lng: -121.768553031,
+        inat_public_accuracy: 27_317.0 },
+      mock_observation("distantes").public_gps_attributes,
+      "Public GPS should be iNat's blurred point and accuracy, " \
+      "not the private point"
+    )
+  end
+
   def test_location_absent
     mock_inat_obs = mock_observation("no_location")
     assert_nil(
       mock_inat_obs.lat && mock_inat_obs.lng,
       "MO lat/lng should be nil for iNat observations without location"
+    )
+    assert_equal(
+      { inat_public_lat: nil, inat_public_lng: nil },
+      mock_inat_obs.public_gps_attributes.except(:inat_public_accuracy),
+      "Public GPS should be nil for iNat observations without location"
     )
     assert_nil(
       mock_inat_obs.location,

@@ -61,6 +61,11 @@ class InatImportJobTest < ActiveJob::TestCase
     obs = Observation.last
     name = Name.find_by(text_name: "Calostoma lutescens", rank: "Species")
     assert_equal(loc, obs.location)
+    # An open iNat obs: its public point is its only point.
+    assert_in_delta(obs.lat.to_f, obs.public_gps[:lat], 1e-4,
+                    "Import should store iNat's public latitude")
+    assert_in_delta(obs.lng.to_f, obs.public_gps[:lng], 1e-4,
+                    "Import should store iNat's public longitude")
     # casual grade, no sequence, no provisional name -> Could Be
     standard_assertions(obs: obs, name: name,
                         expected_vote: Vote::MIN_POS_VOTE)
