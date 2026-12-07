@@ -800,6 +800,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.integer "import_limit", default: 10000, null: false
     t.datetime "created_at"
     t.datetime "updated_at"
+    t.integer "candidate_count"
+    t.datetime "candidate_count_checked_at"
     t.index ["external_site_id"], name: "index_project_external_sites_on_external_site_id"
     t.index ["project_id", "external_site_id"], name: "index_project_sites_on_project_and_site", unique: true
   end
