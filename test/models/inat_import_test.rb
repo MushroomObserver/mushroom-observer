@@ -452,6 +452,25 @@ class InatImportTest < ActiveSupport::TestCase
     assert(import.reached_import_cap?)
   end
 
+  # A project's limit is what the project allows altogether, so a run
+  # that resumes in the next cycle cannot start over against it.
+  def test_reached_import_cap_reads_a_project_limit_against_the_total
+    project = projects(:eol_project)
+    ProjectExternalSite.create!(
+      project: project, external_site: external_sites(:inaturalist),
+      use_constraints: true, importing: true, import_limit: 5
+    )
+    import = inat_imports(:rolf_inat_import)
+    import.update_columns(project_id: project.id, imported_count: 0,
+                          total_imported_count: 4)
+
+    assert_not(import.reached_import_cap?)
+
+    import.update_columns(total_imported_count: 5)
+
+    assert(import.reached_import_cap?)
+  end
+
   def test_reached_import_cap_false_when_nil
     import = inat_imports(:rolf_inat_import)
     import.update_columns(imported_count: nil)
@@ -584,5 +603,31 @@ class InatImportTest < ActiveSupport::TestCase
     assert_equal("somebody", event["login"])
     assert_nil(event["license_code"])
     assert_equal(2, event["count"])
+  end
+
+  # The environment decides for an import that was not told either way,
+  # and it decides for an unattended pass through the same predicate.
+  def test_whether_an_import_writes_its_link_back
+    import = inat_imports(:rolf_inat_import)
+
+    assert_predicate(import, :writeback_default?)
+    assert_equal(InatImport.writes_back_by_default?, import.writes_back?)
+
+    import.writeback_skip!
+
+    assert_not(import.writes_back?)
+
+    import.writeback_force!
+
+    assert(import.writes_back?)
+  end
+
+  def test_the_default_follows_the_environment
+    assert(InatImport.writes_back_by_default?,
+           "the test environment stands in for production here")
+
+    Rails.env.stub(:development?, true) do
+      assert_not(InatImport.writes_back_by_default?)
+    end
   end
 end

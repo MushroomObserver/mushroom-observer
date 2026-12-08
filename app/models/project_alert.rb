@@ -220,6 +220,29 @@ class ProjectAlert < AbstractModel
           remote_observation_id: id)
   end
 
+  # Whether MO holds the observation this row is about. An alert from
+  # an external site carries the site's id, so the answer is the import
+  # link rather than this row's own observation_id, which a remote row
+  # does not fill (#5831).
+  # Memoized: a digest reads it for each row, and `being_imported?`
+  # reads it again.
+  def on_mo?
+    return @on_mo if defined?(@on_mo)
+
+    @on_mo = held_by_mo?
+  end
+
+  # A project whose imports run automatically will bring the
+  # observation in, and may not have reached it yet: a cycle takes one
+  # batch per project and resumes the walk in the next one.
+  def being_imported?
+    return false if external_site_id.blank?
+    return false if on_mo?
+
+    ProjectExternalSite.auto_importing.
+      exists?(project_id: project_id, external_site_id: external_site_id)
+  end
+
   # Whichever source this came from, this is where to read it.
   def url
     return external_site&.observation_url(remote_observation_id) if
@@ -273,6 +296,18 @@ class ProjectAlert < AbstractModel
   end
 
   private
+
+  # The import link rather than a join through to the observation: the
+  # link is destroyed with its observation, so its presence is the
+  # answer and costs one query.
+  def held_by_mo?
+    return true if observation_id.present?
+    return false if external_site_id.blank? || remote_observation_id.blank?
+
+    ExternalLink.exists?(external_site_id: external_site_id,
+                         target_type: "Observation",
+                         external_id: remote_observation_id.to_s)
+  end
 
   # A code waiting to be confirmed, which is what a rare-challenge
   # coordinator acts on: iNaturalist marks the taxon provisional and

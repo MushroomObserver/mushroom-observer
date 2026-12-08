@@ -99,7 +99,11 @@ module Views::Controllers::Projects::ExternalSites
 
     def render_action_fields
       checkbox_field(:importing, label: :project_sites_importing.l,
-                                 wrap_class: "mt-3")
+                                 help: :project_sites_importing_help.t,
+                                 help_collapse: true, wrap_class: "mt-3")
+      checkbox_field(:auto_import, label: :project_sites_auto_import.l,
+                                   help: :project_sites_auto_import_help.t,
+                                   help_collapse: true)
     end
 
     def resolved?

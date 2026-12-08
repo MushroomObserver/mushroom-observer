@@ -2295,6 +2295,54 @@ class InatImportJobTest < ActiveJob::TestCase
     end
   end
 
+  # A project's automatic import takes one batch a cycle (#5416): no
+  # continuation job, and the cursor says where the next cycle starts.
+  def test_a_single_batch_records_the_cursor_instead_of_continuing
+    @mock_inat_response = File.read("test/inat/import_all.txt")
+    @parsed_results =
+      JSON.parse(@mock_inat_response, symbolize_names: true)[:results]
+    @inat_import = InatImport.create(user: @user, inat_ids: "",
+                                     import_all: true,
+                                     token: "MockJWT",
+                                     inat_username: "anything")
+
+    saved_batch_size = InatImportJob.const_get(:BATCH_SIZE)
+    InatImportJob.send(:remove_const, :BATCH_SIZE)
+    InatImportJob.const_set(:BATCH_SIZE, 2)
+
+    begin
+      stub_inat_interactions
+      last_id = @parsed_results.last[:id]
+
+      assert_no_enqueued_jobs(only: InatImportJob) do
+        InatImportJob.perform_now(@inat_import, continuation: true,
+                                                single_batch: true)
+      end
+      assert_equal(last_id, @inat_import.reload.walk_cursor,
+                   "The cursor should hold the last observation walked")
+    ensure
+      InatImportJob.send(:remove_const, :BATCH_SIZE)
+      InatImportJob.const_set(:BATCH_SIZE, saved_batch_size)
+    end
+  end
+
+  # The cursor goes back to 0 once a sweep has covered the project's
+  # candidates, so the next sweep reaches what was identified since --
+  # an observation can be identified years after its upload.
+  def test_a_completed_sweep_clears_the_cursor
+    create_ivars_from_filename("calostoma_lutescens", token: "MockJWT")
+    @user.update(inat_username: @inat_import.inat_username)
+    @inat_import.update_columns(walk_cursor: 500)
+    stub_inat_observation_request
+    stub_inat_photo_requests
+    stub_modify_inat_observations
+
+    InatImportJob.perform_now(@inat_import, continuation: true,
+                                            single_batch: true)
+
+    assert_equal(0, @inat_import.reload.walk_cursor)
+  end
+
   # When a batch fills (obs count >= BATCH_SIZE), the job enqueues a
   # continuation and leaves the import in Importing state (not Done).
   # Uses import_all.txt (2 obs, total_results=5, per_page=2) with
