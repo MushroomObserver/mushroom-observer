@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # Action template for `FieldSlipsController#show` — the single
-# field-slip page. Sets page chrome (title + edit icons), renders
-# any flash notice as an Alert, then the `FieldSlipPanel` inside the
-# padded content wrapper, then the standard `Views::Layouts::ObjectFooter`.
+# field-slip page. `FieldSlipPanel` pads the details column (the
+# observation box stays unpadded) and renders the
+# `Views::Layouts::ObjectFooter` inside that column.
 module Views::Controllers::FieldSlips
   class Show < Views::FullPageBase
     prop :field_slip, ::FieldSlip
@@ -16,13 +16,8 @@ module Views::Controllers::FieldSlips
 
       Alert(message: @notice, level: :success) if @notice
 
-      ContentPadded do
-        render(FieldSlipPanel.new(field_slip: @field_slip))
-      end
-
-      render(Views::Layouts::ObjectFooter.new(
-               user: current_user, obj: @field_slip
-             ))
+      render(FieldSlipPanel.new(field_slip: @field_slip,
+                                content_padded: true, render_footer: true))
     end
   end
 end

@@ -20,7 +20,6 @@ module Views::Controllers::Account::APIKeys
   #   Create button. Used by `new.rb` (no-JS fallback).
   class Form < ::Components::ApplicationForm
     prop :cancel_target, _Nilable(String), default: nil
-    prop :cancel_parent, _Nilable(String), default: nil
 
     def view_template
       if model.persisted?
@@ -76,8 +75,7 @@ module Views::Controllers::Account::APIKeys
                target_id: @cancel_target,
                collapsed: false,
                icon: :cancel,
-               icon_title: :cancel.ti,
-               data: { parent: "##{@cancel_parent}" })
+               icon_title: :cancel.ti)
       end
     end
 

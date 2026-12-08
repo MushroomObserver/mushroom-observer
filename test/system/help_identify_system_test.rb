@@ -69,9 +69,13 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
 
     first_three.each do |box_id|
       assert_selector("##{box_id}")
-      within("##{box_id}") do
-        first(".caption-reviewed-link").trigger("click")
-      end
+      obs_id = box_id.sub("box_", "")
+      # Clicking the label is refused -- the stretched-link overlay
+      # covers it, and the card has a second unrelated stretched-link
+      # (the image link), so target the toggle's id directly.
+      arm_submit_end_listener
+      find("#box_reviewed_toggle_#{obs_id}").click
+      wait_for_submit_end
     end
     page.driver.browser.refresh
 
@@ -99,7 +103,7 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
 
     # Verify both checkboxes start unchecked
     within(box_with_image) do
-      assert_no_checked_field("box_reviewed_#{obs_id}_lb")
+      assert_no_checked_field("box_reviewed_#{obs_id}_lb", visible: :all)
     end
 
     # Open the lightbox
@@ -110,7 +114,7 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
 
     # Verify the lightbox caption checkbox is also unchecked
     within(".lg-sub-html") do
-      assert_no_checked_field("caption_reviewed_#{obs_id}")
+      assert_no_checked_field("caption_reviewed_#{obs_id}", visible: :all)
     end
 
     # Mark as reviewed in the lightbox
@@ -122,7 +126,7 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
 
     # Verify the grid box checkbox is now checked (synced via Turbo Stream)
     within(box_with_image) do
-      assert_checked_field("box_reviewed_#{obs_id}_lb", wait: 5)
+      assert_checked_field("box_reviewed_#{obs_id}_lb", visible: :all, wait: 5)
     end
 
     # Unmark in the lightbox, verify it syncs to grid box
@@ -133,7 +137,8 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     wait_for_submit_end
 
     within(box_with_image) do
-      assert_no_checked_field("box_reviewed_#{obs_id}_lb", wait: 5)
+      assert_no_checked_field("box_reviewed_#{obs_id}_lb", visible: :all,
+                                                           wait: 5)
     end
 
     # Close the lightbox
@@ -149,7 +154,7 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     wait_for_submit_end
 
     within(box_with_image) do
-      assert_checked_field("box_reviewed_#{obs_id}_lb", wait: 5)
+      assert_checked_field("box_reviewed_#{obs_id}_lb", visible: :all, wait: 5)
     end
 
     # Open the lightbox and verify the caption checkbox synced
@@ -159,16 +164,25 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     assert_selector(".lg-sub-html")
 
     within(".lg-sub-html") do
-      assert_checked_field("caption_reviewed_#{obs_id}", wait: 5)
+      assert_checked_field("caption_reviewed_#{obs_id}", visible: :all, wait: 5)
     end
 
-    # Unmark in the grid box, verify lightbox syncs
-    within(box_with_image) do
-      find(".caption-reviewed-link").trigger("click")
-    end
+    # Unmark in the grid box, verify lightbox syncs -- the open
+    # lightbox covers the grid box, so a screen-position click can't
+    # reach it; invoke the toggle directly instead.
+    arm_submit_end_listener
+    execute_script(<<~JS)
+      const toggle = document.getElementById("box_reviewed_toggle_#{obs_id}");
+      const controller = window.Stimulus.getControllerForElementAndIdentifier(
+        toggle, "reviewed-toggle"
+      );
+      controller.toggleCheckbox({ target: toggle });
+    JS
+    wait_for_submit_end
 
     within(".lg-sub-html") do
-      assert_no_checked_field("caption_reviewed_#{obs_id}", wait: 5)
+      assert_no_checked_field("caption_reviewed_#{obs_id}", visible: :all,
+                                                            wait: 5)
     end
 
     # Clean up - close lightbox

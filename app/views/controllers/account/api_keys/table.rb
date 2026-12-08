@@ -91,8 +91,8 @@ module Views::Controllers::Account::APIKeys
 
     # Read-only ✓ for verified keys, rendered via CheckboxField
     # so the markup stays in lockstep with form-mode checkboxes
-    # (BS3/4/5 migration changes one file, not many). The
-    # `disabled:` mode skips the hidden sidecar.
+    # (a future Bootstrap version change touches one file, not
+    # many). The `disabled:` mode skips the hidden sidecar.
     def render_verified_check_box(key)
       render(Components::ApplicationForm::CheckboxField.new(
                Components::ApplicationForm::FieldProxy.new(
@@ -120,8 +120,7 @@ module Views::Controllers::Account::APIKeys
              icon: :edit,
              variant: :outline,
              title: :edit.ti,
-             data: { role: "edit_api_key", parent: "#notes_#{key.id}",
-                     tooltip_target: "tip" })
+             data: { role: "edit_api_key", tooltip_target: "tip" })
     end
 
     def render_edit_notes_form(key)
@@ -129,8 +128,8 @@ module Views::Controllers::Account::APIKeys
                key,
                action: account_api_key_path(key.id),
                id: "edit_api_key_#{key.id}_form",
-               cancel_target: "view_notes_#{key.id}_container",
-               cancel_parent: "notes_#{key.id}"
+               turbo: true,
+               cancel_target: "view_notes_#{key.id}_container"
              ))
     end
 
@@ -165,8 +164,7 @@ module Views::Controllers::Account::APIKeys
              closed_text: :account_api_keys_create_button.l,
              variant: :success,
              icon: :add,
-             id: "new_key_button",
-             data: { parent: "#new_key_row" })
+             id: "new_key_button")
     end
 
     def render_new_form
@@ -174,8 +172,8 @@ module Views::Controllers::Account::APIKeys
                ::APIKey.new,
                action: account_api_keys_path,
                id: "new_api_key_form",
-               cancel_target: "new_key_button_container",
-               cancel_parent: "new_key_row"
+               turbo: true,
+               cancel_target: "new_key_button_container"
              ))
     end
   end

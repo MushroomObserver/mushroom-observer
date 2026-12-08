@@ -102,10 +102,11 @@ module Views::Controllers::Comments
     # still needs to render the row. The rescues swallow nil-target
     # / missing-method errors and substitute a "deleted" placeholder.
     def render_target_heading
-      h4(id: "comment_target_heading_#{@comment.id}", class: "mt-0") do
-        target_name_link
-        whitespace
-        target_type
+      Well(class: "py-1") do
+        h6(id: "comment_target_heading_#{@comment.id}", class: "my-0") do
+          span(class: "small") { trusted_html(append_colon(target_type)) }
+          target_name_link
+        end
       end
     end
 
@@ -117,11 +118,9 @@ module Views::Controllers::Comments
     end
 
     def target_type
-      span(class: "small") do
-        plain(@comment.target.class.name.underscore.to_sym.ti)
-      end
+      @comment.target.class.name.underscore.to_sym.ti
     rescue StandardError
-      plain(:runtime_object_deleted.to_s)
+      :runtime_object_deleted.to_s
     end
 
     # ---- comment info row -----------------------------------------
