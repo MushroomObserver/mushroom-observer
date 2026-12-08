@@ -33,7 +33,8 @@ class HelpIdentifySystemTest < ApplicationSystemTestCase
     ncc = names(:coprinus_comatus)
 
     within("#obs_#{obs.id}_naming_form") do
-      fill_in("naming_name", with: ncc.text_name)
+      fill_in_autocompleter("naming_name", with: ncc.text_name,
+                                           select_match: false)
       browser.keyboard.type(:tab)
       naming_name_field = find_field("naming_name")
       wrap = naming_name_field.ancestor(".dropdown")

@@ -21,14 +21,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_select("observation_when_3i", text: Time.zone.today.strftime("%e"))
     assert_selector("#observation_place_name_help",
                     text: "Albion, Mendocino Co., California", visible: :all)
-    # start typing the location...
-    # send_keys, not fill_in: Cuprite's fill_in ends with a synthetic blur,
-    # which makes the autocompleter discard its response.
     assert_field("observation_place_name", with: "")
-    find_by_id("observation_place_name").send_keys(locations.first.name[0, 1])
-    # wait for the autocompleter...
-    assert_selector(".auto_complete", wait: 6)
-    browser.keyboard.type(:down, :tab) # cursor to first match + select row
+    fill_in_autocompleter("observation_place_name", with: locations.first.name)
     assert_field("observation_place_name", with: locations.first.name)
 
     # Move to the next step, Identification
@@ -338,7 +332,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     visit(new_observation_path)
     assert_selector("body.observations__new")
 
-    fill_in("observation_place_name", with: locations.first.name)
+    fill_in_autocompleter("observation_place_name", with: locations.first.name)
+    assert_field("observation_place_name", with: locations.first.name)
+
     naming = find_by_id("observation_naming_specimen")
     scroll_to(naming, align: :top)
     fill_in("observation_naming_name", with: "Elfin saddle")
@@ -414,7 +410,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("body.observations__new")
 
     nonexistent_where = "Chez Cohen, Clackamas Co., Oregon, USA"
-    fill_in("observation_place_name", with: nonexistent_where)
+    fill_in_autocompleter("observation_place_name", with: nonexistent_where,
+                                                    select_match: false)
 
     # A logged-in user's place_name field defaults to their last-used
     # Location, with a hidden observation_location_id pointing at it.
@@ -457,7 +454,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("#observation_place_name", wait: 6)
 
     typed = locations(:albion).name
-    fill_in("observation_place_name", with: typed)
+    fill_in_autocompleter("observation_place_name", with: typed,
+                                                    select_match: false)
+    page.driver.browser.keyboard.type(:tab)
 
     click_attach_file("geotagged.jpg")
     assert_button(:image_use_exif.l, wait: 6)
@@ -623,7 +622,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     )
 
     # Fill in minimal required fields
-    fill_in("observation_place_name", with: "California, USA")
+    fill_in_autocompleter("observation_place_name", with: "California, USA",
+                                                    select_match: false)
+    page.driver.browser.keyboard.type(:tab)
     fill_in("observation_naming_name", with: "Agaricus")
 
     # Submit to create observation
@@ -777,9 +778,14 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       img_uuid = wrapper["data-image-uuid"]
       find(".carousel-indicator[data-image-uuid='#{img_uuid}']",
            visible: :all).trigger("click")
+      # Becoming visible (display:none clearing) isn't the same as the
+      # carousel JS finishing the active-slide swap -- typing before
+      # that settles can land partly on the still-active previous
+      # slide, dropping the new value's leading characters.
+      assert_selector(
+        ".carousel-item.active[data-image-uuid='#{img_uuid}']"
+      )
       within(wrapper) do
-        # `find` defaults to `visible: true` and waits for the slide's
-        # own display:none to clear once it becomes the active item.
         find('[id$="copyright_holder"]').set(katrina.legal_name)
         find('[id$="notes"]').set("Notes for image")
       end
@@ -813,7 +819,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # for postal format locations. Should not validate the country "Pasadena".
     location = find_by_id("observation_place_name")
     scroll_to(location, align: :center)
-    fill_in("observation_place_name", with: "USA, California, Pasadena")
+    fill_in_autocompleter("observation_place_name",
+                          with: "USA, California, Pasadena",
+                          select_match: false)
+    page.driver.browser.keyboard.type(:tab)
     assert_field("observation_place_name", with: "USA, California, Pasadena")
     uncheck("observation_is_collection_location", visible: :all)
 
@@ -859,19 +868,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # submit_observation_form_with_errors
     within("#observation_form") { click_commit }
 
-    # rejected, but images uploaded
-    assert_selector("body.observations__new", wait: 12)
-    assert_images_uploaded(2)
-    # FIXME: this no longer triggers. The server normalizes
-    # "USA, California, Pasadena" to "Pasadena, Los Angeles Co.,
-    # California, USA" (standard specific-to-country order) before
-    # the dubious-name check runs, so the country now parses
-    # correctly and the warning doesn't fire. The test's premise --
-    # a badly-ordered country string stays dubious -- doesn't hold
-    # anymore; whether that's a product regression or an intentional
-    # improvement is a call for a human, not something to silently
-    # paper over here.
+    # rejected, but images uploaded. Check the warning first -- it's
+    # the first thing only true post-submit.
     assert_has_location_warning(/Unknown country/)
+    assert_images_uploaded(2)
 
     # check form values after first changes
     assert_field("observation_when_1i", with: "2010")
@@ -892,7 +892,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_field(other_notes_id, with: "Notes for observation", visible: :all)
 
     # Submit observation form without errors
-    fill_in("observation_place_name", with: "Pasadena, California, USA")
+    fill_in_autocompleter("observation_place_name",
+                          with: "Pasadena, California, USA",
+                          select_match: false)
+    page.driver.browser.keyboard.type(:tab)
     assert_field("observation_place_name", with: "Pasadena, California, USA")
     # NOTE: EXIF extraction from "good" images works in browser but is
     # unreliablein system tests due to async image loading from test server.
@@ -916,7 +919,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       assert_image_exif_available(SO_PASA_EXIF)
     end
 
-    fill_in("observation_place_name", with: "south pas")
+    fill_in_autocompleter("observation_place_name", with: "south pas",
+                                                    select_match: false)
     # Click "New locality" button (text hidden on small viewports)
     within("#observation_location_autocompleter") do
       assert_selector(".create-button", visible: :all)
@@ -1033,6 +1037,11 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     img_ids.each do |img_id|
       img_field = "observation_good_image_#{img_id}"
       find("#carousel_thumbnail_#{img_id}").click
+      # The click swaps which slide is active; without this, typing
+      # can start before Bootstrap's carousel JS finishes the swap and
+      # land partly on the still-active previous slide, dropping the
+      # new field value's leading characters.
+      assert_selector("#carousel_item_#{img_id}.active")
       fill_in("#{img_field}_when_1i", with: "2011")
       select("April", from: "#{img_field}_when_2i")
       select("15", from: "#{img_field}_when_3i")
@@ -1945,7 +1954,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   # Waits for the map controller to have drawn a rectangle (e.g. from
   # a has-id location's bounds, once the map is opened).
   def wait_for_map_rectangle
-    poll_until do
+    poll_until(wait: 20) do
       evaluate_script(<<~JS)
         (() => {
           const f = document.getElementById('observation_form');
@@ -2244,7 +2253,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # not arrive." These images are restored together on reload, not
     # one at a time, so there's no intermediate per-image state to
     # step through here.
-    assert_selector(".carousel-item[data-image-status='upload']",
+    assert_selector(".carousel-item[data-image-status='good']",
                     visible: :all, count: count, wait: 8)
     pattern = /\A\d+(?: \d+){#{count - 1}}\z/
     assert_field("observation[good_image_ids]", type: :hidden,

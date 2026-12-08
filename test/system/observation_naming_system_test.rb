@@ -6,7 +6,6 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
   def test_add_and_edit_naming
     obs = observations(:coprinus_comatus_obs)
 
-    browser = page.driver.browser
     rolf = users("rolf")
     login!(rolf)
 
@@ -35,13 +34,7 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
     assert_selector("#obs_#{obs.id}_naming_form", wait: 3)
     within("#obs_#{obs.id}_naming_form") do
       assert_field("naming_name", wait: 4)
-      # fill_in("naming_name", with: nd1.text_name)
-      # Using autocomplete to slow things down here, otherwise button blocked.
-      find_field("naming_name").click
-      nam = nd1.text_name[0..-2]
-      browser.keyboard.type(nam)
-      assert_selector(".auto_complete", wait: 4)
-      browser.keyboard.type(:down, :tab)
+      fill_in_autocompleter("naming_name", with: nd1.text_name[0..-2])
       assert_no_selector(".auto_complete")
       click_commit
     end
@@ -54,13 +47,7 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
 
     within("#obs_#{obs.id}_naming_form") do
       fill_in("naming_name", with: "")
-      # fill_in("naming_name", with: n_d.text_name)
-      # Using autocomplete to slow things down here, otherwise session lost.
-      find_field("naming_name").click
-      nam = n_d.text_name[0..-2]
-      browser.keyboard.type(nam)
-      assert_selector(".auto_complete", wait: 4)
-      browser.keyboard.type(:down, :tab)
+      fill_in_autocompleter("naming_name", with: n_d.text_name[0..-2])
       assert_no_selector(".auto_complete")
       assert_selector("#naming_vote_value")
       select("Doubtful", from: "naming_vote_value")

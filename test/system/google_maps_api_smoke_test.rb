@@ -18,6 +18,22 @@ require("application_system_test_case")
 #
 #     bin/rails test test/system/google_maps_api_smoke_test.rb
 class GoogleMapsApiSmokeTest < ApplicationSystemTestCase
+  # Every other system test runs against the stubbed Google Maps API
+  # (see config/environments/test.rb); this one tests the live key,
+  # so it switches the stub off for this test's duration.
+  def setup
+    super
+    @original_stub_google_maps_api =
+      Rails.application.config.stub_google_maps_api
+    Rails.application.config.stub_google_maps_api = false
+  end
+
+  def teardown
+    Rails.application.config.stub_google_maps_api =
+      @original_stub_google_maps_api
+    super
+  end
+
   def test_google_maps_apis_authorized_on_key
     login!(users(:rolf))
     visit("/locations/new")

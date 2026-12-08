@@ -1,6 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 import { Loader } from "@googlemaps/js-api-loader"
 import { convert } from "geo-coordinates-parser"
+import { isStubbed, FakeGeocoder, FakeElevationService }
+  from "controllers/google_maps_api_stub"
 
 // Connects to data-controller="geocode"
 // Sort of the "lite" version of the map controller: no map, no markers, but it
@@ -38,12 +40,22 @@ export default class extends Controller {
       libraries: this.libraries
     })
 
-    loader
+    // Stored so tryToGeocode()/tryToGeolocate()/getElevations() can
+    // await it -- an EXIF upload dispatches a geocode request as soon
+    // as the image finishes processing, independent of how long the
+    // Google Maps script takes to load. Without awaiting this first,
+    // this.geocoder/this.elevationService can still be undefined when
+    // those methods run, throwing synchronously and dropping the
+    // request with no visible error.
+    this.googleMapsReady = loader
       .load()
       .then((google) => {
-        this.geocoder = new google.maps.Geocoder()
-        if (this.needElevationsValue == true)
-          this.elevationService = new google.maps.ElevationService()
+        this.geocoder = isStubbed()
+          ? new FakeGeocoder() : new google.maps.Geocoder()
+        if (this.needElevationsValue == true) {
+          this.elevationService = isStubbed()
+            ? new FakeElevationService() : new google.maps.ElevationService()
+        }
       })
       .catch((e) => {
         console.error("error loading gmaps: " + e)
@@ -52,12 +64,14 @@ export default class extends Controller {
 
   tryToGeocode() {
     this.verbose("geocode:tryToGeocode")
-    const location = this.validateLatLngInputs(false)
+    this.googleMapsReady.then(() => {
+      const location = this.validateLatLngInputs(false)
 
-    if (location &&
-      JSON.stringify(location) !== JSON.stringify(this.lastGeocodedLatLng)) {
-      this.geocodeLatLng(location)
-    }
+      if (location &&
+        JSON.stringify(location) !== JSON.stringify(this.lastGeocodedLatLng)) {
+        this.geocodeLatLng(location)
+      }
+    })
   }
 
   // Geocode a lat/lng location. If we have multiple results, we'll dispatch
@@ -82,12 +96,14 @@ export default class extends Controller {
 
   tryToGeolocate() {
     this.verbose("geocode:tryToGeolocate")
-    const address = this.placeInputTarget.value
+    this.googleMapsReady.then(() => {
+      const address = this.placeInputTarget.value
 
-    if (this.ignorePlaceInput === false &&
-      address !== "" && address !== this.lastGeolocatedAddress) {
-      this.geolocatePlaceName(address)
-    }
+      if (this.ignorePlaceInput === false &&
+        address !== "" && address !== this.lastGeolocatedAddress) {
+        this.geolocatePlaceName(address)
+      }
+    })
   }
 
   geolocatePlaceName(address) {
@@ -287,27 +303,29 @@ export default class extends Controller {
     if (!this.needElevationsValue) return false
 
     this.verbose("geocode:getElevations")
-    // "Get Elevation" button on a form sends this param
-    if (this.hasGetElevationTarget &&
-      points.hasOwnProperty('params') && points.params?.points === "input") {
-      points = this.sampleElevationPoints() // from marker or rectangle
-      type = points.params?.type
-    }
+    this.googleMapsReady.then(() => {
+      // "Get Elevation" button on a form sends this param
+      if (this.hasGetElevationTarget &&
+        points.hasOwnProperty('params') && points.params?.points === "input") {
+        points = this.sampleElevationPoints() // from marker or rectangle
+        type = points.params?.type
+      }
 
-    const locationElevationRequest = { locations: points }
+      const locationElevationRequest = { locations: points }
 
-    this.elevationService.getElevationForLocations(locationElevationRequest,
-      (results, status) => {
-        if (status === google.maps.ElevationStatus.OK) {
-          if (results[0]) {
-            this.updateElevationInputs(results, type)
+      this.elevationService.getElevationForLocations(locationElevationRequest,
+        (results, status) => {
+          if (status === google.maps.ElevationStatus.OK) {
+            if (results[0]) {
+              this.updateElevationInputs(results, type)
+            } else {
+              console.log({ status })
+            }
           } else {
-            console.log({ status })
+            this.showGoogleMapsError("Elevation lookup failed", status)
           }
-        } else {
-          this.showGoogleMapsError("Elevation lookup failed", status)
-        }
-      })
+        })
+    })
   }
 
   // defined in the map controller
