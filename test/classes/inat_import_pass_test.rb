@@ -64,6 +64,23 @@ class InatImportPassTest < UnitTestCase
   # observation is on MO, and what keeps the candidate search from
   # handing the same observation back, so a pass that cannot write it
   # imports nothing.
+  # The records an unattended import creates belong to MO rather than
+  # to whoever owns the project, so a pass with no importer account to
+  # act as imports nothing instead of billing them to someone else.
+  def test_no_importer_account_imports_nothing_and_says_why
+    auto_source
+    importer = users(:importer)
+    importer.update!(login: "someone_else")
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_match(/no mo user is logged in as importer/i,
+                 pass.warnings.join)
+    assert_nil(InatImport.find_by(project_id: @project.id),
+               "A refused pass writes no import record")
+  end
+
   def test_no_credential_imports_nothing_and_says_why
     auto_source
 
@@ -109,8 +126,9 @@ class InatImportPassTest < UnitTestCase
                            "the project")
     assert_equal("jwt", record.token)
     assert_equal("Importing", record.state)
-    assert_equal(@project.user, record.user,
-                 "An automatic import belongs to the project's owner")
+    assert_equal(users(:importer), record.user,
+                 "An automatic import acts as MO's importer account, " \
+                 "not as the project's owner")
     assert(record.import_others,
            "A project's import covers its participants' observations")
     assert_match("project_id=303327", record.inat_url)

@@ -123,7 +123,14 @@ class Inat
       end
 
       raise("Failed to import image #{external_id}: " \
-            "#{api.errors.join(", ")}")
+            "#{without_key_value(api.errors.join(", "))}")
+    end
+
+    # API2 names the key value when it refuses an unverified key, which
+    # answers an API caller holding that key and has no business in
+    # job.log or #alerts, where this message goes (#5845).
+    def without_key_value(text)
+      text.gsub(/\s*\(key = "[^"]*"\)/, "")
     end
 
     def retryable?(errors)
@@ -165,12 +172,11 @@ class Inat
       }
     end
 
-    # The key the import controller creates; recreated if it was deleted
-    # since, so a resync can still upload.
+    # Recreated if it was deleted since, so a resync can still upload.
     def api_key
-      notes = Inat::Constants::MO_API_KEY_NOTES
-      (APIKey.find_by(user: @user, notes: notes) ||
-        APIKey.create!(user: @user, notes: notes)).key
+      APIKey.find_or_create_verified(
+        user: @user, notes: Inat::Constants::MO_API_KEY_NOTES
+      ).key
     end
   end
 end

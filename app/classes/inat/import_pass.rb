@@ -43,6 +43,7 @@ class Inat
 
     def run
       return no_sources if sources.empty?
+      return refuse_without_importer unless importer
 
       credential = Inat::ServiceCredential.mint
       return refuse(credential) unless usable?(credential)
@@ -75,6 +76,24 @@ class Inat
     # the pass runs unauthenticated.
     def usable?(credential)
       credential.usable? || !InatImport.writes_back_by_default?
+    end
+
+    # The records an unattended import creates are MO's doing, so they
+    # belong to MO's importer account rather than to whoever happens to
+    # own the project. That account also holds the one API key the
+    # import presents to API2, instead of a key appearing in a
+    # project owner's account for an import they did not run.
+    def importer
+      return @importer if defined?(@importer)
+
+      @importer = User.find_by(login: Inat::Constants::IMPORTER_LOGIN)
+    end
+
+    def refuse_without_importer
+      @warnings << "No MO user is logged in as " \
+                   "#{Inat::Constants::IMPORTER_LOGIN}, so an automatic " \
+                   "iNaturalist import has no account to act as."
+      self
     end
 
     def refuse(credential)
@@ -155,7 +174,7 @@ class Inat
       record = record_for(source) ||
                InatImport.new(project_id: source.project_id,
                               import_others: true)
-      record.user = source.project.user
+      record.user = importer
       record.update!(fresh_pass_attributes(search))
       @records[source.project_id] = record
     end

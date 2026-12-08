@@ -237,3 +237,10 @@ underscore_user:
   <<: *DEFAULTS
   login: I_am_crazy_about_underscores
   name: Underscore Crazy
+
+# The account an unattended iNaturalist import acts as (#5845); its
+# login has to match Inat::Constants::IMPORTER_LOGIN.
+importer:
+  <<: *DEFAULTS
+  login: importer
+  name: Importer Service
