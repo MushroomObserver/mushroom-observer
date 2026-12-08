@@ -91,6 +91,20 @@ class CollapseToggleButtonTest < ComponentTestCase
     assert_html(html, ".collapse-toggle-closed", text: "Show details")
   end
 
+  def test_title_tracks_closed_text_when_collapsed
+    html = render_it(open_text: "Hide details", closed_text: "Show details",
+                     collapsed: true)
+
+    assert_html(html, "button[aria-label='Show details']")
+  end
+
+  def test_title_tracks_open_text_when_not_collapsed
+    html = render_it(open_text: "Hide details", closed_text: "Show details",
+                     collapsed: false)
+
+    assert_html(html, "button[aria-label='Hide details']")
+  end
+
   def test_open_text_alone_renders_static_label
     html = render_it(open_text: "Toggle details")
 

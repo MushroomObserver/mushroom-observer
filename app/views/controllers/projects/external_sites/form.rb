@@ -45,8 +45,10 @@ module Views::Controllers::Projects::ExternalSites
     end
 
     def render_candidates_line
-      render(Candidates.new(candidates: @candidates,
-                            import_limit: model.import_limit))
+      render(Views::Controllers::Projects::Candidates.new(
+               candidates: @candidates,
+               import_limit: model.import_limit
+             ))
     end
 
     # Two states in one place: what the saved project resolved to, and
