@@ -47,6 +47,12 @@ class Inat
     # The APIKey#notes for the user's MO API Key used for iNat imports
     MO_API_KEY_NOTES = "inat import"
 
+    # The account an unattended import acts as, rather than the
+    # project's owner: the records it creates are MO's doing, and the
+    # owner would otherwise need an API key in their account to make
+    # them (#5845).
+    IMPORTER_LOGIN = "importer"
+
     # Limit results of iNat API requests to mushrooms & slime molds.
     # disable cop to facilitate comparing numbers to iNat url's & documentation
     FUNGI_TAXON_ID = 47170 # rubocop:disable Style/NumericLiterals

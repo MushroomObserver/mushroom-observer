@@ -41,4 +41,35 @@ class APIKeyTest < UnitTestCase
 
     original.destroy
   end
+
+  # API2 refuses an unverified key, so the one call that both finds and
+  # verifies is what keeps a caller from minting a key that cannot work
+  # (#5845).
+  def test_find_or_create_verified_verifies_what_it_creates
+    key = APIKey.find_or_create_verified(user: mary, notes: "inat import")
+
+    assert_not_nil(key.verified)
+    assert_equal(mary, key.user)
+    assert_equal("inat import", key.notes)
+  end
+
+  def test_find_or_create_verified_reuses_a_key_it_finds
+    first = APIKey.find_or_create_verified(user: mary, notes: "inat import")
+    again = APIKey.find_or_create_verified(user: mary, notes: "inat import")
+
+    assert_equal(first.id, again.id)
+    assert_equal(1, APIKey.where(user: mary, notes: "inat import").count)
+  end
+
+  # The state an unattended import left behind: a key created and not
+  # verified, which API2 refuses on every call.
+  def test_find_or_create_verified_activates_a_key_left_unverified
+    stale = api_keys(:dick_inat_api_key)
+    stale.update!(verified: nil)
+
+    found = APIKey.find_or_create_verified(user: dick, notes: "inat import")
+
+    assert_equal(stale.id, found.id)
+    assert_not_nil(found.reload.verified)
+  end
 end
