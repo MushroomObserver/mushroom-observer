@@ -6,9 +6,10 @@
 #  A project's relationship with one external site (#5416): where its
 #  observations may come from there, and what MO may do about them.
 #
-#  A site admin creates the row, which is what makes the arrangement
-#  permitted -- there is no separate approval step. The row has one
-#  source shape:
+#  A project admin creates and configures the row (#5853). A site
+#  admin was the gate while an import of unknown size was the worry;
+#  the cap on what enabling imports commits the project to is that
+#  gate now. The row has one source shape:
 #
 #  remote_project_id::  the site's own identifier for a sister
 #                       collection, e.g. an iNat project id. Curated

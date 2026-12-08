@@ -17,9 +17,7 @@ module Projects
       update_stored_query(updates_query)
       render(Views::Controllers::Projects::Updates::Index.new(
                project: @project, user: @user, results: results,
-               show_excluded: show_excluded?,
-               inat_site: inat_import_site,
-               inat_candidates: inat_candidates
+               show_excluded: show_excluded?
              ))
     end
 

@@ -8,11 +8,6 @@ module Views::Controllers::Projects::Updates
     prop :pagination, ::PaginationData
     prop :current_count, Integer
     prop :show_excluded, _Boolean
-    # Both nil unless the project has an iNat row it may import from,
-    # which is the only case with a count to show.
-    prop :inat_site, _Nilable(::ProjectExternalSite), default: nil
-    prop :inat_candidates,
-         _Nilable(::Inat::CandidateCount::Candidates), default: nil
 
     # `results:` bundles three values the controller computes
     # together (see Projects::UpdatesController#build_index_results)
@@ -39,22 +34,13 @@ module Views::Controllers::Projects::Updates
 
     private
 
-    # Each side of the page in one place: what iNaturalist holds and
-    # what to do about it, then what MO holds and what to do about that,
-    # above the grid the second set describes.
+    # What MO holds and what to do about it, above the grid it
+    # describes. iNaturalist's half lives on the External Sites
+    # tab, which project admins open now (#5853).
     def render_toolbar
       ContentPadded do
-        render_inat_panel
         render_mo_controls
       end
-    end
-
-    def render_inat_panel
-      return unless @inat_site && @inat_candidates
-
-      render(InatPanel.new(project: @project,
-                           project_site: @inat_site,
-                           candidates: @inat_candidates))
     end
 
     def render_mo_controls

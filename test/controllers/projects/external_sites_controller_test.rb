@@ -34,9 +34,19 @@ module Projects
 
     # --- who may see it ----------------------------------------------
 
-    def test_index_is_not_for_a_project_admin
-      # rolf is an admin of the EOL project, but not in admin mode.
+    # The cap on what enabling imports commits a project to is the gate
+    # a site admin's permission used to be (#5853).
+    def test_index_is_for_a_project_admin
       login("rolf")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_response(:success)
+    end
+
+    def test_index_is_not_for_a_member_who_is_not_an_admin
+      login("katrina")
+
       get(:index, params: { project_id: @project.id })
 
       assert_redirected_to(project_path(@project.id))
@@ -102,18 +112,6 @@ module Projects
         "a[href='#{Inat::Constants::SITE}/projects/303327']",
         text: "2026 NAMA Yoop"
       )
-    end
-
-    # A project that constrains nothing has nothing to follow, so it is
-    # told why rather than given a checkbox that would do nothing.
-    def test_a_project_without_constraints_is_told_so
-      make_admin("dick")
-      get(:index, params: { project_id: @project.id })
-
-      assert_select("#project_site_#{@inat.id}",
-                    text: /No project constraints/)
-      assert_select("input[name='project_external_site[use_constraints]']",
-                    count: 0)
     end
 
     # A configured project gets one line saying what it would bring in,
@@ -186,18 +184,37 @@ module Projects
       assert_select("#project_external_site_remote_project_id_help")
     end
 
-    # A count over the ceiling gets said so, since importing would stop
-    # there.
-    def test_a_count_over_the_import_limit_says_so
+    # A count past the ceiling is said so, and the checkbox that would
+    # act on it is offered read-only with the reason (#5853).
+    def test_a_count_past_the_cap_refuses_to_enable_imports
+      over = Inat::Constants::IMPORT_CAP + 1
       create_project_site(remote_project_id: "303327",
                           remote_project_name: "2026 NAMA Yoop",
-                          candidate_count: 238,
+                          candidate_count: over,
                           candidate_count_checked_at: Time.zone.now)
       make_admin("dick")
+
       get(:index, params: { project_id: @project.id })
 
+      assert_select("input[name=?][disabled]",
+                    "project_external_site[importing]")
       assert_select("#project_site_#{@inat.id}",
-                    text: /more than this project.s import limit of 100/)
+                    text: /past the #{Inat::Constants::IMPORT_CAP}/o)
+    end
+
+    # Nothing counted yet is a reason to wait rather than to refuse the
+    # row, so the box is read-only and says what it is waiting for.
+    def test_no_count_yet_holds_the_checkbox
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop")
+      make_admin("dick")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("input[name=?][disabled]",
+                    "project_external_site[importing]")
+      assert_select("#project_site_#{@inat.id}",
+                    text: /count what is waiting/)
     end
 
     # Targets iNat does not know are named, not silently dropped.
@@ -278,11 +295,23 @@ module Projects
       assert_redirected_to(project_external_sites_path(project_id: @project.id))
     end
 
-    def test_look_up_is_not_for_a_project_admin
+    # Looking the targets up is part of configuring the project, so it
+    # goes with the rest of the tab (#5853).
+    def test_look_up_is_for_a_project_admin
       login("rolf")
+
       post(:look_up, params: { project_id: @project.id })
 
-      assert_no_enqueued_jobs(only: InatTargetLookupJob)
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
+    end
+
+    def test_look_up_is_not_for_a_member_who_is_not_an_admin
+      login("katrina")
+
+      post(:look_up, params: { project_id: @project.id })
+
       assert_redirected_to(project_path(@project.id))
       assert_flash_error
     end
@@ -373,61 +402,7 @@ module Projects
       )
       existing.reload
 
-      assert(existing.use_constraints?)
       assert_equal("2026 NAMA Yoop", existing.remote_project_name)
-    end
-
-    # The checkbox the ten-minute cycle reads, saved through the form
-    # rather than set on the row: nothing else puts a Project into the
-    # cycle.
-    def test_a_site_admin_turns_automatic_importing_on
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     importing: true)
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               importing: "1",
-                                               auto_import: "1" } })
-
-      assert_redirected_to(
-        project_external_sites_path(project_id: @project.id)
-      )
-      assert(existing.reload.auto_import?)
-      assert_equal([existing], ProjectExternalSite.auto_importing.to_a)
-    end
-
-    # Unchecking it takes the Project back out of the cycle.
-    def test_a_site_admin_turns_automatic_importing_off
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     importing: true,
-                                     auto_import: true)
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               importing: "1",
-                                               auto_import: "0" } })
-
-      assert_not(existing.reload.auto_import?)
-    end
-
-    # Automatic importing with imports off is refused, and the row keeps
-    # the settings it had.
-    def test_automatic_importing_without_imports_is_refused
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop")
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               importing: "0",
-                                               auto_import: "1" } })
-
-      assert_not(existing.reload.auto_import?)
-      assert_flash_error
     end
 
     def test_update_clears_the_inat_project
@@ -441,16 +416,6 @@ module Projects
 
       assert_nil(existing.remote_project_id)
       assert_nil(existing.remote_project_name)
-    end
-
-    def test_a_site_admin_sets_the_ceiling
-      existing = create_project_site
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { import_limit: "500" } })
-
-      assert_equal(500, existing.reload.import_limit)
     end
 
     def test_a_row_of_another_project_is_not_found

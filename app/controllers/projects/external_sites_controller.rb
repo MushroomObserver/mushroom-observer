@@ -157,7 +157,7 @@ module Projects
       @project = Project.safe_find(params[:project_id].to_s) ||
                  flash_error_and_goto_index(Project, params[:project_id].to_s)
       return nil unless @project
-      return nil unless site_admin?
+      return nil unless project_admin?
 
       @project
     end
@@ -173,8 +173,13 @@ module Projects
       false
     end
 
-    def site_admin?
-      return true if in_admin_mode?
+    # Project admins configure their project's iNaturalist settings
+    # (#5853). A site admin used to be the gate, because an import of
+    # unknown size was the worry; the cap on what enabling imports
+    # commits a project to is that gate now, and it refuses the case the
+    # permission was standing in for.
+    def project_admin?
+      return true if in_admin_mode? || @project.is_admin?(@user)
 
       flash_error(:permission_denied.t)
       redirect_to(project_path(@project.id))

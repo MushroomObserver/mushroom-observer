@@ -4,9 +4,10 @@
 # MO may do about them (#5416). Rendered by
 # `Projects::ExternalSitesController#index`, inside that site's panel.
 #
-# Each of the two source shapes carries what it would bring in -- the
-# observations matching it that MO does not already hold -- so an admin
-# can see what a setting means before turning importing on.
+# The settings carry what they would bring in -- the observations
+# matching them that MO does not already hold -- so an admin sees what
+# a setting means before turning importing on, and the count is what
+# decides whether it may be turned on.
 module Views::Controllers::Projects::ExternalSites
   class Form < ::Components::ApplicationForm
     prop :project, ::Project
@@ -18,36 +19,18 @@ module Views::Controllers::Projects::ExternalSites
 
     def view_template
       super do
-        render_constraints_field
         render_remote_project_field
         render_candidates_line
         render_action_fields
-        number_field(:import_limit,
-                     label: :project_sites_import_limit.l,
-                     help: :project_sites_import_limit_help.t,
-                     inline: true, min: 1, wrap_class: "mt-3")
         submit(:save.ti, class: "mt-3")
       end
     end
 
     private
 
-    # A project with nothing to constrain by has nothing to follow, so
-    # it gets the reason rather than a checkbox that would do nothing.
-    def render_constraints_field
-      return Help(content: :project_sites_no_constraints.l) unless
-        @project.constraints?
-
-      checkbox_field(:use_constraints,
-                     label: :project_sites_use_constraints.l,
-                     help: :project_sites_use_constraints_help.t,
-                     help_collapse: true)
-    end
-
     def render_candidates_line
       render(Views::Controllers::Projects::Candidates.new(
-               candidates: @candidates,
-               import_limit: model.import_limit
+               candidates: @candidates
              ))
     end
 
@@ -97,13 +80,26 @@ module Views::Controllers::Projects::ExternalSites
       end
     end
 
+    # Imports stay a deliberate step, and the cap is what makes it one:
+    # until MO knows how many are waiting, and that they fit, the box is
+    # offered read-only with the reason beside it (#5853).
     def render_action_fields
       checkbox_field(:importing, label: :project_sites_importing.l,
                                  help: :project_sites_importing_help.t,
-                                 help_collapse: true, wrap_class: "mt-3")
-      checkbox_field(:auto_import, label: :project_sites_auto_import.l,
-                                   help: :project_sites_auto_import_help.t,
-                                   help_collapse: true)
+                                 help_collapse: true, wrap_class: "mt-3",
+                                 disabled: !model.may_enable_imports?)
+      render_gate_reason unless model.may_enable_imports?
+    end
+
+    def render_gate_reason
+      Help(content: gate_reason)
+    end
+
+    def gate_reason
+      return :project_site_needs_a_count.l if model.projected_total.nil?
+
+      :project_site_over_import_cap.t(total: model.projected_total,
+                                      cap: ::Inat::Constants::IMPORT_CAP)
     end
 
     def resolved?
