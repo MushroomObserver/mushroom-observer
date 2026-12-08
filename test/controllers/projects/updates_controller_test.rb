@@ -219,6 +219,59 @@ module Projects
                     new_inat_import_path(project_site: site.id))
     end
 
+    # The iNaturalist row is a site admin's to configure and project
+    # admins cannot open that tab, so the panel is the only place they
+    # see which iNaturalist project the count counts (#5852).
+    def test_the_inat_panel_names_the_project_it_mirrors
+      site = inat_import_site(use_constraints: true,
+                              remote_project_id: "303327",
+                              remote_project_name: "2026 NAMA Yoop")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(".panel a[href=?]", site.remote_url,
+                    text: "2026 NAMA Yoop")
+      assert_select(".panel", text: /#{:project_sites_remote_project.l}/)
+    end
+
+    # An import narrowing by the project's constraints mirrors no
+    # iNaturalist project, so there is none to name.
+    def test_no_remote_project_names_none
+      inat_import_site(use_constraints: true)
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(".panel")
+      assert_select(".panel", text: /#{:project_sites_remote_project.l}/,
+                              count: 0)
+    end
+
+    # Everything the iNaturalist side offers sits in the panel, so a
+    # project admin reads one place rather than three.
+    def test_the_panel_holds_the_import_button_and_the_refresh
+      site = inat_import_site(use_constraints: true)
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(".panel a[href=?]",
+                    new_inat_import_path(project_site: site.id))
+      assert_select(".panel form[action=?]",
+                    refresh_count_project_updates_path(
+                      project_id: @project.id
+                    ))
+    end
+
+    # MO's count and its toggle move down beside Add All, out of the
+    # row that used to hold the import button.
+    def test_mo_controls_sit_outside_the_panel
+      inat_import_site(use_constraints: true)
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(".panel #project_updates_count", count: 0)
+      assert_select("#project_updates_count")
+    end
+
     def test_a_site_not_importing_offers_no_link
       site = ProjectExternalSite.create!(
         project: @project, external_site: external_sites(:inaturalist),

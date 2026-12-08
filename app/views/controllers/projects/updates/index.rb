@@ -39,45 +39,30 @@ module Views::Controllers::Projects::Updates
 
     private
 
+    # Each side of the page in one place: what iNaturalist holds and
+    # what to do about it, then what MO holds and what to do about that,
+    # above the grid the second set describes.
     def render_toolbar
       ContentPadded do
-        div(class: "d-flex justify-content-between " \
-                   "align-items-center mb-3 flex-wrap") do
-          render_count_and_toggle
-          div { render_import_buttons }
-        end
-        render_inat_candidates
-        render_add_all_button
+        render_inat_panel
+        render_mo_controls
       end
     end
 
-    # What an iNat import would bring in, under the button that starts
-    # one.
-    def render_inat_candidates
+    def render_inat_panel
       return unless @inat_site && @inat_candidates
 
-      render(InatCandidates.new(project: @project,
-                                project_site: @inat_site,
-                                candidates: @inat_candidates))
+      render(InatPanel.new(project: @project,
+                           project_site: @inat_site,
+                           candidates: @inat_candidates))
     end
 
-    # A site admin says whether a project may be imported from; its
-    # admins are then the people who start one (#5416). This page is
-    # where observations are added to the project, so it is where
-    # fetching more of them from elsewhere belongs.
-    def render_import_buttons
-      import_sites.each do |project_site|
-        Button(
-          type: :get,
-          name: :project_import_start.l,
-          target: new_inat_import_path(project_site: project_site.id)
-        )
+    def render_mo_controls
+      div(class: "d-flex justify-content-between " \
+                 "align-items-center mb-3 flex-wrap") do
+        render_count_and_toggle
+        div { render_add_all_button }
       end
-    end
-
-    def import_sites
-      @import_sites ||= @project.project_external_sites.importing.
-                        includes(:external_site).to_a
     end
 
     def render_count_and_toggle
