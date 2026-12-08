@@ -71,7 +71,10 @@ class Inat
     def standardize(observation, inat_id:, vouchers: [])
       return unless active?
 
-      observation.with_lock do
+      # Reloaded before the lock as well as by it: `with_lock` refuses a
+      # record carrying unsaved changes, and the importer hands this one
+      # over after a chain of writes rather than fresh from the database.
+      observation.reload.with_lock do
         link_observation(observation, inat_id.to_s, vouchers)
         ensure_member(observation)
       end

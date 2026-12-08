@@ -2910,6 +2910,24 @@ class ObservationTest < UnitTestCase
     end
   end
 
+  # A save that comes back false used to leave log_updated_at dirty,
+  # and `with_lock` refuses a record carrying unsaved changes -- which
+  # is how an iNaturalist import's standardization step failed on an
+  # Observation that was itself fine (#5850).
+  def test_a_failed_log_touch_leaves_the_record_lockable
+    obs = observations(:minimal_unknown_obs)
+    obs.define_singleton_method(:save) { |*| false }
+    logged = nil
+    Rails.logger.stub(:warn, ->(message) { logged = message }) do
+      obs.log(:log_observation_updated, user: obs.user)
+    end
+
+    assert_empty(obs.changed,
+                 "a failed cache save should not leave the record dirty")
+    assert_match(/log_updated_at save failed/, logged)
+    assert_nothing_raised { obs.with_lock { nil } }
+  end
+
   private
 
   # Build a two-member occurrence from two obs fixtures with the given
