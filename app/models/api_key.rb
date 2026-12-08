@@ -43,6 +43,17 @@ class APIKey < AbstractModel
     )
   end
 
+  # The key MO presents when it calls API2 for a user in-process.
+  # API2 refuses an unverified key, so finding and verifying are one
+  # step here: a caller that created a key without verifying it left
+  # every image upload of an unattended import failing (#5845).
+  def self.find_or_create_verified(user:, notes:)
+    key = find_by(user: user, notes: notes) ||
+          create!(user: user, notes: notes)
+    key.verify! if key.verified.nil?
+    key
+  end
+
   def self.new_key
     result = String.random(KEY_LENGTH)
     result = String.random(KEY_LENGTH) while find_by(key: result)

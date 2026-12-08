@@ -1,14 +1,19 @@
 # Changelog block — required in every PR description
 
 Every `gh pr create` body must include a changelog block (put it at the
-end, after the test plan):
+end, after the test plan), under a `### Changelog` heading so a reader
+finds it among the rest of the body:
 
 ```
+### Changelog
 <!-- changelog -->
 article: yes
 Add clustering and zoom to name list maps
 <!-- /changelog -->
 ```
+
+The generators read between the two comment markers, so the heading
+changes nothing for them; it is there for whoever is editing the block.
 
 This is the PR-time half of the automated changelog (issue #5155).
 Two changelogs are generated from merged PRs by the pre-release step

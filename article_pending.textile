@@ -1,2 +1,0 @@
-|{white-space:nowrap}. 2026-11-28 | Fix the Next button getting stuck on a project's Observations page | "PR#5810":https://github.com/MushroomObserver/mushroom-observer/pull/5810 |
-|{white-space:nowrap}. 2026-11-27 | Add Sequence links to Observation downloads | "PR#5797":https://github.com/MushroomObserver/mushroom-observer/pull/5797 |

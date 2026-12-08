@@ -72,3 +72,9 @@ api_key_u_2:
   user_id: 1
   key: sort_test
   notes: u
+
+importers_inat_import_key:
+  <<: *DEFAULTS
+  user: importer
+  key: importer_inat_import_key
+  notes: inat import

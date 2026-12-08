@@ -382,6 +382,63 @@ module Projects
       assert_equal("2026 NAMA Yoop", existing.remote_project_name)
     end
 
+    # The checkbox the ten-minute cycle reads, saved through the form
+    # rather than set on the row: nothing else puts a Project into the
+    # cycle.
+    def test_a_site_admin_turns_automatic_importing_on
+      existing = create_project_site(remote_project_id: "303327",
+                                     remote_project_name: "2026 NAMA Yoop",
+                                     use_constraints: true, importing: true)
+      make_admin("dick")
+      patch(:update,
+            params: { project_id: @project.id, id: existing.id,
+                      project_external_site: { remote_project_id: "303327",
+                                               use_constraints: "1",
+                                               importing: "1",
+                                               auto_import: "1" } })
+
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
+      assert(existing.reload.auto_import?)
+      assert_equal([existing], ProjectExternalSite.auto_importing.to_a)
+    end
+
+    # Unchecking it takes the Project back out of the cycle.
+    def test_a_site_admin_turns_automatic_importing_off
+      existing = create_project_site(remote_project_id: "303327",
+                                     remote_project_name: "2026 NAMA Yoop",
+                                     use_constraints: true, importing: true,
+                                     auto_import: true)
+      make_admin("dick")
+      patch(:update,
+            params: { project_id: @project.id, id: existing.id,
+                      project_external_site: { remote_project_id: "303327",
+                                               use_constraints: "1",
+                                               importing: "1",
+                                               auto_import: "0" } })
+
+      assert_not(existing.reload.auto_import?)
+    end
+
+    # Automatic importing with imports off is refused, and the row keeps
+    # the settings it had.
+    def test_automatic_importing_without_imports_is_refused
+      existing = create_project_site(remote_project_id: "303327",
+                                     remote_project_name: "2026 NAMA Yoop",
+                                     use_constraints: true)
+      make_admin("dick")
+      patch(:update,
+            params: { project_id: @project.id, id: existing.id,
+                      project_external_site: { remote_project_id: "303327",
+                                               use_constraints: "1",
+                                               importing: "0",
+                                               auto_import: "1" } })
+
+      assert_not(existing.reload.auto_import?)
+      assert_flash_error
+    end
+
     def test_update_clears_the_inat_project
       existing = create_project_site(remote_project_id: "303327",
                                      remote_project_name: "2026 NAMA Yoop",

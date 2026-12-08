@@ -20,10 +20,13 @@
 #                       dates it sets. Target names are what make it
 #                       selective, which is what a rare challenge has.
 #
-#  Separately, one flag says what to do with whatever the site
+#  Separately, two flags say what MO does with whatever the site
 #  returns:
 #
-#  importing::  bring candidates into MO
+#  importing::    candidates may be brought into MO, which a project
+#                 admin does from the project's Update page
+#  auto_import::  the ten-minute cycle brings them in unattended,
+#                 which is off until a project asks for it
 #
 #  Alerting is a question about the project, not about one of its
 #  sources (#5721): an admin subscribes once, on the project, and
@@ -54,6 +57,7 @@ class ProjectExternalSite < AbstractModel
   validates :remote_project_id, length: { maximum: 100 }
 
   validate :importing_needs_a_source
+  validate :auto_import_needs_importing
 
   # A changed source shape describes a different search, so the number
   # stored under the old one is not an answer to the new question.
@@ -61,6 +65,7 @@ class ProjectExternalSite < AbstractModel
   before_update :forget_candidate_count, if: :search_shape_changed?
 
   scope :importing, -> { where(importing: true) }
+  scope :auto_importing, -> { where(importing: true, auto_import: true) }
   scope :acting, lambda {
     where(importing: true).or(where(project: Project.alerting))
   }
@@ -105,5 +110,12 @@ class ProjectExternalSite < AbstractModel
     return if configured?
 
     errors.add(:base, :project_site_needs_a_source)
+  end
+
+  def auto_import_needs_importing
+    return unless auto_import?
+    return if importing?
+
+    errors.add(:base, :project_site_auto_needs_importing)
   end
 end

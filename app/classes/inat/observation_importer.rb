@@ -42,10 +42,16 @@ class Inat
       end
     end
 
+    # The per-obs clock starts here, so an observation's elapsed time
+    # covers its import and nothing else. Started any earlier it carries
+    # the page fetch too, and -- for the first observation of a
+    # continuation batch -- the wait in the job queue. That is how
+    # `avg_import_time` came to hold values measured in hours.
     def import_one_result(result)
+      @inat_import.reset_last_obs_start
       @inat_obs = Inat::Obs.new(result)
       @observation = nil
-      return skipped if skip?
+      return if skip?
 
       builder = create_mo_observation
       return unless @observation
@@ -61,17 +67,6 @@ class Inat
     def skip?
       unimportable? || date_missing? || opted_out_other? ||
         unlicensed_other? || already_linked? || crosslinked_to_live_mo_obs?
-    end
-
-    # The per-obs clock measures the gap since the last observation this
-    # run finished with, and a skip is one of those. Leaving it running
-    # charges the next import for every skip before it: a re-run that
-    # skipped a whole page priced its first import at the length of that
-    # page, both in the remaining-time estimate and in the user's
-    # historical average.
-    def skipped
-      @inat_import.reset_last_obs_start
-      nil
     end
 
     def unimportable?
@@ -243,7 +238,7 @@ class Inat
     end
 
     def finalize_import
-      update_inat_observation unless skip_inat_writeback?
+      update_inat_observation if @inat_import.writes_back?
       log("Imported iNat #{@inat_obs[:id]} as MO #{@observation.id}" \
           "#{" (skeleton)" if skeleton?}")
       increment_imported_counts
@@ -262,8 +257,10 @@ class Inat
       @inat_import.increment!(:skeleton_imported_count) if skeleton?
     end
 
-    # Use cumulative moving average to update user's historical avg import time
-    # (which is then used to estimate remaining time for the job).
+    # Cumulative moving average of what an observation costs this run,
+    # which `InatImport#estimated_remaining_time` prices the rest of the
+    # run with. The count is this run's, so the first observation sets
+    # the average outright and later ones pull it toward the mean.
     # https://en.wikipedia.org/wiki/Moving_average#Cumulative_moving_average
     def update_timings
       elapsed = @inat_import.last_obs_elapsed_time
@@ -274,7 +271,6 @@ class Inat
         total_seconds: @inat_import.total_seconds.to_i + elapsed,
         avg_import_time: new_avg
       )
-      @inat_import.reset_last_obs_start
     end
 
     def log(message)

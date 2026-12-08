@@ -68,6 +68,18 @@ class ProjectExternalSiteTest < UnitTestCase
     assert(site.acting?)
   end
 
+  # Enabling imports permits the arrangement; the cycle is a second
+  # choice, so that a project joins it deliberately (#5416).
+  def test_automatic_importing_needs_imports_enabled
+    site = new_site(use_constraints: true, auto_import: true)
+
+    assert_not(site.valid?)
+    assert(site.errors[:base].any?)
+    site.importing = true
+
+    assert(site.valid?)
+  end
+
   def test_import_limit_must_be_a_positive_count
     assert_not(new_site(import_limit: 0).valid?)
     assert_not(new_site(import_limit: -1).valid?)
@@ -94,6 +106,12 @@ class ProjectExternalSiteTest < UnitTestCase
     assert_includes(ProjectExternalSite.importing, importing)
     assert_not_includes(ProjectExternalSite.importing, idle)
     assert_equal([importing], ProjectExternalSite.acting.to_a)
+    assert_empty(ProjectExternalSite.auto_importing,
+                 "Enabling imports does not enroll a project in the cycle")
+
+    importing.update!(auto_import: true)
+
+    assert_equal([importing], ProjectExternalSite.auto_importing.to_a)
 
     alerting = ProjectExternalSite.create!(
       project: projects(:rare_fungi_project), external_site: @site,
