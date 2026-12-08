@@ -75,7 +75,7 @@ class InatImportPassTest < UnitTestCase
     pass = pass_with(usable_credential) { run_pass }
 
     assert_equal(0, pass.started)
-    assert_match(/no mo user is logged in as importer/i,
+    assert_match(/no importer account on mo/i,
                  pass.warnings.join)
     assert_nil(InatImport.find_by(project_id: @project.id),
                "A refused pass writes no import record")

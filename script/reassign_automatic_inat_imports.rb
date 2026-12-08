@@ -56,15 +56,22 @@ class AutomaticInatImportReassignment
   end
 
   def process(import)
-    obs = Observation.where(inat_import_id: import.id).
-          where.not(user_id: importer.id)
-    return if obs.empty?
+    obs_ids = movable(import).pluck(:id)
+    return if obs_ids.empty?
 
-    obs_ids = obs.pluck(:id)
     puts("InatImport #{import.id} (project #{import.project_id}): " \
          "#{obs_ids.size} Observation(s) held by user #{import.user_id} " \
          "-- #{obs_ids.join(", ")}")
     move(obs_ids, import.user_id)
+  end
+
+  # Both clauses matter. Restricting to the import's user leaves an
+  # Observation someone has since taken over where it is, and excluding
+  # the importer keeps a second run from reporting work it already did.
+  def movable(import)
+    Observation.where(inat_import_id: import.id,
+                      user_id: import.user_id).
+      where.not(user_id: importer.id)
   end
 
   def move(obs_ids, from_id)

@@ -90,9 +90,8 @@ class Inat
     end
 
     def refuse_without_importer
-      @warnings << "No MO user is logged in as " \
-                   "#{Inat::Constants::IMPORTER_LOGIN}, so an automatic " \
-                   "iNaturalist import has no account to act as."
+      @warnings << :inat_no_importer_account.
+                   l(login: Inat::Constants::IMPORTER_LOGIN)
       self
     end
 

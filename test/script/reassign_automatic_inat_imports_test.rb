@@ -98,4 +98,24 @@ class ReassignAutomaticInatImportsTest < UnitTestCase
   def test_an_unknown_argument_aborts
     assert_raises(SystemExit) { run_script("--aply") }
   end
+
+  # Somebody took the Observation over after the import, so it is no
+  # longer the import's to move.
+  def test_an_observation_another_user_now_holds_is_left_alone
+    @obs.update_columns(user_id: users(:mary).id)
+
+    out = run_script("--apply")
+
+    assert_equal(users(:mary).id, @obs.reload.user_id)
+    assert_match(/nothing to move/i, out)
+  end
+
+  # A second run reports nothing rather than claiming the work again.
+  def test_a_second_run_finds_nothing
+    run_script("--apply")
+
+    out = run_script
+
+    assert_match(/nothing to move/i, out)
+  end
 end

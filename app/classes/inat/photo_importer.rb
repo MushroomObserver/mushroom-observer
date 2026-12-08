@@ -122,8 +122,9 @@ class Inat
         return upload(params, external_id, attempt: attempt + 1)
       end
 
-      raise("Failed to import image #{external_id}: " \
-            "#{without_key_value(api.errors.join(", "))}")
+      raise(:inat_image_import_failed.
+            l(id: external_id,
+              error: without_key_value(api.errors.join(", "))))
     end
 
     # API2 names the key value when it refuses an unverified key, which
