@@ -288,6 +288,7 @@ module Projects
     # beside the button a project admin starts the import with. Stored
     # when iNat last answered, so the page asks iNat nothing.
     def test_index_shows_the_inat_candidate_count
+      save_target_lookups
       site = inat_import_site(remote_project_id: "303327")
       site.record_candidate_count(238)
 
@@ -310,6 +311,7 @@ module Projects
     # A stored number is only as good as its date, so the page says
     # which, and says so when there is no date yet.
     def test_index_dates_the_count_it_shows
+      save_target_lookups
       site = inat_import_site(remote_project_id: "303327")
 
       get(:index, params: { project_id: @project.id })
@@ -382,6 +384,7 @@ module Projects
     end
 
     def test_refresh_count_with_every_target_looked_up_asks_for_no_lookups
+      save_target_lookups
       inat_import_site(remote_project_id: "303327")
 
       assert_no_enqueued_jobs(only: InatTargetLookupJob) do
@@ -432,6 +435,18 @@ module Projects
 
     def candidates_region
       Views::Controllers::Projects::Candidates::REGION_ID
+    end
+
+    # The count only reads as a count once every target has a saved
+    # lookup; without them the region shows lookup progress instead.
+    # The search follows the project's constraints always (#5853), so
+    # a project with targets needs these.
+    def save_target_lookups
+      (@project.target_names + @project.target_locations).each do |target|
+        InatTargetLookup.record(
+          target, 4242, version: Inat::TargetSearch.matching_version(target)
+        )
+      end
     end
 
     def inat_import_site(**args)

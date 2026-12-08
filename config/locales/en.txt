@@ -2830,7 +2830,7 @@
   project_sites_clear_remote_project: Clear this project
   project_sites_candidates: "[count] observations on iNat match this project's saved settings and are not yet imported."
   project_sites_unbounded: Too many observations to import. Give an iNat project, or follow this project's constraints.
-  project_sites_over_limit: "That is more than this project's import limit of [limit]."
+  project_sites_over_limit: "That is more than the [limit] observations Mushroom Observer will import into one project."
   project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
   project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
   project_sites_count_checked: "Count last confirmed with iNat [time]."
@@ -2838,19 +2838,17 @@
   project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"
   project_sites_look_up_targets: Look up targets on iNat
   project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
-  project_sites_no_constraints: No project constraints. Add target names, locations, or dates to enable.
-  project_sites_use_constraints: Follow this project's constraints
-  project_sites_use_constraints_help: A project's constraints are its target names, its target locations, the area of its location, and its dates. Whichever of those the project sets are applied; a project that sets none constrains nothing.
   project_sites_importing: Enable imports
-  project_sites_importing_help: Observations matching the settings above may be imported into this project. A project admin brings them in from the project's Update page.
-  project_sites_auto_import: Import automatically
-  project_sites_auto_import_help: Mushroom Observer checks these settings every few minutes and imports what it finds, with nobody starting it. Leave this off to import by hand first and see what arrives.
-  project_sites_import_limit: Import limit
-  project_sites_import_limit_help: The most observations Mushroom Observer will ever import into this project.
+  project_sites_importing_help: Observations matching the settings above may be imported into this project. A project admin brings them in from the project's Review page.
+  project_site_needs_a_count: Mushroom Observer has to count what is waiting before imports can be enabled. Save this page, then press Refresh Count.
+  project_site_over_import_cap: "Enabling imports would bring this project to [total] observations from iNaturalist, past the [cap] Mushroom Observer will import into one project. Narrow this project's constraints, or point it at a smaller iNaturalist project, first."
+  project_review_add_automatically: Add automatically
+  project_review_add_automatically_help: Mushroom Observer checks every few minutes and adds what matches this project, with nobody starting it. Whatever arrives this way is listed here for review until a coordinator approves or excludes it.
+  project_review_approve: Approve
+  project_review_unreviewed: Mark Unreviewed
   project_site_updated: External site settings saved.
   project_site_duplicate_site: This project already has settings for that site.
   project_site_needs_a_source: Give an iNaturalist project or use this project's constraints before turning importing on.
-  project_site_auto_needs_importing: Enable imports before turning automatic importing on.
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
   project_import_start: "iNat Update"

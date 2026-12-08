@@ -57,6 +57,7 @@ class ProjectExternalSite < AbstractModel
   validates :remote_project_id, length: { maximum: 100 }
 
   validate :importing_needs_a_source
+  validate :imports_fit_under_the_cap, if: :importing_turning_on?
 
   # A changed source shape describes a different search, so the number
   # stored under the old one is not an answer to the new question.
@@ -92,6 +93,34 @@ class ProjectExternalSite < AbstractModel
     "#{Inat::Constants::SITE}/projects/#{remote_project_id}"
   end
 
+  # What enabling imports would commit this project to: what MO has
+  # brought in from the site already, plus what the search says is
+  # waiting. Nil until iNaturalist has answered, since there is
+  # nothing to project from before that.
+  def projected_total
+    return nil if candidate_count.nil?
+
+    project.external_site_holdings(external_site).imported +
+      candidate_count
+  end
+
+  # Refused before any import starts, rather than part way through, so
+  # a project mirroring something the size of an order is told no
+  # while it is still a setting (#5853).
+  def over_import_cap?
+    total = projected_total
+    total.present? && total > Inat::Constants::IMPORT_CAP
+  end
+
+  # What the form asks before offering the checkbox: the number has to
+  # be known and has to fit. A row already importing keeps it, so a
+  # count that has yet to come back cannot switch imports off.
+  def may_enable_imports?
+    return true if importing?
+
+    !projected_total.nil? && !over_import_cap?
+  end
+
   # Written by InatCandidateCountJob. update_columns rather than
   # update!, so storing a number neither trips the callback above nor
   # moves updated_at, which tracks what an admin changed.
@@ -109,6 +138,24 @@ class ProjectExternalSite < AbstractModel
   def forget_candidate_count
     self.candidate_count = nil
     self.candidate_count_checked_at = nil
+  end
+
+  def importing_turning_on?
+    importing? && will_save_change_to_importing?
+  end
+
+  # A known total over the cap is refused here, which is the rule the
+  # data has to keep. An unknown total is a question for whoever is
+  # ticking the box rather than a reason to reject the row: a count
+  # needs a saved row to be asked for, so the form disables the
+  # checkbox until one arrives (`may_enable_imports?`) instead of
+  # making the first save impossible.
+  def imports_fit_under_the_cap
+    total = projected_total
+    return if total.nil? || total <= Inat::Constants::IMPORT_CAP
+
+    errors.add(:base, :project_site_over_import_cap,
+               total: total, cap: Inat::Constants::IMPORT_CAP)
   end
 
   def importing_needs_a_source
