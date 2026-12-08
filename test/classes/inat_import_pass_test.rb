@@ -38,6 +38,16 @@ class InatImportPassTest < UnitTestCase
     Inat::ImportPass.run
   end
 
+  # Nothing to do reads the same as a project held back unless the
+  # pass says which it was.
+  def test_no_project_asking_for_the_cycle_says_so
+    pass = run_pass
+
+    assert_equal(0, pass.started)
+    assert_empty(pass.warnings)
+    assert_match(/no project has automatic/i, pass.notes.join)
+  end
+
   def test_no_configured_project_asks_inaturalist_nothing
     pass = Inat::ServiceCredential.stub(:mint, usable_credential) do
       run_pass
@@ -187,6 +197,8 @@ class InatImportPassTest < UnitTestCase
     end
 
     assert_equal(0, pass.started)
+    assert_match(/waits on the target lookups/,
+                 pass.notes.join)
     assert_empty(pass.warnings)
   end
 

@@ -101,9 +101,10 @@ class InatAlertCycleJobTest < ActiveJob::TestCase
     assert_equal(["no service token installed"], raised)
   end
 
-  def fake_pass(warnings: [], started: 1, imported: 2)
+  def fake_pass(warnings: [], notes: [], started: 1, imported: 2)
     fake = Object.new
     fake.define_singleton_method(:warnings) { warnings }
+    fake.define_singleton_method(:notes) { notes }
     fake.define_singleton_method(:started) { started }
     fake.define_singleton_method(:imported) { imported }
     fake

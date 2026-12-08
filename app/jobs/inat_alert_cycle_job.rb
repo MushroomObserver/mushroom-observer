@@ -32,13 +32,21 @@ class InatAlertCycleJob < ApplicationJob
     digests = scanner.scan
     pass = Inat::ImportPass.run
     ProjectAlert.deliver_scanned(digests)
-    log("InatAlertCycleJob: #{scanner.alerts_sent} alerts, " \
-        "#{digests.size} recipients, #{pass.imported} imported from " \
-        "#{pass.started} project(s)")
-    (scanner.warnings + pass.warnings).each { |message| alert(message) }
+    report(scanner, digests, pass)
   end
 
   private
+
+  # A count of zero says nothing about why, so the pass's notes are
+  # logged beside the summary. A warning is worth an alert; a note is
+  # the ordinary state of things and stays in the log.
+  def report(scanner, digests, pass)
+    log("InatAlertCycleJob: #{scanner.alerts_sent} alerts, " \
+        "#{digests.size} recipients, #{pass.imported} imported from " \
+        "#{pass.started} project(s)")
+    pass.notes.each { |message| log(message) }
+    (scanner.warnings + pass.warnings).each { |message| alert(message) }
+  end
 
   # Every project MO acts on at iNaturalist wants its targets looked
   # up, not the alerting ones alone: an importing project's candidate

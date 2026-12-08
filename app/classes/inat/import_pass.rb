@@ -25,19 +25,24 @@ class Inat
   # Oldest record first, so a project with a long backlog cannot hold
   # the others out of a cycle.
   class ImportPass
-    attr_reader :warnings, :started, :imported
+    # notes say why a pass brought nothing in, which a count of zero
+    # cannot: no project asks for the cycle, or one was deferred. The
+    # cycle logs them; they are the ordinary state of things, not
+    # something to raise.
+    attr_reader :warnings, :notes, :started, :imported
 
     def self.run(...) = new(...).run
 
     def initialize(site: ExternalSite.inaturalist)
       @site = site
       @warnings = []
+      @notes = []
       @started = 0
       @imported = 0
     end
 
     def run
-      return self if sources.empty?
+      return no_sources if sources.empty?
 
       credential = Inat::ServiceCredential.mint
       return refuse(credential) unless usable?(credential)
@@ -48,6 +53,11 @@ class Inat
     end
 
     private
+
+    def no_sources
+      @notes << "No project has automatic iNaturalist importing on."
+      self
+    end
 
     def sources
       @sources ||=
@@ -111,6 +121,8 @@ class Inat
       return true if search.complete?
 
       InatTargetLookupJob.perform_later(source.project)
+      @notes << "Project #{source.project_id} waits on the target " \
+                "lookups this pass asked for."
       false
     end
 
