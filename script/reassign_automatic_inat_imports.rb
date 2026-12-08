@@ -56,22 +56,27 @@ class AutomaticInatImportReassignment
   end
 
   def process(import)
-    obs_ids = movable(import).pluck(:id)
-    return if obs_ids.empty?
-
-    puts("InatImport #{import.id} (project #{import.project_id}): " \
-         "#{obs_ids.size} Observation(s) held by user #{import.user_id} " \
-         "-- #{obs_ids.join(", ")}")
-    move(obs_ids, import.user_id)
+    movable(import).group_by(&:last).each do |from_id, rows|
+      report_group(import, from_id, rows.map(&:first))
+    end
   end
 
-  # Both clauses matter. Restricting to the import's user leaves an
-  # Observation someone has since taken over where it is, and excluding
-  # the importer keeps a second run from reporting work it already did.
+  def report_group(import, from_id, obs_ids)
+    puts("InatImport #{import.id} (project #{import.project_id}): " \
+         "#{obs_ids.size} Observation(s) held by user #{from_id} " \
+         "-- #{obs_ids.join(", ")}")
+    move(obs_ids, from_id)
+  end
+
+  # Held by anyone but the importer. The import's user says nothing
+  # about this: the first cycle after the fix deployed moved that to
+  # the importer, while the Observations it had created stayed where
+  # they were. Reporting the holder found, grouped, is what lets a
+  # dry run show an Observation someone has since taken over before
+  # an operator moves it.
   def movable(import)
-    Observation.where(inat_import_id: import.id,
-                      user_id: import.user_id).
-      where.not(user_id: importer.id)
+    Observation.where(inat_import_id: import.id).
+      where.not(user_id: importer.id).pluck(:id, :user_id)
   end
 
   def move(obs_ids, from_id)

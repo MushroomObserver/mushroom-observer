@@ -99,15 +99,28 @@ class ReassignAutomaticInatImportsTest < UnitTestCase
     assert_raises(SystemExit) { run_script("--aply") }
   end
 
-  # Somebody took the Observation over after the import, so it is no
-  # longer the import's to move.
-  def test_an_observation_another_user_now_holds_is_left_alone
+  # An Observation an unattended import created belongs to the importer
+  # whoever holds it now, and the dry run names that holder so an
+  # operator can stop before moving one somebody took over.
+  def test_the_holder_found_is_the_one_reported
     @obs.update_columns(user_id: users(:mary).id)
 
-    out = run_script("--apply")
+    out = run_script
 
-    assert_equal(users(:mary).id, @obs.reload.user_id)
-    assert_match(/nothing to move/i, out)
+    assert_match(/held by user #{users(:mary).id}/, out)
+    assert_match(/#{@obs.id}/, out)
+  end
+
+  # The state production was left in: the first cycle after the fix
+  # deployed moved the import record to the importer, while the
+  # Observations it had created stayed with the project's owner. Keying
+  # on the record's user found nothing here.
+  def test_a_record_already_moved_still_moves_its_observations
+    @import.update!(user: @importer)
+
+    run_script("--apply")
+
+    assert_equal(@importer.id, @obs.reload.user_id)
   end
 
   # A second run reports nothing rather than claiming the work again.
