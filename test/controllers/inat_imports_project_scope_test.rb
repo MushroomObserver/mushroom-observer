@@ -53,7 +53,7 @@ class InatImportsProjectScopeTest < FunctionalTestCase
 
   def project_site(**args)
     ProjectExternalSite.create!(project: @project, external_site: @inat,
-                                use_constraints: true, importing: true,
+                                importing: true,
                                 **args)
   end
 

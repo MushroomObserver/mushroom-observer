@@ -88,8 +88,7 @@ class InatTargetLookupJob < ApplicationJob
     broadcast(
       Views::Controllers::Projects::Candidates::REGION_ID,
       Views::Controllers::Projects::Candidates.new(
-        candidates: Inat::CandidateCount.for(project_site: site),
-        import_limit: site.import_limit
+        candidates: Inat::CandidateCount.for(project_site: site)
       )
     )
     Turbo::StreamsChannel.broadcast_remove_to(
@@ -103,7 +102,7 @@ class InatTargetLookupJob < ApplicationJob
     site = ExternalSite.inaturalist
     @project.project_external_sites.find_by(external_site: site) ||
       @project.project_external_sites.new(
-        external_site: site, use_constraints: @project.constraints?
+        external_site: site
       )
   end
 

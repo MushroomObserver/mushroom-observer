@@ -123,7 +123,6 @@ module Projects
       # The number is whatever iNat last answered, which the count job
       # stores; a render reads the row and asks iNat nothing.
       ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true,
                                   candidate_count: 238,
                                   candidate_count_checked_at: Time.zone.now)
       stub_request(:get, inat_api_matcher("taxa")).
@@ -192,7 +191,7 @@ module Projects
     def test_a_count_over_the_import_limit_says_so
       create_project_site(remote_project_id: "303327",
                           remote_project_name: "2026 NAMA Yoop",
-                          import_limit: 100, candidate_count: 238,
+                          candidate_count: 238,
                           candidate_count_checked_at: Time.zone.now)
       make_admin("dick")
       get(:index, params: { project_id: @project.id })
@@ -204,8 +203,7 @@ module Projects
     # Targets iNat does not know are named, not silently dropped.
     def test_unresolved_targets_are_listed
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+      ProjectExternalSite.create!(project: project, external_site: @inat)
       stub_request(:get, inat_api_matcher("taxa")).
         to_return(status: 200, body: { results: [] }.to_json)
       stub_request(:get, inat_api_matcher("places")).
@@ -232,8 +230,7 @@ module Projects
     # starts them with the button.
     def test_targets_with_no_saved_lookup_are_reported_not_looked_up
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+      ProjectExternalSite.create!(project: project, external_site: @inat)
       make_admin("dick")
       get(:index, params: { project_id: project.id })
 
@@ -257,8 +254,7 @@ module Projects
 
     def test_no_look_up_button_once_every_target_is_looked_up
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+      ProjectExternalSite.create!(project: project, external_site: @inat)
       stub_request(:get, inat_api_matcher("taxa")).
         to_return(status: 200, body: { results: [] }.to_json)
       stub_request(:get, inat_api_matcher("places")).
@@ -370,8 +366,7 @@ module Projects
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1" } })
+                      project_external_site: { remote_project_id: "303327" } })
 
       assert_redirected_to(
         project_external_sites_path(project_id: @project.id)
@@ -388,12 +383,11 @@ module Projects
     def test_a_site_admin_turns_automatic_importing_on
       existing = create_project_site(remote_project_id: "303327",
                                      remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true, importing: true)
+                                     importing: true)
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
                       project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1",
                                                importing: "1",
                                                auto_import: "1" } })
 
@@ -408,13 +402,12 @@ module Projects
     def test_a_site_admin_turns_automatic_importing_off
       existing = create_project_site(remote_project_id: "303327",
                                      remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true, importing: true,
+                                     importing: true,
                                      auto_import: true)
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
                       project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1",
                                                importing: "1",
                                                auto_import: "0" } })
 
@@ -425,13 +418,11 @@ module Projects
     # the settings it had.
     def test_automatic_importing_without_imports_is_refused
       existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true)
+                                     remote_project_name: "2026 NAMA Yoop")
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
                       project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1",
                                                importing: "0",
                                                auto_import: "1" } })
 
@@ -441,13 +432,11 @@ module Projects
 
     def test_update_clears_the_inat_project
       existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true)
+                                     remote_project_name: "2026 NAMA Yoop")
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "",
-                                               use_constraints: "1" } })
+                      project_external_site: { remote_project_id: "" } })
       existing.reload
 
       assert_nil(existing.remote_project_id)
@@ -455,7 +444,7 @@ module Projects
     end
 
     def test_a_site_admin_sets_the_ceiling
-      existing = create_project_site(use_constraints: true)
+      existing = create_project_site
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
@@ -466,8 +455,7 @@ module Projects
 
     def test_a_row_of_another_project_is_not_found
       other = ProjectExternalSite.create!(project: projects(:bolete_project),
-                                          external_site: @inat,
-                                          use_constraints: true)
+                                          external_site: @inat)
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: other.id,

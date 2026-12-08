@@ -375,20 +375,14 @@ class InatImport < ApplicationRecord
 
   private
 
-  # Memoized: the cap is read for each observation a run handles. A
-  # limit edited while a run is in flight applies to the next one.
+  # A flat ceiling on what one project may take in, all-time, rather
+  # than a number the project sets for itself (#5853). An import with
+  # no project is a person importing their observations and is not
+  # capped.
   def project_import_limit
-    return @project_import_limit if defined?(@project_import_limit)
-
-    @project_import_limit = stored_project_import_limit
-  end
-
-  def stored_project_import_limit
     return nil if project_id.blank?
 
-    ProjectExternalSite.
-      find_by(project_id: project_id,
-              external_site: ExternalSite.inaturalist)&.import_limit
+    Inat::Constants::IMPORT_CAP
   end
 
   def user_import_history?

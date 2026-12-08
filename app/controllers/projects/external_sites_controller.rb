@@ -136,7 +136,7 @@ module Projects
     def build_project_sites
       rows = @project.project_external_sites.index_by(&:external_site_id)
       rows[inat_site.id] ||= @project.project_external_sites.new(
-        external_site: inat_site, use_constraints: @project.constraints?
+        external_site: inat_site
       )
       rows[@site.external_site_id] = @site if @site
       rows
@@ -183,8 +183,7 @@ module Projects
 
     def site_params
       params.require(:project_external_site).
-        permit(:remote_project_id, :use_constraints, :importing,
-               :auto_import, :import_limit)
+        permit(:remote_project_id, :importing)
     end
   end
 end

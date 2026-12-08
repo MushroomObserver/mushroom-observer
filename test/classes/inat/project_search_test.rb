@@ -45,17 +45,10 @@ class Inat::ProjectSearchTest < UnitTestCase
     stub_request(:get, inat_api_matcher("places")).
       to_return(status: 200, body: { results: [] }.to_json)
 
-    url = search(remote_project_id: "102213", use_constraints: true).url
+    url = search(remote_project_id: "102213").url
 
     assert_includes(url, "project_id=102213")
     assert_includes(url, "swlat=#{locations(:burbank).south}")
-  end
-
-  # An unfollowed constraint is not part of the search.
-  def test_unfollowed_constraints_do_not_narrow
-    @project.update!(location: locations(:burbank))
-
-    assert_not_includes(search(remote_project_id: "102213").url, "swlat")
   end
 
   # ---- whether the targets resolved ------------------------------------
@@ -71,8 +64,7 @@ class Inat::ProjectSearchTest < UnitTestCase
     save_inat_lookups(rare)
 
     assert(Inat::ProjectSearch.new(
-      ProjectExternalSite.new(project: rare, external_site: @site,
-                              use_constraints: true)
+      ProjectExternalSite.new(project: rare, external_site: @site)
     ).targets_resolved?)
   end
 
@@ -85,8 +77,7 @@ class Inat::ProjectSearchTest < UnitTestCase
     stub_no_places
     save_inat_lookups(rare)
     search = Inat::ProjectSearch.new(
-      ProjectExternalSite.new(project: rare, external_site: @site,
-                              use_constraints: true)
+      ProjectExternalSite.new(project: rare, external_site: @site)
     )
 
     assert_not(search.targets_resolved?)
@@ -104,26 +95,13 @@ class Inat::ProjectSearchTest < UnitTestCase
   def test_targets_with_no_saved_lookup_are_not_complete
     rare = projects(:rare_fungi_project)
     search = Inat::ProjectSearch.new(
-      ProjectExternalSite.new(project: rare, external_site: @site,
-                              use_constraints: true)
+      ProjectExternalSite.new(project: rare, external_site: @site)
     )
 
     assert_not(search.complete?, "No target has a saved lookup")
     assert_equal(0, search.targets_looked_up, "No target has a saved lookup")
     assert_equal(rare.target_names.size + rare.target_locations.size,
                  search.targets_to_look_up, "Every target should be counted")
-  end
-
-  def test_unfollowed_constraints_need_no_lookups
-    search = Inat::ProjectSearch.new(
-      ProjectExternalSite.new(project: projects(:rare_fungi_project),
-                              external_site: @site,
-                              remote_project_id: "102213")
-    )
-
-    assert(search.complete?, "Unfollowed constraints need no lookups")
-    assert_equal(0, search.targets_to_look_up,
-                 "Unfollowed constraints have no targets to look up")
   end
 
   def stub_resolved(project)

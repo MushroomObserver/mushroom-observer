@@ -148,7 +148,7 @@ class InatAlertCycleJobTest < ActiveJob::TestCase
   def acting_row(project, **args)
     ProjectExternalSite.create!(project: project,
                                 external_site: external_sites(:inaturalist),
-                                use_constraints: true, **args)
+                                **args)
   end
 
   # The rows InatTargetLookupJob would save, without asking iNat.

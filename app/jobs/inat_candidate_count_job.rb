@@ -44,7 +44,7 @@ class InatCandidateCountJob < ApplicationJob
   # answers whichever is open.
   def broadcast(project_site, candidates)
     view = Views::Controllers::Projects::Candidates.new(
-      candidates: candidates, import_limit: project_site.import_limit
+      candidates: candidates
     )
     Turbo::StreamsChannel.broadcast_replace_to(
       self.class.stream(project_site.project),

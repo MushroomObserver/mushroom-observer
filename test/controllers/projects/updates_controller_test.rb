@@ -210,7 +210,7 @@ module Projects
     def test_an_importing_project_offers_a_link_to_the_import
       site = ProjectExternalSite.create!(
         project: @project, external_site: external_sites(:inaturalist),
-        use_constraints: true, importing: true
+        importing: true
       )
 
       get(:index, params: { project_id: @project.id })
@@ -223,8 +223,7 @@ module Projects
     # admins cannot open that tab, so the panel is the only place they
     # see which iNaturalist project the count counts (#5852).
     def test_the_inat_panel_names_the_project_it_mirrors
-      site = inat_import_site(use_constraints: true,
-                              remote_project_id: "303327",
+      site = inat_import_site(remote_project_id: "303327",
                               remote_project_name: "2026 NAMA Yoop")
 
       get(:index, params: { project_id: @project.id })
@@ -237,7 +236,7 @@ module Projects
     # An import narrowing by the project's constraints mirrors no
     # iNaturalist project, so there is none to name.
     def test_no_remote_project_names_none
-      inat_import_site(use_constraints: true)
+      inat_import_site
 
       get(:index, params: { project_id: @project.id })
 
@@ -249,7 +248,7 @@ module Projects
     # Everything the iNaturalist side offers sits in the panel, so a
     # project admin reads one place rather than three.
     def test_the_panel_holds_the_import_button_and_the_refresh
-      site = inat_import_site(use_constraints: true)
+      site = inat_import_site
 
       get(:index, params: { project_id: @project.id })
 
@@ -264,7 +263,7 @@ module Projects
     # MO's count and its toggle move down beside Add All, out of the
     # row that used to hold the import button.
     def test_mo_controls_sit_outside_the_panel
-      inat_import_site(use_constraints: true)
+      inat_import_site
 
       get(:index, params: { project_id: @project.id })
 
@@ -274,8 +273,7 @@ module Projects
 
     def test_a_site_not_importing_offers_no_link
       site = ProjectExternalSite.create!(
-        project: @project, external_site: external_sites(:inaturalist),
-        use_constraints: true
+        project: @project, external_site: external_sites(:inaturalist)
       )
 
       get(:index, params: { project_id: @project.id })
@@ -333,7 +331,7 @@ module Projects
     # A search built from targets iNat has not answered for yet would
     # show something narrower than the count means, so the link waits.
     def test_index_links_no_search_until_the_targets_are_looked_up
-      inat_import_site(use_constraints: true)
+      inat_import_site
 
       get(:index, params: { project_id: @project.id })
 
@@ -373,7 +371,7 @@ module Projects
     # button starts those too: a project admin has no other way to,
     # and without them the count job has nothing to ask iNat for.
     def test_refresh_count_looks_up_the_targets_it_is_waiting_on
-      inat_import_site(use_constraints: true)
+      inat_import_site
 
       assert_enqueued_with(job: InatTargetLookupJob, args: [@project]) do
         post(:refresh_count, params: { project_id: @project.id },
@@ -396,7 +394,7 @@ module Projects
     # tab listens to both or the progress line sits still until the
     # lookups finish.
     def test_index_listens_for_lookup_progress_and_for_the_count
-      inat_import_site(use_constraints: true)
+      inat_import_site
 
       get(:index, params: { project_id: @project.id })
 

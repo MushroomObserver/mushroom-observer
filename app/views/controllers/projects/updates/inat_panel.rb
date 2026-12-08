@@ -38,8 +38,7 @@ module Views::Controllers::Projects::Updates
       turbo_stream_from(InatTargetLookupJob.stream(@project))
       render_remote_project
       render(Views::Controllers::Projects::Candidates.new(
-               candidates: @candidates,
-               import_limit: @project_site.import_limit
+               candidates: @candidates
              ))
       render_actions
     end

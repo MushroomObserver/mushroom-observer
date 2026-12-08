@@ -14,7 +14,6 @@ module Views::Controllers::Projects
     REGION_ID = "project_site_candidates"
 
     prop :candidates, ::Inat::CandidateCount::Candidates
-    prop :import_limit, Integer
 
     def view_template
       div(id: REGION_ID) do
@@ -49,6 +48,10 @@ module Views::Controllers::Projects
       p(class: "mt-2 text-muted") { checked_at_text }
     end
 
+    def cap
+      ::Inat::Constants::IMPORT_CAP
+    end
+
     def checked_at_text
       return :project_sites_count_never_checked.t unless @candidates.checked_at
 
@@ -56,10 +59,10 @@ module Views::Controllers::Projects
     end
 
     def render_over_limit
-      return unless @candidates.total.to_i > @import_limit
+      return unless @candidates.total.to_i > cap
 
       p(class: "mt-2") do
-        :project_sites_over_limit.t(limit: @import_limit)
+        :project_sites_over_limit.t(limit: cap)
       end
     end
 

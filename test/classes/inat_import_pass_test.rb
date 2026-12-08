@@ -14,8 +14,9 @@ class InatImportPassTest < UnitTestCase
   end
 
   def auto_source(**args)
+    @project.update!(add_automatically: true)
     ProjectExternalSite.create!(project: @project, external_site: @site,
-                                importing: true, auto_import: true,
+                                importing: true,
                                 remote_project_id: "303327", **args)
   end
 
@@ -201,7 +202,7 @@ class InatImportPassTest < UnitTestCase
   # targets that have one, which is a different import, so the pass
   # asks for the lookup and leaves the import to a later cycle.
   def test_a_target_with_no_saved_lookup_is_asked_for_and_the_import_waits
-    source = auto_source(use_constraints: true)
+    source = auto_source
     search = Inat::ProjectSearch.new(source)
     pass = nil
 
@@ -246,7 +247,7 @@ class InatImportPassTest < UnitTestCase
   # every fungus in the project's area and dates, which the manual
   # import refuses too.
   def test_unresolved_targets_hold_the_import
-    source = auto_source(use_constraints: true)
+    source = auto_source
     search = Inat::ProjectSearch.new(source)
     search.stub(:complete?, true) do
       search.stub(:targets_resolved?, false) do

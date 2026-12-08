@@ -80,7 +80,7 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
   # The External Sites page follows along, and the lookups just
   # changed what the search covers, so a fresh count is queued.
   def test_progress_is_broadcast_and_the_count_requeued
-    site = project_site(use_constraints: true)
+    site = project_site
 
     stub_const(InatTargetLookupJob, :PROGRESS_EVERY, 1) { perform }
 
@@ -103,7 +103,7 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
   # Following the constraints is on by default, so it is no sign the
   # project wants anything looked up.
   def test_no_look_up_later_for_constraints_with_nothing_turned_on
-    project_site(use_constraints: true)
+    project_site
 
     assert_no_enqueued_jobs(only: InatTargetLookupJob) do
       InatTargetLookupJob.look_up_later(@project)
@@ -111,7 +111,7 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
   end
 
   def test_look_up_later_for_a_site_with_imports_on
-    project_site(use_constraints: true, importing: true)
+    project_site(importing: true)
 
     assert_enqueued_with(job: InatTargetLookupJob, args: [@project]) do
       InatTargetLookupJob.look_up_later(@project)
