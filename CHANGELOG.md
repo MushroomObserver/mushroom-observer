@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-08 (deploy-2026-12-08-16-11)
+
+- Fix automatic iNaturalist project importer ([PR5846](https://github.com/MushroomObserver/mushroom-observer/pull/5846), @mo-nathan)
+
 ## 2026-12-08 (deploy-2026-12-08-13-00)
 
 - Refactor `Checklist` to use `Query::Names` and redirect "site checklist" to Names index ([PR5815](https://github.com/MushroomObserver/mushroom-observer/pull/5815), @nimmolo)
