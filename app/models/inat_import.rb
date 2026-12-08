@@ -274,6 +274,21 @@ class InatImport < ApplicationRecord
     save
   end
 
+  # Whether an import under this record stamps the MO link back onto
+  # the source iNat observation. The `default` setting defers to the
+  # environment, and an unattended pass reads the same answer: the
+  # service credential it would mint exists to write that link, so
+  # where no link is written there is nothing to mint it for.
+  def writes_back?
+    return self.class.writes_back_by_default? if writeback_default?
+
+    writeback_force?
+  end
+
+  def self.writes_back_by_default?
+    !Rails.env.development?
+  end
+
   # Users who can import others users' iNat observations
   def self.super_importers
     Project.find_by(title: "SuperImporters").user_group.users

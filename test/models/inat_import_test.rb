@@ -604,4 +604,30 @@ class InatImportTest < ActiveSupport::TestCase
     assert_nil(event["license_code"])
     assert_equal(2, event["count"])
   end
+
+  # The environment decides for an import that was not told either way,
+  # and it decides for an unattended pass through the same predicate.
+  def test_whether_an_import_writes_its_link_back
+    import = inat_imports(:rolf_inat_import)
+
+    assert_predicate(import, :writeback_default?)
+    assert_equal(InatImport.writes_back_by_default?, import.writes_back?)
+
+    import.writeback_skip!
+
+    assert_not(import.writes_back?)
+
+    import.writeback_force!
+
+    assert(import.writes_back?)
+  end
+
+  def test_the_default_follows_the_environment
+    assert(InatImport.writes_back_by_default?,
+           "the test environment stands in for production here")
+
+    Rails.env.stub(:development?, true) do
+      assert_not(InatImport.writes_back_by_default?)
+    end
+  end
 end

@@ -40,7 +40,7 @@ class Inat
       return self if sources.empty?
 
       credential = Inat::ServiceCredential.mint
-      return refuse(credential) unless credential.usable?
+      return refuse(credential) unless usable?(credential)
 
       @api_token = credential.api_token
       sources.each { |source| import_from(source) }
@@ -59,7 +59,14 @@ class Inat
     # Importing without writing the back-link would leave iNaturalist
     # with no sign MO holds the observation, and the candidate search
     # relies on that field to stop handing the same observation back,
-    # so a pass with no credential imports nothing.
+    # so a pass that would write one and cannot imports nothing. Where
+    # the link is not written at all -- development -- the credential is
+    # for nothing, and the reads a batch makes are of public records, so
+    # the pass runs unauthenticated.
+    def usable?(credential)
+      credential.usable? || !InatImport.writes_back_by_default?
+    end
+
     def refuse(credential)
       @warnings << credential.problem
       self

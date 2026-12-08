@@ -8,22 +8,15 @@ class Inat
     module Writeback
       private
 
-      # Stamp the MO observation's URL onto the source iNat observation. Only
-      # called when writing back: `finalize_import` gates this on
-      # `skip_inat_writeback?` (skipped by default in development so a local
-      # import never annotates a real iNat observation; production writes back,
-      # and the test suite is isolated from iNat by WebMock). Admins can
-      # override per import via a checkbox on the import form
-      # (InatImport#writeback).
+      # Stamp the MO observation's URL onto the source iNat observation.
+      # Only called when writing back: `finalize_import` gates this on
+      # `InatImport#writes_back?`, skipped by default in development so a
+      # local import never annotates a real iNat observation. Production
+      # writes back, the test suite is isolated from iNat by WebMock, and an
+      # admin can override per import from the import form.
       def update_inat_observation
         update_mushroom_observer_url_field
         sleep(1) # Avoid hitting iNat API rate limits
-      end
-
-      def skip_inat_writeback?
-        return Rails.env.development? if @inat_import.writeback_default?
-
-        @inat_import.writeback_skip?
       end
 
       def update_mushroom_observer_url_field

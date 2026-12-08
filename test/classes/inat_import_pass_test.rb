@@ -63,6 +63,30 @@ class InatImportPassTest < UnitTestCase
     assert_equal(["no token installed"], pass.warnings)
   end
 
+  # The credential exists to write the back-link, so where no link is
+  # written -- development -- a missing token holds nothing up, and the
+  # batch reads iNaturalist's public records unauthenticated.
+  def test_with_no_link_to_write_a_missing_token_stops_nothing
+    auto_source
+    ran = []
+
+    Rails.env.stub(:development?, true) do
+      Inat::ServiceCredential.stub(:mint, unusable_credential) do
+        InatImportJob.stub(:perform_now, ->(*, **) { ran << :imported }) do
+          pass = run_pass
+
+          assert_empty(pass.warnings)
+          assert_equal(1, pass.started)
+        end
+      end
+    end
+
+    assert_equal([:imported], ran)
+    record = InatImport.find_by(project_id: @project.id)
+
+    assert_nil(record.token, "an unauthenticated pass stores no token")
+  end
+
   def test_a_configured_project_imports_under_the_service_token
     source = auto_source
 

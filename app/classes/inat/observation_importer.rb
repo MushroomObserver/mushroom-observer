@@ -238,7 +238,7 @@ class Inat
     end
 
     def finalize_import
-      update_inat_observation unless skip_inat_writeback?
+      update_inat_observation if @inat_import.writes_back?
       log("Imported iNat #{@inat_obs[:id]} as MO #{@observation.id}" \
           "#{" (skeleton)" if skeleton?}")
       increment_imported_counts
