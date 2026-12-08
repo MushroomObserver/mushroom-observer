@@ -1,2 +1,5 @@
-|{white-space:nowrap}. 2026-11-28 | Fix the Next button getting stuck on a project's Observations page | "PR#5810":https://github.com/MushroomObserver/mushroom-observer/pull/5810 |
-|{white-space:nowrap}. 2026-11-27 | Add Sequence links to Observation downloads | "PR#5797":https://github.com/MushroomObserver/mushroom-observer/pull/5797 |
+|{white-space:nowrap}. 2026-12-08 | Import a Project's iNaturalist Observations automatically | "PR#5833":https://github.com/MushroomObserver/mushroom-observer/pull/5833 |
+|{white-space:nowrap}. 2026-12-07 | Show how many iNaturalist Observations a Project can import | "PR#5821":https://github.com/MushroomObserver/mushroom-observer/pull/5821 |
+|{white-space:nowrap}. 2026-12-07 | Update Observation location if Location shrinks to no longer contain the Observation | "PR#5779":https://github.com/MushroomObserver/mushroom-observer/pull/5779 |
+|{white-space:nowrap}. 2026-12-06 | Speed up Observation searches and show the result count | "PR#5829":https://github.com/MushroomObserver/mushroom-observer/pull/5829 |
+|{white-space:nowrap}. 2026-12-02 | Fix name styling and speed up large Species List Checklists | "PR#5815":https://github.com/MushroomObserver/mushroom-observer/pull/5815 |
