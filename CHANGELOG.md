@@ -2,7 +2,7 @@
 
 ## 2026-12-08 (deploy-2026-12-08-16-11)
 
-- An automatic iNaturalist import acts as MO's importer account ([PR5846](https://github.com/MushroomObserver/mushroom-observer/pull/5846), @mo-nathan)
+- Fix automatic iNaturalist project importer ([PR5846](https://github.com/MushroomObserver/mushroom-observer/pull/5846), @mo-nathan)
 
 ## 2026-12-08 (deploy-2026-12-08-13-00)
 
