@@ -88,6 +88,22 @@ Lists and tables and code blocks still use their natural line structure — this
 
 Cut the word outright rather than substituting a synonym ("truly," "legitimately," etc. have the same problem). "A real caller" → "a caller." "This actually broke" → "this broke." If the sentence needs support for the claim, add the evidence instead of an intensifier.
 
+## Present tense, for the change and for the behavior it changes
+
+**Write the body in the present tense** (nimmolo, 2026-12-07). A reviewer reads a PR before it merges, so a change written as though it already happened describes a state that does not exist yet. The behavior the PR changes takes the present tense too: it is what the code does today, and stays so right up to the merge.
+
+Wrong:
+
+```
+In addition, the time estimates for observation imports were off, because the stored averages they are built from had counted time the import spent waiting in the job queue as time spent importing.
+```
+
+Right:
+
+```
+In addition, the time estimates for observation imports are off, because the stored averages they are built from count time the import spends waiting in the job queue as time spent importing.
+```
+
 ## Summary: what changed for a user, not how it works
 
 **Open with what someone can now do, and where.** A paragraph explaining how things work today, so the next sentence can say "this changes it", is the most common opening and the least useful one. The before state is in the diff and in the issue.
