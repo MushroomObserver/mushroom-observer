@@ -27,10 +27,24 @@ Capybara.register_driver(:mo_cuprite) do |app|
                      {}
                    end
 
+  # Capybara reuses one Chrome process across every test in a worker,
+  # clearing cookies between tests but not Chrome's autofill memory --
+  # a value typed in one test can get offered as an autofill
+  # suggestion in a later, unrelated test's field. Append to Ferrum's
+  # default "disable-features" list rather than replacing it --
+  # Hash#merge below replaces a key, it doesn't join the two comma
+  # lists.
+  default_disabled_features =
+    Ferrum::Browser::Options::Chrome::DEFAULT_OPTIONS["disable-features"]
+  autofill_options = {
+    "disable-features" =>
+      "#{default_disabled_features},Autofill,AutofillServerCommunication"
+  }
+
   Capybara::Cuprite::Driver.new(
     app,
     window_size: [1200, 800],
-    browser_options: docker_options,
+    browser_options: docker_options.merge(autofill_options),
     # Increase Chrome startup wait time (required for stable CI builds)
     process_timeout: 15,
     # Enable debugging capabilities

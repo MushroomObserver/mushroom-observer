@@ -137,6 +137,14 @@ MushroomObserver::Application.configure do
 
   config.bot_enabled = true
 
+  # System tests don't hit Google's live Maps/Geocoding/Elevation APIs
+  # by default -- map_controller.js/geocode_controller.js check for
+  # data-google-maps-api-stub on <body> and construct fake API
+  # objects instead (see Views::Layouts::Application). The one
+  # exception, GoogleMapsApiSmokeTest, flips this to false, since it
+  # tests whether the key works.
+  config.stub_google_maps_api = true
+
   # Use :test adapter so we can assert on enqueued jobs.
   # Tests that need deliver_later to run synchronously should use
   # perform_enqueued_jobs { ... } block.

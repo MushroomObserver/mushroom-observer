@@ -94,6 +94,11 @@ export const AUTOCOMPLETER_OUTLETS = ["map"]
 // instead (see hidePulldown()'s comment).
 const PULLDOWN_OPEN_CLASS = "open"
 
+// A positive marker for "not open", toggled inversely to
+// PULLDOWN_OPEN_CLASS -- lets a test assert the closed state
+// directly instead of asserting the open class is absent.
+const PULLDOWN_CLOSED_CLASS = "closed"
+
 // Types that have their own dedicated controller files.
 // Used by swap() to determine if controller change is needed.
 const CONTROLLER_TYPES = [
@@ -195,6 +200,7 @@ export default class BaseAutocompleterController extends Controller {
 
     this.default_action = this.listTarget?.children[0]?.dataset.action;
     this.prepareInputElement();
+    this.hidePulldown();
   }
 
   /**
@@ -820,6 +826,7 @@ export default class BaseAutocompleterController extends Controller {
 
       if (matches.length > 1 || this.getSearchToken() != matches[0]['name']) {
         this.clearHide();
+        this.wrapTarget?.classList?.remove(PULLDOWN_CLOSED_CLASS);
         this.wrapTarget?.classList?.add(PULLDOWN_OPEN_CLASS);
         this.menu_up = true;
       } else {
@@ -836,6 +843,7 @@ export default class BaseAutocompleterController extends Controller {
   // itself.
   hidePulldown() {
     this.wrapTarget?.classList?.remove(PULLDOWN_OPEN_CLASS);
+    this.wrapTarget?.classList?.add(PULLDOWN_CLOSED_CLASS);
     this.menu_up = false;
   }
 

@@ -30,7 +30,7 @@ class AccordionSystemTest < ApplicationSystemTestCase
     assert_no_selector("##{edit_pane_id}.#{EXPANDED}")
 
     # 1. Click "Edit" — edit pane opens, view pane collapses.
-    within("#notes_#{key_id}") { click_on(:edit.ti) }
+    within("#notes_#{key_id}") { find("[data-role='edit_api_key']").click }
 
     assert_selector("##{edit_pane_id}.collapse.#{EXPANDED}")
     assert_no_selector("##{view_pane_id}.#{EXPANDED}")
@@ -44,7 +44,7 @@ class AccordionSystemTest < ApplicationSystemTestCase
     assert_no_selector("##{edit_pane_id}.#{EXPANDED}")
 
     # 3. Click "Edit" again — edit pane opens again.
-    within("#notes_#{key_id}") { click_on(:edit.ti) }
+    within("#notes_#{key_id}") { find("[data-role='edit_api_key']").click }
 
     assert_selector("##{edit_pane_id}.collapse.#{EXPANDED}")
 
