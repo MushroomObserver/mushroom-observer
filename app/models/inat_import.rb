@@ -224,8 +224,15 @@ class InatImport < ApplicationRecord
     update!(unlicensed_image_events: unlicensed_image_events + [event])
   end
 
+  # MAX_IMPORTABLE bounds one run. A project's import limit is what the
+  # project allows altogether, so it is read against what this record
+  # has ever brought in: a project's automatic import resumes across
+  # cycles, each cycle a run with its own counters (#5416).
   def reached_import_cap?
-    imported_count.to_i >= MAX_IMPORTABLE
+    return true if imported_count.to_i >= MAX_IMPORTABLE
+
+    limit = project_import_limit
+    limit.present? && total_imported_count.to_i >= limit
   end
 
   # This run will never import more than MAX_IMPORTABLE, regardless of how
@@ -265,6 +272,21 @@ class InatImport < ApplicationRecord
           end
     self.response_errors += "#{msg}\n"
     save
+  end
+
+  # Whether an import under this record stamps the MO link back onto
+  # the source iNat observation. The `default` setting defers to the
+  # environment, and an unattended pass reads the same answer: the
+  # service credential it would mint exists to write that link, so
+  # where no link is written there is nothing to mint it for.
+  def writes_back?
+    return self.class.writes_back_by_default? if writeback_default?
+
+    writeback_force?
+  end
+
+  def self.writes_back_by_default?
+    !Rails.env.development?
   end
 
   # Users who can import others users' iNat observations
@@ -352,6 +374,22 @@ class InatImport < ApplicationRecord
   #########
 
   private
+
+  # Memoized: the cap is read for each observation a run handles. A
+  # limit edited while a run is in flight applies to the next one.
+  def project_import_limit
+    return @project_import_limit if defined?(@project_import_limit)
+
+    @project_import_limit = stored_project_import_limit
+  end
+
+  def stored_project_import_limit
+    return nil if project_id.blank?
+
+    ProjectExternalSite.
+      find_by(project_id: project_id,
+              external_site: ExternalSite.inaturalist)&.import_limit
+  end
 
   def user_import_history?
     InatImport.where(user: user).sum(:total_imported_count).to_i.positive?

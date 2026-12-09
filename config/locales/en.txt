@@ -2842,11 +2842,15 @@
   project_sites_use_constraints: Follow this project's constraints
   project_sites_use_constraints_help: A project's constraints are its target names, its target locations, the area of its location, and its dates. Whichever of those the project sets are applied; a project that sets none constrains nothing.
   project_sites_importing: Enable imports
+  project_sites_importing_help: Observations matching the settings above may be imported into this project. A project admin brings them in from the project's Update page.
+  project_sites_auto_import: Import automatically
+  project_sites_auto_import_help: Mushroom Observer checks these settings every few minutes and imports what it finds, with nobody starting it. Leave this off to import by hand first and see what arrives.
   project_sites_import_limit: Import limit
   project_sites_import_limit_help: The most observations Mushroom Observer will ever import into this project.
   project_site_updated: External site settings saved.
   project_site_duplicate_site: This project already has settings for that site.
   project_site_needs_a_source: Give an iNaturalist project or use this project's constraints before turning importing on.
+  project_site_auto_needs_importing: Enable imports before turning automatic importing on.
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
   project_import_start: "iNat Update"
@@ -3049,6 +3053,9 @@
   inat_no_authorization: iNat import aborted; MO did not received authorization to access iNat user data
   inat_wrong_user: "[inat_logged_in_user] is logged into iNat. To import iNat observations of [inat_username] make sure that [inat_username] is logged into iNat on your device"
   inat_user_opted_out: "iNaturalist user [login] has opted out of having their data included on Mushroom Observer, so observations they posted are imported without images or notes, or skipped."
+
+  inat_no_importer_account: "There is no [login] account on MO, so an automatic iNat import has no account to act as"
+  inat_image_import_failed: "Failed to import image [id]: [error]"
 
   inat_leading_id: Leading ID as of
   inat_corrected_spelling: (corrected spelling)
@@ -3654,6 +3661,8 @@
   email_project_alert_row_undated: "[name], date unknown, in [projects]:"
   email_project_alert_row_activity: "[name], observed [date], in [projects] - [what]:"
   email_project_alert_row_activity_undated: "[name], date unknown, in [projects] - [what]:"
+  email_project_alert_row_on_mo: "(already on Mushroom Observer)"
+  email_project_alert_row_importing: "(being imported into Mushroom Observer)"
   email_project_alert_what_changed_from: "changed from [name]"
   email_project_alert_what_comment: a comment was added
   email_project_alert_what_confirmed: the current name was confirmed

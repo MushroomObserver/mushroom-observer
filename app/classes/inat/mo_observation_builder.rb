@@ -290,7 +290,7 @@ class Inat
     end
 
     def user_api_key
-      APIKey.find_by(user: user, notes: MO_API_KEY_NOTES).key
+      APIKey.find_or_create_verified(user: user, notes: MO_API_KEY_NOTES).key
     end
 
     def update_names_and_proposals

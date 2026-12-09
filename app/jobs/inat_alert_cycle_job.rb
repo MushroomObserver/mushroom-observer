@@ -5,9 +5,14 @@
 # match it against each project, and send each admin one message for
 # the cycle.
 #
-# On its own queue with its own worker (config/queue.yml), because the
-# import half will hold a thread for minutes at a time and an alert is
-# the half that is urgent.
+# The import half runs here too, between the scan and the delivery, so
+# a message can say an observation is already on MO (#5831). It starts
+# one batch per project and leaves the rest to the continuation jobs
+# the import enqueues for itself, which keeps the cycle's own share to
+# a minute or two: an observation costs about 8 seconds to import.
+#
+# On its own queue with its own worker (config/queue.yml), because an
+# alert is the urgent half of the cycle.
 #
 # A peak run can outlast the cycle that started it, so the concurrency
 # guard is explicit, and its duration is well above ten minutes --
@@ -25,13 +30,23 @@ class InatAlertCycleJob < ApplicationJob
     look_up_missing_targets
     scanner = Inat::AlertScanner.new
     digests = scanner.scan
+    pass = Inat::ImportPass.run
     ProjectAlert.deliver_scanned(digests)
-    log("InatAlertCycleJob: #{scanner.alerts_sent} alerts, " \
-        "#{digests.size} recipients")
-    scanner.warnings.each { |message| alert(message) }
+    report(scanner, digests, pass)
   end
 
   private
+
+  # A count of zero says nothing about why, so the pass's notes are
+  # logged beside the summary. A warning is worth an alert; a note is
+  # the ordinary state of things and stays in the log.
+  def report(scanner, digests, pass)
+    log("InatAlertCycleJob: #{scanner.alerts_sent} alerts, " \
+        "#{digests.size} recipients, #{pass.imported} imported from " \
+        "#{pass.started} project(s)")
+    pass.notes.each { |message| log(message) }
+    (scanner.warnings + pass.warnings).each { |message| alert(message) }
+  end
 
   # Every project MO acts on at iNaturalist wants its targets looked
   # up, not the alerting ones alone: an importing project's candidate

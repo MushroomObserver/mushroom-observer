@@ -254,9 +254,7 @@ class InatImportsController < ApplicationController
   end
 
   def assure_user_has_inat_import_api_key
-    key = APIKey.find_by(user: @user, notes: MO_API_KEY_NOTES)
-    key = APIKey.create(user: @user, notes: MO_API_KEY_NOTES) if key.nil?
-    key.verify! if key.verified.nil?
+    APIKey.find_or_create_verified(user: @user, notes: MO_API_KEY_NOTES)
   end
 
   # A new persistent record per import, so each import's results are kept.

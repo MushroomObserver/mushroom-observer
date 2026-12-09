@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-08 (deploy-2026-12-08-16-11)
+
+- Fix automatic iNaturalist project importer ([PR5846](https://github.com/MushroomObserver/mushroom-observer/pull/5846), @mo-nathan)
+
+## 2026-12-08 (deploy-2026-12-08-13-00)
+
+- Refactor `Checklist` to use `Query::Names` and redirect "site checklist" to Names index ([PR5815](https://github.com/MushroomObserver/mushroom-observer/pull/5815), @nimmolo)
+- Fix flaky grid-box reviewed-toggle click in `HelpIdentifySystemTest` ([PR5819](https://github.com/MushroomObserver/mushroom-observer/pull/5819), @nimmolo)
+- Bump webmock from 3.38.0 to 4.0.0 ([PR5822](https://github.com/MushroomObserver/mushroom-observer/pull/5822), @app/dependabot)
+- Bump cuprite from 0.20.1 to 0.21 ([PR5823](https://github.com/MushroomObserver/mushroom-observer/pull/5823), @app/dependabot)
+- Bump prawn-manual_builder from 0.5.0 to 0.6.0 ([PR5825](https://github.com/MushroomObserver/mushroom-observer/pull/5825), @app/dependabot)
+- Bump prawn from 2.4.0 to 2.5.0 ([PR5824](https://github.com/MushroomObserver/mushroom-observer/pull/5824), @app/dependabot)
+- Bump puma from 8.1.2 to 8.1.3 ([PR5826](https://github.com/MushroomObserver/mushroom-observer/pull/5826), @app/dependabot)
+- WIP - backport more changes from BS4 cutover ([PR5809](https://github.com/MushroomObserver/mushroom-observer/pull/5809), @nimmolo)
+- Serve search from FULLTEXT indexes, cache its results, and run two threads per worker ([PR5829](https://github.com/MushroomObserver/mushroom-observer/pull/5829), @mo-nathan)
+- Hand off only broad test runs in `.claude/rules/testing.md` ([PR5830](https://github.com/MushroomObserver/mushroom-observer/pull/5830), @mo-nathan)
+- Move Observations off Location whose box no longer contains them ([PR5779](https://github.com/MushroomObserver/mushroom-observer/pull/5779), @JoeCohen)
+- Store the iNat candidate count on `project_external_sites`, show it on the Updates tab ([PR5821](https://github.com/MushroomObserver/mushroom-observer/pull/5821), @mo-nathan)
+- Write PR summaries for a reviewer, not a reader of the diff ([PR5835](https://github.com/MushroomObserver/mushroom-observer/pull/5835), @mo-nathan)
+- Import a project's iNaturalist candidates from the ten-minute cycle ([PR5833](https://github.com/MushroomObserver/mushroom-observer/pull/5833), @mo-nathan)
+- Write a PR body in the present tense ([PR5842](https://github.com/MushroomObserver/mushroom-observer/pull/5842), @mo-nathan)
+
 ## 2026-11-30 (deploy-2026-11-30-13-00)
 
 - Add sequence URLs to raw Observation download ([PR5797](https://github.com/MushroomObserver/mushroom-observer/pull/5797), @JoeCohen)
