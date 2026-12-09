@@ -34,7 +34,7 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
     assert_selector("#obs_#{obs.id}_naming_form", wait: 3)
     within("#obs_#{obs.id}_naming_form") do
       assert_field("naming_name", wait: 4)
-      fill_in_autocompleter("naming_name", with: nd1.text_name[0..-2])
+      fill_in_autocompleter("naming_name", with: nd1.text_name)
       assert_no_selector(".auto_complete")
       click_commit
     end
@@ -47,7 +47,7 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
 
     within("#obs_#{obs.id}_naming_form") do
       fill_in("naming_name", with: "")
-      fill_in_autocompleter("naming_name", with: n_d.text_name[0..-2])
+      fill_in_autocompleter("naming_name", with: n_d.text_name)
       assert_no_selector(".auto_complete")
       assert_selector("#naming_vote_value")
       select("Doubtful", from: "naming_vote_value")

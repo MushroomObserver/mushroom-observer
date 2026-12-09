@@ -11,8 +11,9 @@ module RuboCop
       # .claude/rules/system_test_state_polling.md).
       #
       # No exception is built into this cop -- every call site,
-      # including a poll loop's interval sleep, needs its
-      # `# rubocop:disable`/`# rubocop:enable` pair with a comment
+      # including a poll loop's interval sleep, needs a
+      # `# rubocop:disable`/`# rubocop:enable` pair (or
+      # `# rubocop:disable-next` for a single line) with a comment
       # explaining why no DOM-based wait covers it.
       #
       # @example
@@ -28,7 +29,8 @@ module RuboCop
         MSG = "Don't call `sleep` in a system test -- assert on the " \
               "specific DOM/state change instead. If no DOM-based " \
               "wait exists for this, wrap the call in a " \
-              "`# rubocop:disable`/`# rubocop:enable` pair with a " \
+              "`# rubocop:disable`/`# rubocop:enable` pair (or " \
+              "`# rubocop:disable-next` for a single line) with a " \
               "comment explaining why -- see " \
               ".claude/rules/system_test_flakiness.md and " \
               ".claude/rules/system_test_state_polling.md."

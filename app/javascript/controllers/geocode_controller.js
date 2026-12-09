@@ -65,6 +65,8 @@ export default class extends Controller {
   tryToGeocode() {
     this.verbose("geocode:tryToGeocode")
     this.googleMapsReady.then(() => {
+      if (!this.geocoder) return // Maps library failed to load
+
       const location = this.validateLatLngInputs(false)
 
       if (location &&
@@ -97,6 +99,8 @@ export default class extends Controller {
   tryToGeolocate() {
     this.verbose("geocode:tryToGeolocate")
     this.googleMapsReady.then(() => {
+      if (!this.geocoder) return // Maps library failed to load
+
       const address = this.placeInputTarget.value
 
       if (this.ignorePlaceInput === false &&
@@ -304,6 +308,8 @@ export default class extends Controller {
 
     this.verbose("geocode:getElevations")
     this.googleMapsReady.then(() => {
+      if (!this.elevationService) return // Maps library failed to load
+
       // "Get Elevation" button on a form sends this param
       if (this.hasGetElevationTarget &&
         points.hasOwnProperty('params') && points.params?.points === "input") {
