@@ -104,8 +104,13 @@ class RedundantEmailMonitor
     end
   end
 
+  # An address is crc32'd for the same reason the fingerprint is: it is
+  # the one thing identifying a recipient that is not a User, and the
+  # key is the part that gets stored.
   def recipient_key
-    user? ? "user-#{@recipient.id}" : @recipient.to_s
+    return "user-#{@recipient.id}" if user?
+
+    "address-#{Zlib.crc32(@recipient.to_s)}"
   end
 
   # A User is named by id and login; an address is all there is to say
