@@ -118,6 +118,23 @@ class CheckboxFieldTest < ComponentTestCase
     assert_includes(form, "<em>Note</em>")
   end
 
+  # inline: true swaps the between slot's wrapper from the block-level
+  # "form-between" spacer to FieldLabelRow::GAP_TRAILING ("mr-2"), the
+  # same trailing gap an inline field's label row uses -- see
+  # FieldWithHelp#between_class.
+  # rubocop:disable-next MO/NoCosmeticClassAssertion
+  def test_checkbox_field_with_between_slot_inline
+    form = render_form do
+      checkbox_field(:placeholder, label: "Test", inline: true) do |field|
+        field.with_between do
+          em { "Note" }
+        end
+      end
+    end
+
+    assert_html(form, ".mr-2", text: "Note")
+  end
+
   # Regression: array-mode checkbox per-option labels also carry `for=`,
   # AND the inputs get value-suffixed ids (so multiple options don't
   # collide). MO's CheckboxField bypasses upstream's Checkbox component
