@@ -57,7 +57,7 @@ module Views::Layouts::App
         variant: :strip,
         id: "dismiss-banner",
         icon: :chevron_up,
-        icon_title: :close.ti,
+        title: :close.ti,
         class: "close",
         data: { banner_target: "dismissButton",
                 version: banner.version },

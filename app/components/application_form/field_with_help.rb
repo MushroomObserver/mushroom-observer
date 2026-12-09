@@ -65,7 +65,7 @@ class Components::ApplicationForm < Superform::Rails::Form
       Link(type: :collapse_toggle,
            target_id: help_id,
            icon: :question,
-           icon_title: :help.ti,
+           title: :help.ti,
            class: class_names("info-collapse-trigger",
                               FieldLabelRow::GAP_LEADING,
                               "inline-flex-center"))

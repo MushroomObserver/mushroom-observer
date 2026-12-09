@@ -123,7 +123,7 @@ class Views::Layouts::TopNav < Views::Base
         type: :collapse_toggle,
         target_id: "search_nav",
         icon: :search,
-        icon_title: :search.ti,
+        title: :search.ti,
         tooltip_placement: :bottom,
         variant: :outline, size: :sm,
         class: "top_nav_button top_nav_icon_button",
@@ -249,7 +249,7 @@ class Views::Layouts::TopNav < Views::Base
     Button(
       variant: :success, size: :sm,
       icon: :interests,
-      icon_title: :banner_show_tooltip.t,
+      title: :banner_show_tooltip.t,
       tooltip_placement: :bottom,
       class: "mr-0 ml-3 top_nav_button top_nav_icon_button d-none",
       data: { banner_target: "showButton" }

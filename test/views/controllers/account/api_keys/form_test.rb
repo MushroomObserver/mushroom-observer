@@ -31,7 +31,7 @@ module Views::Controllers::Account::APIKeys
       assert_html(html, ".input-group-btn")
       assert_html(html, "#api_key_notes")
       assert_html(html, "[data-toggle='collapse']")
-      assert_html(html, "[data-toggle='collapse'] span[aria-label='" \
+      assert_html(html, "[data-toggle='collapse'][aria-label='" \
                         "#{:cancel.ti}']")
       assert_html(html, "[data-toggle='collapse'] svg.mo-icon-cancel")
       assert_html(

@@ -83,7 +83,7 @@ module Views::Controllers::Projects::ExternalSites
     def render_clear_button
       Button(tag: :a, variant: :strip, icon: :delete, href: "#",
              role: "button", class: "text-danger ml-2",
-             icon_title: :project_sites_clear_remote_project.l,
+             title: :project_sites_clear_remote_project.l,
              data: { action: "remote-project#clear:prevent" })
     end
 

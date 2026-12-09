@@ -120,8 +120,7 @@ module Views::Controllers::Account::APIKeys
              icon: :edit,
              variant: :outline,
              title: :edit.ti,
-             data: { role: "edit_api_key", parent: "#notes_#{key.id}",
-                     tooltip_target: "tip" })
+             data: { role: "edit_api_key", parent: "#notes_#{key.id}" })
     end
 
     def render_edit_notes_form(key)
