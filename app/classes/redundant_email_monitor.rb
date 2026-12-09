@@ -12,12 +12,13 @@ require("zlib")
 # same list every cycle, a job re-running a notification -- and which
 # bug it is decides the fix, so nothing is suppressed here.
 class RedundantEmailMonitor
-  WINDOW = 3.hours
+  WINDOW = 1.hour
   # Ten minutes is the shortest cycle MO runs a mailer from, so a
-  # ten-minute loop trips this inside two hours, while a burst from one
-  # person's activity (a foray's worth of uploads, a thread of comments)
-  # stays under it.
-  THRESHOLD = 12
+  # ten-minute loop trips this within the hour. A month of production
+  # mail logs replayed through script/replay_email_tripwire.rb holds
+  # nothing else that reaches six: a burst from one person's activity
+  # is many records, not one repeated, so it lands on a counter each.
+  THRESHOLD = 6
   # How many records an alert names before it summarizes the rest.
   RECORDS_SHOWN = 10
   # view_params nests a record one or two levels down at most (an array
@@ -40,7 +41,7 @@ class RedundantEmailMonitor
 
     RedundantEmailAlertJob.perform_later(
       mailer: @mailer, recipient: recipient_label, about: about_label,
-      count: THRESHOLD, window_hours: WINDOW.in_hours.to_i
+      count: THRESHOLD, window: WINDOW.inspect
     )
   end
 

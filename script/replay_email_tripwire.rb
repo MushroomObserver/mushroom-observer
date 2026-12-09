@@ -4,12 +4,13 @@
 # have alerted, and on what? Read-only.
 #
 #   bin/rails runner script/replay_email_tripwire.rb [LOG ...] \
-#     [--window=3] [--threshold=12] [--near=6] [--list=25] [--top=20]
+#     [--window=1] [--threshold=6] [--near=3] [--list=25] [--top=20]
 #
 # A LOG may be a file, a .gz file, or a directory read recursively.
-# With none given it reads MO.email_debug_log_path; --window is hours.
+# With none given it reads MO.email_debug_log_path; --window is hours,
+# and the window and threshold default to the live monitor's.
 class EmailTripwireReplay
-  OPTIONS = { "window" => 3, "threshold" => nil, "near" => nil,
+  OPTIONS = { "window" => nil, "threshold" => nil, "near" => nil,
               "list" => 25, "top" => 20 }.freeze
 
   # One pass over the log, collecting send times per fingerprint.
@@ -99,6 +100,7 @@ class EmailTripwireReplay
     @given = []
     @options = OPTIONS.dup
     parse(argv)
+    @options["window"] ||= RedundantEmailMonitor::WINDOW.in_hours.to_i
     @options["threshold"] ||= RedundantEmailMonitor::THRESHOLD
     @options["near"] ||= [@options["threshold"] / 2, 2].max
     @given = [MO.email_debug_log_path] if @given.empty?

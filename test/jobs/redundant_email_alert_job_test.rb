@@ -11,13 +11,13 @@ class RedundantEmailAlertJobTest < ActiveJob::TestCase
       job.perform(mailer: "InatImportDigestMailer",
                   recipient: "user 213797 (importer)",
                   about: "Naming#940195, Observation#705574",
-                  count: 12, window_hours: 3)
+                  count: 6, window: "1 hour")
     end
 
     assert_includes(message, "InatImportDigestMailer")
     assert_includes(message, "user 213797 (importer)")
     assert_includes(message, "Observation#705574")
-    assert_includes(message, "12")
-    assert_includes(message, "3 hours")
+    assert_includes(message, "6 emails")
+    assert_includes(message, "within 1 hour")
   end
 end
