@@ -33,21 +33,27 @@ class StringExtensionsTest < UnitTestCase
   end
 
   def test_random_no_seed_string
-    srand(314_159)
+    old_seed = srand(314_159)
     random_str = String.random(10)
     assert_equal("l83parchj1", random_str)
+  ensure
+    srand(old_seed)
   end
 
   def test_random_with_seed_string
-    srand(314_159)
+    old_seed = srand(314_159)
     random_str = String.random(6, "mushroomobserver")
     assert_equal("ersovr", random_str)
+  ensure
+    srand(old_seed)
   end
 
   def test_rand_char
-    srand(314_159)
+    old_seed = srand(314_159)
     random_char = "Superman".rand_char
     assert_equal("e", random_char)
+  ensure
+    srand(old_seed)
   end
 
   def test_string_truncate_html
