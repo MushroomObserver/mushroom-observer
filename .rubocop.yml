@@ -297,9 +297,8 @@ MO/NoSleepInSystemTests:
     System tests must not call sleep to wait for the UI to settle --
     assert on the specific DOM/state change instead. No exception is
     built into the cop; a call site with no DOM-based wait (a poll
-    loop's own interval sleep included) needs its own inline
-    rubocop:disable/enable pair (or rubocop:disable-next for a single
-    line) with a comment -- see
+    loop's interval sleep included) needs a rubocop directive
+    suppressing it with a comment -- see
     .claude/rules/system_test_flakiness.md,
     .claude/rules/system_test_state_polling.md, and
     lib/rubocop/cop/mo/no_sleep_in_system_tests.rb.
