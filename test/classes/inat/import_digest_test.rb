@@ -17,6 +17,9 @@ class Inat::ImportDigestTest < UnitTestCase
     NameTracker.all.map(&:destroy)
     Interest.where(target_type: %w[Name Observation]).destroy_all
     @import = inat_imports(:rolf_inat_import)
+    # The digest covers the namings this run created, so the run has to
+    # have a start time the namings below fall after.
+    @import.update!(started_at: 1.minute.ago)
     @name = names(:agaricus_campestris)
     @obs = observations(:coprinus_comatus_obs)
     @obs.update_columns(inat_import_id: @import.id, user_id: mary.id)
@@ -49,6 +52,62 @@ class Inat::ImportDigestTest < UnitTestCase
     assert_no_enqueued_jobs do
       Inat::ImportDigest.deliver_for(@import)
     end
+  end
+
+  # A project's automatic import reuses one record for every pass, so a
+  # digest covering the record's whole history re-mails the same
+  # observations every cycle.
+  def test_skips_namings_an_earlier_pass_created
+    Interest.create!(target: @name, user: katrina, state: true)
+    @naming.update_columns(created_at: 1.hour.ago)
+
+    assert_no_enqueued_jobs do
+      Inat::ImportDigest.deliver_for(@import)
+    end
+  end
+
+  def test_no_digest_when_the_import_has_no_start_time
+    Interest.create!(target: @name, user: katrina, state: true)
+    @import.update!(started_at: nil)
+
+    assert_no_enqueued_jobs do
+      Inat::ImportDigest.deliver_for(@import)
+    end
+  end
+
+  def test_skips_whoever_started_the_import
+    @import.update!(user: katrina)
+    Interest.create!(target: @name, user: katrina, state: true)
+
+    assert_no_enqueued_jobs do
+      Inat::ImportDigest.deliver_for(@import)
+    end
+  end
+
+  # mary owns the observation and proposed nothing: she hears about it
+  # through her naming-email preference, not through an Interest.
+  def test_observation_owner_gets_the_owner_wording
+    propose_by(dick)
+    mary.update!(email_html: true)
+
+    mail = deliver_to(mary)
+
+    assert_not_nil(mail, "The observation's owner should get a digest")
+    assert_equal(subject_for(:email_subject_inat_import_digest_owner),
+                 mail.subject)
+  end
+
+  def test_owner_who_also_follows_the_name_gets_the_interest_wording
+    propose_by(dick)
+    Interest.create!(target: @name, user: mary, state: true)
+    mary.update!(email_html: true)
+
+    mail = deliver_to(mary)
+
+    assert_not_nil(mail, "The observation's owner should get a digest")
+    assert_equal(subject_for(:email_subject_inat_import_digest),
+                 mail.subject,
+                 "Following the name is the stronger reason of the two")
   end
 
   def test_truncates_when_over_the_cap_and_reports_true_total
@@ -131,6 +190,24 @@ class Inat::ImportDigestTest < UnitTestCase
   end
 
   private
+
+  # Replace the setup's naming with one from another user, so the
+  # observation's owner is not the person who proposed the name.
+  def propose_by(user)
+    Naming.where(id: @naming.id).delete_all
+    @naming = Naming.suppress_notifications do
+      Naming.create!(observation: @obs, name: @name, user: user)
+    end
+  end
+
+  def deliver_to(user)
+    perform_enqueued_jobs { Inat::ImportDigest.deliver_for(@import) }
+    ActionMailer::Base.deliveries.find { |m| m.to.include?(user.email) }
+  end
+
+  def subject_for(tag)
+    "[MO] #{tag.l(count: 1)}"
+  end
 
   def with_max_digest_observations(value)
     original = Inat::ImportDigest::MAX_DIGEST_OBSERVATIONS

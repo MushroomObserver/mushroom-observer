@@ -49,11 +49,21 @@ module Naming::Notify
   # once for the whole batch. Lets an import or a merge send one digest per
   # user instead of firing per-naming emails.
   def notified_user_ids(actor_id: user_id)
-    taxa = notification_taxa
-    ids = Set.new(notification_trackers(taxa).map(&:user_id))
-    ids.merge(interested_users(taxa).map(&:id))
-    ids.delete(actor_id)
-    ids
+    Set.new(notified_user_reasons(actor_id: actor_id).keys)
+  end
+
+  # The same users, each mapped to why they are notified: :interest for a
+  # name tracker, an observation interest or a name interest, :owner for
+  # the observation's owner, reached through their naming-email
+  # preference with no interest of theirs matching. A user who is both is
+  # :interest, the stronger claim and the one the import digest's
+  # interest wording describes.
+  def notified_user_reasons(actor_id: user_id)
+    reasons = owner_notified_ids.index_with(:owner)
+    interest_notified_ids(notification_taxa).each do |uid|
+      reasons[uid] = :interest
+    end
+    reasons.except(actor_id)
   end
 
   private
@@ -104,22 +114,42 @@ module Naming::Notify
 
   # Users interested in the observation or the name chain: the owner (when
   # they want naming email), positive observation interests, and positive
-  # name interests. Negative observation interest removes a user; negative
-  # name interest does not (name disinterest shouldn't override obs interest).
+  # name interests. Negative observation interest removes the owner;
+  # negative name interest does not (name disinterest shouldn't override
+  # obs interest).
   def interested_users(taxa)
-    return [] unless (obs = observation)
+    return [] unless observation
 
-    users = observation_interest_users(obs)
-    taxa.each do |taxon|
-      taxon.interests.each { |i| users.push(i.user) if i.watching? }
-    end
-    users.uniq
+    User.where(id: owner_notified_ids + watching_interest_ids(taxa)).to_a
   end
 
-  def observation_interest_users(obs)
-    users = []
-    users.push(obs.user) if obs.user&.email_observations_naming
-    Interest.update_recipients!(obs.interests, users)
+  # The observation's owner, when their naming-email preference is on and
+  # they have not set the observation to ignore.
+  def owner_notified_ids
+    obs = observation
+    owner = obs&.user
+    return [] unless owner&.email_observations_naming
+    return [] if owner_ignores?(obs, owner)
+
+    [owner.id]
+  end
+
+  def owner_ignores?(obs, owner)
+    obs.interests.any? { |i| i.user_id == owner.id && !i.watching? }
+  end
+
+  # Everyone a naming reaches through something they asked for: a tracker
+  # along the taxon chain, a watched observation, or a watched name.
+  def interest_notified_ids(taxa)
+    ids = Set.new(notification_trackers(taxa).map(&:user_id))
+    ids.merge(watching_interest_ids(taxa))
+    ids
+  end
+
+  def watching_interest_ids(taxa)
+    interests = observation ? observation.interests.to_a : []
+    taxa.each { |taxon| interests.concat(taxon.interests.to_a) }
+    interests.select(&:watching?).map(&:user_id)
   end
 
   def notify_interested(taxa)

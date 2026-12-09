@@ -8,13 +8,24 @@
 class InatImportDigestMailer < ApplicationMailer
   after_action :news_delivery, only: [:build]
 
-  def build(receiver:, namings:, total_observations: nil)
+  def build(receiver:, namings:, total_observations: nil, reason: :interest)
     setup_user(receiver)
     total = total_observations || namings.map(&:observation_id).uniq.size
-    subject = :email_subject_inat_import_digest.l(count: total)
+    subject = subject_for(reason, total)
     debug_log(:inat_import_digest, nil, receiver, count: total.to_s)
     mo_mail(subject, to: receiver,
                      view_params: { subject:, receiver:, namings:,
-                                    total_observations: total })
+                                    total_observations: total, reason: })
+  end
+
+  private
+
+  # A recipient reached as the observation's owner follows nothing, so
+  # the interest wording would be false for them.
+  def subject_for(reason, count)
+    return :email_subject_inat_import_digest.l(count: count) unless
+      reason == :owner
+
+    :email_subject_inat_import_digest_owner.l(count: count)
   end
 end

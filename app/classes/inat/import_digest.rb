@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 class Inat
-  # Builds and sends one digest email per interested user for a completed
-  # iNat import, in place of the per-naming notifications that were
-  # suppressed while the import ran (see Naming.suppress_notifications).
-  # Reuses Naming#notified_user_ids so the digest reaches exactly the users
-  # the per-naming emails would have. See #4757.
+  # Builds and sends one digest email per notified user for what a
+  # finished iNat import run brought in, in place of the per-naming
+  # notifications that were suppressed while it ran (see
+  # Naming.suppress_notifications). Reuses Naming#notified_user_reasons,
+  # so a digest reaches the users the per-naming emails would have, minus
+  # whoever started the import, and says why each one is hearing from it.
+  # See #4757.
   class ImportDigest
     def self.deliver_for(inat_import)
       new(inat_import).deliver
@@ -24,7 +26,7 @@ class Inat
     end
 
     def deliver
-      namings_by_user.each { |user, namings| deliver_one(user, namings) }
+      recipients.each { |user, digest| deliver_one(user, digest) }
     end
 
     private
@@ -32,14 +34,15 @@ class Inat
     # Isolated per user so one failure (oversized args or otherwise)
     # can't abort the rest of the loop the way an unrescued exception
     # inside `each` would.
-    def deliver_one(user, namings)
-      by_observation = namings.group_by(&:observation_id)
+    def deliver_one(user, digest)
+      by_observation = digest[:namings].group_by(&:observation_id)
       total = by_observation.size
       capped = capped_namings(by_observation)
       log_truncation(user, total) if total > MAX_DIGEST_OBSERVATIONS
 
       InatImportDigestMailer.build(
-        receiver: user, namings: capped, total_observations: total
+        receiver: user, namings: capped, total_observations: total,
+        reason: digest[:reason]
       ).deliver_later
     rescue StandardError => e
       Rails.logger.error(
@@ -66,28 +69,44 @@ class Inat
       )
     end
 
-    # { User => [Naming, ...] } for the import's namings, keyed by the users
-    # each naming would have notified, minus anyone who opted out of email.
-    def namings_by_user
-      by_uid = group_namings_by_uid
+    # { User => { namings:, reason: } }, keyed by the users each naming
+    # would have notified, minus anyone who opted out of email.
+    def recipients
+      by_uid = notified_by_uid
       users = User.where(id: by_uid.keys).index_by(&:id)
-      by_uid.filter_map do |uid, namings|
+      by_uid.filter_map do |uid, digest|
         user = users[uid]
-        [user, namings] if user && !user.no_emails
+        [user, digest] if user && !user.no_emails
       end.to_h
     end
 
-    def group_namings_by_uid
-      by_uid = Hash.new { |hash, uid| hash[uid] = [] }
-      import_namings.each do |naming|
-        naming.notified_user_ids.each { |uid| by_uid[uid] << naming }
+    # Whoever started the import is left out: a naming the import itself
+    # wrote is not news to the person who asked for the import, and for a
+    # project's automatic import that person is the importer account.
+    def notified_by_uid
+      import_namings.each_with_object({}) do |naming, by_uid|
+        naming.notified_user_reasons.each do |uid, reason|
+          next if uid == @inat_import.user_id
+
+          digest = (by_uid[uid] ||= { namings: [], reason: :owner })
+          digest[:namings] << naming
+          digest[:reason] = :interest if reason == :interest
+        end
       end
-      by_uid
     end
 
+    # The namings this run created, not every naming the import record
+    # holds. `Inat::ImportPass` reuses one record per project for every
+    # automatic pass, so without the window each pass re-mails the
+    # project's whole import history. `started_at` is set by the first job
+    # of a run and inherited by its continuations, so the window covers a
+    # multi-batch import once.
     def import_namings
+      return Naming.none unless (since = @inat_import.started_at)
+
       Naming.joins(:observation).
         where(observations: { inat_import_id: @inat_import.id }).
+        where(namings: { created_at: since.. }).
         includes(:observation, :name)
     end
   end
