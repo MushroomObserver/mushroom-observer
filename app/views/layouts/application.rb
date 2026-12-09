@@ -26,13 +26,23 @@ module Views::Layouts
       html(class: html_class) do
         head { render_head(theme) }
         body(class: body_class(user, theme),
-             data: { controller: "lazyload tooltip" }) do
+             data: { controller: "lazyload tooltip",
+                     **google_maps_api_stub_data }) do
           render_body(&block)
         end
       end
     end
 
     private
+
+    # map_controller.js/geocode_controller.js check for this before
+    # loading @googlemaps/js-api-loader -- see config/environments/
+    # test.rb's stub_google_maps_api.
+    def google_maps_api_stub_data
+      return {} unless Rails.env.test? && MO.stub_google_maps_api
+
+      { google_maps_api_stub: "1" }
+    end
 
     # Picks the stylesheet bundle for this page. Admin-mode flips to
     # the admin stylesheet, sudo-mode flags itself visually; otherwise

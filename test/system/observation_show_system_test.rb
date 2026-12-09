@@ -89,10 +89,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
       fill_in("collection_number_number", with: unique_number)
       click_commit
     end
-    sleep(1) # Give turbo time to process
-
     # Modal should stay open with validation error
-    assert_selector("#modal_collection_number")
+    assert_selector("#modal_collection_number", wait: 5)
     within("#modal_collection_number") do
       assert_text(/missing|required/i)
     end
@@ -102,10 +100,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
       fill_in("collection_number_name", with: unique_name)
       click_commit
     end
-    sleep(1)
-
     # Modal should close after successful submission
-    assert_no_selector("#modal_collection_number")
+    assert_no_selector("#modal_collection_number", wait: 5)
 
     c_n = CollectionNumber.last
 
@@ -184,10 +180,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
       fill_in("herbarium_record_accession_number", with: "6234234")
       click_commit
     end
-    sleep(1)
-
     # Modal should close after successful submission
-    assert_no_selector("#modal_herbarium_record_#{fmr.id}")
+    assert_no_selector("#modal_herbarium_record_#{fmr.id}", wait: 5)
 
     within("#observation_herbarium_records") do
       assert_link(text: /6234234/)
@@ -240,10 +234,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
       fill_in("sequence_accession", with: "323232")
       click_commit
     end
-    sleep(1)
-
     # Modal should stay open with validation error
-    assert_selector("#modal_sequence")
+    assert_selector("#modal_sequence", wait: 5)
     within("#modal_sequence") do
       assert_text(/invalid code/i)
     end
@@ -254,10 +246,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
       fill_in("sequence_bases", with: bfs.bases)
       click_commit
     end
-    sleep(1)
-
     # Modal should close after successful submission
-    assert_no_selector("#modal_sequence")
+    assert_no_selector("#modal_sequence", wait: 5)
 
     # edit sequence
     seq = Sequence.last
@@ -317,8 +307,7 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
       fill_in("external_link_external_id", with: "12212326")
       click_commit
     end
-    sleep(1)
-    assert_no_selector("#modal_external_link")
+    assert_no_selector("#modal_external_link", wait: 5)
 
     mcp_link = ExternalLink.last
     assert_equal("12212326", mcp_link.external_id)

@@ -12,21 +12,32 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     visit(new_glossary_term_path)
     assert_selector("body.glossary_terms__new")
 
-    # Fill in glossary term fields
+    # Fill in glossary term fields. None of these have JS listening
+    # on keystrokes, so set the value directly instead of typing it
+    # -- typed keystrokes can drop characters under worker contention.
     unique_name = "Fungal Cap #{Time.now.to_i}"
-    fill_in("glossary_term_name", with: unique_name)
-    fill_in("glossary_term_description", with: "The top part of a mushroom")
+    set_field_value("glossary_term_name", unique_name)
+    assert_field("glossary_term_name", with: unique_name)
+    set_field_value("glossary_term_description", "The top part of a mushroom")
+    assert_field("glossary_term_description",
+                 with: "The top part of a mushroom")
 
     # Attach image file (file input is inside styled button, not visible)
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
     attach_file("glossary_term_upload_image", image_path, visible: :all)
 
     # Fill in copyright fields
-    fill_in("glossary_term_upload_copyright_holder", with: user.name)
+    set_field_value("glossary_term_upload_copyright_holder", user.name)
+    assert_field("glossary_term_upload_copyright_holder", with: user.name)
     select(Time.zone.now.year.to_s, from: "glossary_term_upload_copyright_year")
 
     # License is pre-selected with user's default (since we fixed
     # the value/display swap)
+
+    # Re-check right before submit: nothing between here and setting
+    # the value above should have touched this field.
+    assert_field("glossary_term_description",
+                 with: "The top part of a mushroom")
 
     # Submit and verify both Image and GlossaryTerm are created
     assert_difference("Image.count", 1) do
