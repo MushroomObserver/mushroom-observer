@@ -1017,6 +1017,20 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     assert_not_nil(obs.rss_log)
   end
 
+  def test_create_observation_with_decimal_comma_geolocation
+    generic_construct_observation(
+      { observation: { place_name: "", lat: "34,1622", lng: "-118,3521" },
+        naming: { name: "Unknown" } },
+      1, 0, 0, 0
+    )
+    obs = assigns(:observation)
+
+    assert_equal("34.1622", obs.lat.to_s,
+                 "Comma in latitude should be a decimal point")
+    assert_equal("-118.3521", obs.lng.to_s,
+                 "Comma in longitude should be a decimal point")
+  end
+
   def test_create_observation_with_empty_geolocation_and_location
     # Make sure it doesn't accept no location AND no lat/long.
     generic_construct_observation(

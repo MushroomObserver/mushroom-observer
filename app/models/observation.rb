@@ -1682,25 +1682,25 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     check_altitude
   end
 
+  # Check the value as typed: the decimal column reads unparseable text
+  # as its leading number ("46;2" as 46), which would pass.
   def check_latitude
     if lat.blank? && lng.present? ||
-       lat.present? && !Location.parse_latitude(lat)
+       lat.present? && !Location.parse_latitude(lat_before_type_cast)
       errors.add(:lat, :runtime_lat_long_error)
     end
   end
 
   def check_longitude
     if lat.present? && lng.blank? ||
-       lng.present? && !Location.parse_longitude(lng)
+       lng.present? && !Location.parse_longitude(lng_before_type_cast)
       errors.add(:lng, :runtime_lat_long_error)
     end
   end
 
   def check_altitude
-    return unless alt.present? && !Location.parse_altitude(alt)
+    return unless alt.present? && !Location.parse_altitude(alt_before_type_cast)
 
-    # As of July 5, 2020 this statement appears to be unreachable
-    # because .to_i returns 0 for unparsable strings.
     errors.add(:alt, :runtime_altitude_error)
   end
 

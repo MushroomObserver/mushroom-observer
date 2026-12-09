@@ -116,6 +116,34 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_equal(123, obs.alt, "the update itself should have gone through")
   end
 
+  def test_update_with_decimal_comma_coordinates
+    obs = observations(:unknown_with_lat_lng)
+    login(obs.user.login)
+    params = geolocation_params(obs)
+    params[:observation].merge!(lat: "34,2", lng: "-118,4")
+
+    put(:update, params:)
+
+    obs.reload
+    assert_in_delta(34.2, obs.lat.to_f, 0.00001,
+                    "Comma in latitude should be a decimal point")
+    assert_in_delta(-118.4, obs.lng.to_f, 0.00001,
+                    "Comma in longitude should be a decimal point")
+  end
+
+  def test_update_with_unparseable_coordinates_is_rejected
+    obs = observations(:unknown_with_lat_lng)
+    login(obs.user.login)
+    params = geolocation_params(obs)
+    params[:observation].merge!(lat: "34;2", lng: "-118;4")
+
+    put(:update, params:)
+
+    assert_flash_error(on_fail: "Unparseable coordinates should be rejected")
+    assert_in_delta(34.1622, obs.reload.lat.to_f, 0.00001,
+                    "Latitude should be unchanged")
+  end
+
   # A caller with no such checkbox -- the API -- must be left alone.
   def test_update_keeps_coordinates_when_geolocation_is_not_submitted
     obs = observations(:unknown_with_lat_lng)

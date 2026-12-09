@@ -1379,11 +1379,36 @@ class ObservationTest < UnitTestCase
 
   def test_check_requirements_where_bad_altitude
     fungi = names(:fungi)
-    # Currently all strings are parsable as altitude
-    assert_nothing_raised do
+    exception = assert_raise(
+      ActiveRecord::RecordInvalid,
+      "Unparseable altitude should fail validation, not save as 0"
+    ) do
       Observation.create!(name_id: fungi.id, alt: "This should be bad",
                           user: mary)
     end
+    assert_match(:runtime_altitude_error.t, exception.message,
+                 "Error should be the altitude error")
+  end
+
+  def test_decimal_comma_coordinates
+    obs = Observation.new(lat: "46,234491", lng: "13,33007", alt: "1234,5")
+
+    assert_in_delta(46.2345, obs.lat, 0.00001,
+                    "Comma in latitude should be a decimal point")
+    assert_in_delta(13.3301, obs.lng, 0.00001,
+                    "Comma in longitude should be a decimal point")
+    assert_equal(1235, obs.alt, "Comma in altitude should be a decimal point")
+  end
+
+  def test_unparseable_coordinates_fail_validation
+    obs = observations(:minimal_unknown_obs)
+    obs.lat = "46;23"
+    obs.lng = "13;20"
+
+    assert_not(obs.valid?,
+               "Unparseable coordinates should not pass as a leading number")
+    assert_not_empty(obs.errors[:lat], "Latitude should have an error")
+    assert_not_empty(obs.errors[:lng], "Longitude should have an error")
   end
 
   def test_check_requirements_with_valid_when_str
@@ -2499,22 +2524,6 @@ class ObservationTest < UnitTestCase
     new_name = names(:agaricus_campestris)
     obs.user_log_consensus_change(nil, new_name, rolf)
     assert_match(/log_consensus_created/, obs.rss_log.notes)
-  end
-
-  # check_altitude is unreachable through the normal alt= setter
-  # because the `t.integer "alt"` column coerces unparseable
-  # strings to 0 before parse_altitude ever sees them. Stub
-  # parse_altitude to nil during validation to exercise line 1375
-  # for coverage; if the column type ever changes, remove the stub
-  # and the test still passes (and a real test_setter case can be
-  # added).
-  def test_check_altitude_rejects_unparseable_alt
-    obs = observations(:minimal_unknown_obs)
-    obs.alt = 100
-    Location.stub(:parse_altitude, nil) do
-      assert_not(obs.valid?, "Should fail validation when parse returns nil")
-    end
-    assert_not_empty(obs.errors[:alt])
   end
 
   def test_hidden_location
