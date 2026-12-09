@@ -7,10 +7,10 @@
 class RedundantEmailAlertJob < ApplicationJob
   queue_as(:maintenance)
 
-  def perform(mailer:, recipient:, subject:, count:, window_hours:)
-    alert("#{mailer} has sent #{recipient} #{count} emails with the " \
-          "subject #{subject.inspect} within #{window_hours} hours. " \
-          "Something is re-sending the same email; see issue #5861 for " \
-          "the import digest that prompted this check.")
+  def perform(mailer:, recipient:, about:, count:, window_hours:)
+    alert("#{mailer} has sent #{recipient} #{count} emails about " \
+          "#{about} within #{window_hours} hours. Something is " \
+          "re-sending the same email; see issue #5861 for the import " \
+          "digest that prompted this check.")
   end
 end
