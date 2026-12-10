@@ -60,30 +60,6 @@ class Naming::NotifyTest < UnitTestCase
     assert_not_includes(naming.notified_user_ids, mary.id)
   end
 
-  def test_notified_user_reasons_separates_owner_from_interest
-    watch_the_name
-    naming = Naming.suppress_notifications { propose_naming }
-    owner = observations(:coprinus_comatus_obs).user
-
-    reasons = naming.notified_user_reasons
-
-    assert_equal(:interest, reasons[katrina.id],
-                 "katrina watches the proposed name")
-    assert_equal(:owner, reasons[owner.id],
-                 "the owner proposed nothing and follows nothing")
-  end
-
-  def test_notified_user_reasons_prefers_interest_for_the_owner
-    watch_the_name
-    owner = observations(:coprinus_comatus_obs).user
-    Interest.create!(target: names(:conocybe_filaris), user: owner,
-                     state: true)
-    naming = Naming.suppress_notifications { propose_naming }
-
-    assert_equal(:interest, naming.notified_user_reasons[owner.id],
-                 "An owner who follows the name is reached by that")
-  end
-
   def test_notified_user_ids_drops_an_owner_ignoring_the_observation
     watch_the_name
     obs = observations(:coprinus_comatus_obs)
@@ -100,7 +76,7 @@ class Naming::NotifyTest < UnitTestCase
                      user: dick, state: true)
     naming = Naming.suppress_notifications { propose_naming }
 
-    assert_equal(:interest, naming.notified_user_reasons[dick.id])
+    assert_includes(naming.notified_user_ids, dick.id)
   end
 
   def test_notified_user_ids_includes_synonym_tracker

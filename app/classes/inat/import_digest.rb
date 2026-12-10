@@ -4,10 +4,9 @@ class Inat
   # Builds and sends one digest email per notified user for what a
   # finished iNat import run brought in, in place of the per-naming
   # notifications that were suppressed while it ran (see
-  # Naming.suppress_notifications). Reuses Naming#notified_user_reasons,
-  # so a digest reaches the users the per-naming emails would have, minus
-  # whoever started the import, and says why each one is hearing from it.
-  # See #4757.
+  # Naming.suppress_notifications). Reuses Naming#notified_user_ids, so a
+  # digest reaches the users the per-naming emails would have, minus
+  # whoever started the import. See #4757.
   class ImportDigest
     def self.deliver_for(inat_import)
       new(inat_import).deliver
@@ -26,7 +25,7 @@ class Inat
     end
 
     def deliver
-      recipients.each { |user, digest| deliver_one(user, digest) }
+      recipients.each { |user, namings| deliver_one(user, namings) }
     end
 
     private
@@ -34,15 +33,14 @@ class Inat
     # Isolated per user so one failure (oversized args or otherwise)
     # can't abort the rest of the loop the way an unrescued exception
     # inside `each` would.
-    def deliver_one(user, digest)
-      by_observation = digest[:namings].group_by(&:observation_id)
+    def deliver_one(user, namings)
+      by_observation = namings.group_by(&:observation_id)
       total = by_observation.size
       capped = capped_namings(by_observation)
       log_truncation(user, total) if total > MAX_DIGEST_OBSERVATIONS
 
       InatImportDigestMailer.build(
-        receiver: user, namings: capped, total_observations: total,
-        reason: digest[:reason]
+        receiver: user, namings: capped, total_observations: total
       ).deliver_later
     rescue StandardError => e
       Rails.logger.error(
@@ -69,14 +67,14 @@ class Inat
       )
     end
 
-    # { User => { namings:, reason: } }, keyed by the users each naming
-    # would have notified, minus anyone who opted out of email.
+    # { User => [Naming, ...] }, keyed by the users each naming would
+    # have notified, minus anyone who opted out of email.
     def recipients
       by_uid = notified_by_uid
       users = User.where(id: by_uid.keys).index_by(&:id)
-      by_uid.filter_map do |uid, digest|
+      by_uid.filter_map do |uid, namings|
         user = users[uid]
-        [user, digest] if user && !user.no_emails
+        [user, namings] if user && !user.no_emails
       end.to_h
     end
 
@@ -85,12 +83,10 @@ class Inat
     # project's automatic import that person is the importer account.
     def notified_by_uid
       import_namings.each_with_object({}) do |naming, by_uid|
-        naming.notified_user_reasons.each do |uid, reason|
+        naming.notified_user_ids.each do |uid|
           next if uid == @inat_import.user_id
 
-          digest = (by_uid[uid] ||= { namings: [], reason: :owner })
-          digest[:namings] << naming
-          digest[:reason] = :interest if reason == :interest
+          (by_uid[uid] ||= []) << naming
         end
       end
     end
