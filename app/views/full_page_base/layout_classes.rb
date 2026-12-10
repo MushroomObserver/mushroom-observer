@@ -14,6 +14,51 @@
 # to be populated — the layout just reads, no defaulter logic on its
 # side.
 module Views::FullPageBase::LayoutClasses
+  # Left/right column-class pairs, keyed by profile name. `:twelve`
+  # (untouched, no-split) is also the fallback for any unrecognized
+  # name, matching the old case statement's `else` branch.
+  #
+  # `:opposed_columns` holds the right column to a fixed width
+  # (sm: 6, md: 4, lg: 3) and gives the left column the remainder,
+  # so the right side keeps its width and the left absorbs the rest.
+  # `lg`, not `xl` -- this branch has no `xl` breakpoint wired up
+  # (see _utilities_bs4.scss's display-utilities comment); `lg` is
+  # the ceiling tier here.
+  COLUMN_PAIRS = {
+    nine_three: lambda {
+      [Components::Column.classes_for(xs: 12, md: 9, lg: 8),
+       Components::Column.classes_for(xs: 12, md: 3, lg: 4)]
+    },
+    eight_four: lambda {
+      [Components::Column.classes_for(xs: 12, md: 8, lg: 7),
+       Components::Column.classes_for(xs: 12, md: 4, lg: 5)]
+    },
+    four_eight: lambda {
+      [Components::Column.classes_for(xs: 12, md: 5, lg: 4),
+       Components::Column.classes_for(xs: 12, md: 7, lg: 8)]
+    },
+    seven_five: lambda {
+      [Components::Column.classes_for(xs: 12, md: 7),
+       Components::Column.classes_for(xs: 12, md: 5)]
+    },
+    six: lambda {
+      [Components::Column.classes_for(xs: 12, md: 6, lg: 8),
+       Components::Column.classes_for(xs: 12, md: 6, lg: 4)]
+    },
+    six_even: lambda {
+      [Components::Column.classes_for(xs: 12, md: 6),
+       Components::Column.classes_for(xs: 12, md: 6)]
+    },
+    opposed_columns: lambda {
+      [Components::Column.classes_for(xs: 12, sm: 6, md: 8, lg: 9),
+       Components::Column.classes_for(xs: 12, sm: 6, md: 4, lg: 3)]
+    },
+    twelve: lambda {
+      full = Components::Column.classes_for(xs: 12)
+      [full, full]
+    }
+  }.freeze
+
   # ----- Width of the layout's main content container --------------
 
   def container_class(container = :text)
@@ -97,33 +142,7 @@ module Views::FullPageBase::LayoutClasses
     :no_panels
   end
 
-  # The single source of truth for these left/right column-class
-  # pairs -- falls back to the `:twelve` (untouched, no-split) pair
-  # for any unrecognized profile name, matching the old case
-  # statements' `else` branch.
   def column_pair_for(columns)
-    case columns
-    when :nine_three
-      [Components::Column.classes_for(xs: 12, md: 9, lg: 8),
-       Components::Column.classes_for(xs: 12, md: 3, lg: 4)]
-    when :eight_four
-      [Components::Column.classes_for(xs: 12, md: 8, lg: 7),
-       Components::Column.classes_for(xs: 12, md: 4, lg: 5)]
-    when :four_eight
-      [Components::Column.classes_for(xs: 12, md: 5, lg: 4),
-       Components::Column.classes_for(xs: 12, md: 7, lg: 8)]
-    when :seven_five
-      [Components::Column.classes_for(xs: 12, md: 7),
-       Components::Column.classes_for(xs: 12, md: 5)]
-    when :six
-      [Components::Column.classes_for(xs: 12, md: 6, lg: 8),
-       Components::Column.classes_for(xs: 12, md: 6, lg: 4)]
-    when :six_even
-      [Components::Column.classes_for(xs: 12, md: 6),
-       Components::Column.classes_for(xs: 12, md: 6)]
-    else
-      full = Components::Column.classes_for(xs: 12)
-      [full, full]
-    end
+    (COLUMN_PAIRS[columns] || COLUMN_PAIRS[:twelve]).call
   end
 end
