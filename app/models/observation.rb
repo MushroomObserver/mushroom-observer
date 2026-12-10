@@ -606,11 +606,24 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     @old_last_viewed_by && @old_last_viewed_by[user&.id]
   end
 
-  # This allows Observation to override AR `touch` in this context only,
-  # to cache a log_updated_at value
+  # Overrides AR `touch` in this context only, to cache a
+  # log_updated_at value. `save` rather than `touch`, since an
+  # Observation's save callbacks are wanted here.
+  #
+  # A save that comes back false used to leave log_updated_at dirty on
+  # the object, and the next `with_lock` on it refused to lock a record
+  # carrying unsaved changes -- an error three frames from its cause,
+  # naming the attribute and nothing about why the save failed. Say
+  # what went wrong and drop the one change, so a later lock works.
   def touch_when_logging
     self.log_updated_at = Time.zone.now
-    save
+    return if save
+
+    Rails.logger.warn(
+      "Observation #{id}: log_updated_at save failed, " \
+      "#{errors.full_messages.join("; ").presence || "no validation errors"}"
+    )
+    restore_attributes([:log_updated_at])
   end
 
   ##############################################################################
