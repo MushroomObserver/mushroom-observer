@@ -32,6 +32,12 @@ class StringExtensionsTest < UnitTestCase
     assert_equal("Amanita", "Amanita".strip_textile_for_names)
   end
 
+  # Restoring via the seed srand returns replays that seed's sequence
+  # from the start, rather than resuming where Kernel.rand was --
+  # Ruby doesn't expose that. It's still the right restore: a serial
+  # run with a fixed --seed gets the same old_seed here every time, so
+  # later tests relying on Kernel.rand stay reproducible run to run.
+  # Reseeding with fresh entropy instead would not.
   def test_random_no_seed_string
     old_seed = srand(314_159)
     random_str = String.random(10)
