@@ -526,6 +526,10 @@ class LocationTest < UnitTestCase
     assert_in_delta(-12.5760, Location.parse_latitude("-12 34 33.6"))
     assert_in_delta(-12.5822,
                     Location.parse_latitude(" 12 deg 34 min 56 sec S "))
+    assert_in_delta(46.2345, Location.parse_latitude("46,234491"), 0.00001,
+                    "Comma between digits should be a decimal point")
+    assert_in_delta(46.2333, Location.parse_latitude("46, 14"), 0.00001,
+                    "Comma and space should still separate degrees and minutes")
   end
 
   def test_parse_longitude
@@ -540,6 +544,8 @@ class LocationTest < UnitTestCase
     assert_in_delta(12.5760, Location.parse_longitude("12 34.56"))
     assert_in_delta(-12.5760, Location.parse_longitude("-12 34 33.6"))
     assert_in_delta(-12.5822, Location.parse_longitude(" 12deg 34min 56sec W "))
+    assert_in_delta(-13.3301, Location.parse_longitude("-13,33007"), 0.00001,
+                    "Comma between digits should be a decimal point")
   end
 
   def test_convert_altitude
@@ -552,6 +558,48 @@ class LocationTest < UnitTestCase
     assert_equal(123, Location.parse_altitude(" 123 m. "))
     assert_equal(37, Location.parse_altitude("123ft"))
     assert_equal(38, Location.parse_altitude("124'"))
+    assert_equal(1235, Location.parse_altitude("1234,5 m"),
+                 "Comma between digits should be a decimal point")
+  end
+
+  def test_decimal_comma_box
+    loc = locations(:albion)
+    loc.north = "46,5"
+    loc.south = "46,2"
+    loc.east = "13,5"
+    loc.west = "13,2"
+    loc.high = "1500,4"
+    loc.low = "1200,6"
+
+    assert_equal([46.5, 46.2, 13.5, 13.2],
+                 [loc.north, loc.south, loc.east, loc.west].map(&:to_f),
+                 "Commas in the box should be decimal points")
+    assert_equal([1500.4, 1200.6], [loc.high, loc.low],
+                 "Commas in elevation should be decimal points")
+    assert(loc.valid?, "Box with decimal commas should be valid")
+  end
+
+  def test_box_keeps_precision
+    loc = locations(:albion)
+    north = loc.north + 0.00001
+    loc.north = north
+    loc.south = "12,3456789"
+
+    assert_equal(north, loc.north,
+                 "A number assigned from code should not be rounded")
+    assert_equal(BigDecimal("12.3456789"), loc.south,
+                 "A typed decimal should not be rounded")
+  end
+
+  def test_unparseable_box_fails_validation
+    loc = locations(:albion)
+    loc.north = "46;5"
+    loc.low = "abc"
+
+    assert_not(loc.valid?,
+               "Unparseable box values should not save as their leading number")
+    assert_not_empty(loc.errors[:north], "North should have an error")
+    assert_not_empty(loc.errors[:low], "Low should have an error")
   end
 
   def test_unknown

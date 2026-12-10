@@ -623,6 +623,27 @@ class LocationsControllerTest < FunctionalTestCase
     assert_not_nil(loc.rss_log)
   end
 
+  def test_construct_location_with_decimal_commas
+    params = barton_flats_params
+    box = params[:location].slice(:north, :south, :east, :west)
+    box.each { |dir, val| params[:location][dir] = val.to_s.tr(".", ",") }
+
+    post_requires_login(:create, params)
+    loc = assigns(:location)
+
+    assert_redirected_to(location_path(loc.id))
+    box.each do |dir, val|
+      assert_in_delta(val, loc[dir], 0.000001,
+                      "Comma in #{dir} should be a decimal point")
+    end
+  end
+
+  def test_construct_location_with_unparseable_box
+    params = barton_flats_params
+    params[:location][:north] = "34;1865"
+    construct_location_error(params)
+  end
+
   def test_construct_location_name_errors
     # Test creating a location with a dubious location name
     params = barton_flats_params
@@ -934,6 +955,23 @@ class LocationsControllerTest < FunctionalTestCase
   def test_update_location_errors
     params = update_params_from_loc(locations(:albion))
     params[:location][:north] = 100
+    update_location_error(params)
+  end
+
+  def test_update_location_with_decimal_commas
+    loc = locations(:albion)
+    params = update_params_from_loc(loc)
+    params[:location][:north] = "39,5"
+    put_requires_login(:update, params)
+
+    assert_redirected_to(location_path(loc.id))
+    assert_in_delta(39.5, loc.reload.north, 0.000001,
+                    "Comma in north should be a decimal point")
+  end
+
+  def test_update_location_with_unparseable_box
+    params = update_params_from_loc(locations(:albion))
+    params[:location][:north] = "39;5"
     update_location_error(params)
   end
 
