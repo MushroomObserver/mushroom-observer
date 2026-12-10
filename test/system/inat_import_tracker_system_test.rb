@@ -89,6 +89,10 @@ class InatImportTrackerSystemTest < ApplicationSystemTestCase
     stub_request(:get, %r{#{Regexp.escape(API_BASE)}/observations}o).
       with(headers: { "Authorization" => "Bearer MockJWT" }).
       to_return do |_request|
+        # rubocop:disable-next MO/NoSleepInSystemTests -- deliberately
+        # delays this mocked HTTP response to simulate a slow iNat
+        # API; there's no DOM/page state to assert on inside a
+        # WebMock stub callback.
         sleep(seconds)
         { status: 200, body: @mock_inat_response, headers: {} }
       end

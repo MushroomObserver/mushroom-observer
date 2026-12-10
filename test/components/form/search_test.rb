@@ -91,8 +91,8 @@ class SearchFormTest < ComponentTestCase
                 "[aria-expanded='true']" \
                 "[data-search-type-target='barToggle']")
     assert_html(html,
-                "a[data-search-type-target='barToggle'] " \
-                "span[aria-label='#{:search_bar_fewer_options.l}']")
+                "a[data-search-type-target='barToggle']" \
+                "[aria-label='#{:search_bar_fewer_options.l}']")
     assert_html(html,
                 "a[data-search-type-target='barToggle'] svg.mo-icon-minus")
     # navbar-link comes from Components::Navbar::LINK_CLASS, not a raw

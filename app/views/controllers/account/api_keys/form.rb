@@ -76,7 +76,7 @@ module Views::Controllers::Account::APIKeys
                target_id: @cancel_target,
                collapsed: false,
                icon: :cancel,
-               icon_title: :cancel.ti,
+               title: :cancel.ti,
                data: { parent: "##{@cancel_parent}" })
       end
     end

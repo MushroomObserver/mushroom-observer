@@ -27,8 +27,8 @@ class Views::Layouts::SearchBarTest < ComponentTestCase
                 "[aria-controls='search_bar_help']" \
                 "[aria-expanded='false']")
     assert_html(html,
-                "[data-search-type-target='helpToggle'] " \
-                "span[aria-label='#{:search_bar_help.t}']")
+                "[data-search-type-target='helpToggle']" \
+                "[aria-label='#{:search_bar_help.t}']")
     assert_html(html,
                 "[data-search-type-target='helpToggle'] svg.mo-icon-info")
     assert_no_html(html,
@@ -61,8 +61,8 @@ class Views::Layouts::SearchBarTest < ComponentTestCase
                 "[aria-controls='search_nav_form']" \
                 "[aria-expanded='false'].d-md-none")
     assert_html(html,
-                "[data-target='#search_nav_form'] " \
-                "span[aria-label='#{:search_bar_more_options.l}']")
+                "[data-target='#search_nav_form']" \
+                "[aria-label='#{:search_bar_more_options.l}']")
     assert_html(html, "[data-target='#search_nav_form'] svg.mo-icon-plus")
     # Icon-only vs. labeled outline-button.
     assert_html(html, "[data-target='#search_nav_form'].btn.btn-link")

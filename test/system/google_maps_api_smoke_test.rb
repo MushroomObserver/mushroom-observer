@@ -18,6 +18,22 @@ require("application_system_test_case")
 #
 #     bin/rails test test/system/google_maps_api_smoke_test.rb
 class GoogleMapsApiSmokeTest < ApplicationSystemTestCase
+  # Every other system test runs against the stubbed Google Maps API
+  # (see config/environments/test.rb); this one tests the live key,
+  # so it switches the stub off for this test's duration.
+  def setup
+    super
+    @original_stub_google_maps_api =
+      Rails.application.config.stub_google_maps_api
+    Rails.application.config.stub_google_maps_api = false
+  end
+
+  def teardown
+    Rails.application.config.stub_google_maps_api =
+      @original_stub_google_maps_api
+    super
+  end
+
   def test_google_maps_apis_authorized_on_key
     login!(users(:rolf))
     visit("/locations/new")
@@ -42,7 +58,10 @@ class GoogleMapsApiSmokeTest < ApplicationSystemTestCase
     # high/low fields populate; on failure `#gmaps_flash` gets the
     # status string (`OVER_QUERY_LIMIT`, `REQUEST_DENIED`, etc.).
     click_button(:form_locations_get_elevation.l)
-    sleep(2) # elevation request + response
+    # Matches the existing geocoding check's intent: wait briefly for
+    # an error to appear, same as assert_no_gmaps_flash itself would
+    # need to retry on, since it does a one-shot find with no wait.
+    assert_no_selector("#gmaps_flash .alert", wait: 3)
     assert_no_gmaps_flash("Elevation API")
   end
 

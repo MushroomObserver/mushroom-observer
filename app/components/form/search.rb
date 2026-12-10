@@ -100,7 +100,7 @@ class Components::Form::Search < Components::ApplicationForm
          target_id: "search_bar_elements",
          collapsed: false,
          icon: :minus,
-         icon_title: :search_bar_fewer_options.l,
+         title: :search_bar_fewer_options.l,
          button: :link,
          class: class_names(Components::Navbar::LINK_CLASS, "px-2",
                             Components::Column.visibility_classes(

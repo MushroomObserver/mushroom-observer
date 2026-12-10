@@ -151,13 +151,13 @@ class CollapseToggleLinkTest < ComponentTestCase
     assert_html(html, ".mo-icon-info")
   end
 
-  def test_icon_title_forwarded_to_icon
-    html = render_it(icon: :info, icon_title: "Help content")
+  def test_title_becomes_link_aria_label
+    html = render_it(icon: :info, title: "Help content")
 
     assert_html(html, "[aria-label='Help content']")
   end
 
-  def test_icon_title_defaults_to_closed_text
+  def test_title_defaults_to_closed_text
     html = render_it(icon: :plus, closed_text: "Show more")
 
     assert_html(html, "[aria-label='Show more']")
@@ -168,6 +168,20 @@ class CollapseToggleLinkTest < ComponentTestCase
 
     assert_html(html, ".collapse-toggle-open", text: "Hide details")
     assert_html(html, ".collapse-toggle-closed", text: "Show details")
+  end
+
+  def test_title_tracks_closed_text_when_collapsed
+    html = render_it(open_text: "Hide details", closed_text: "Show details",
+                     collapsed: true)
+
+    assert_html(html, "a[aria-label='Show details']")
+  end
+
+  def test_title_tracks_open_text_when_not_collapsed
+    html = render_it(open_text: "Hide details", closed_text: "Show details",
+                     collapsed: false)
+
+    assert_html(html, "a[aria-label='Hide details']")
   end
 
   def test_open_text_alone_renders_static_label
@@ -199,6 +213,18 @@ class CollapseToggleLinkTest < ComponentTestCase
 
     assert_html(html, ".mo-icon-chevron-up")
     assert_html(html, ".mo-icon-chevron-down.active-icon")
+  end
+
+  def test_bare_toggle_defaults_title_to_open_when_collapsed
+    html = render_it(collapsed: true)
+
+    assert_html(html, "a[aria-label='#{:open.ti}']")
+  end
+
+  def test_bare_toggle_defaults_title_to_close_when_not_collapsed
+    html = render_it(collapsed: false)
+
+    assert_html(html, "a[aria-label='#{:close.ti}']")
   end
 
   private
