@@ -67,6 +67,24 @@ class RestandardizeAutomaticInatImportsTest < UnitTestCase
     assert_match(/every automatic import/i, out)
   end
 
+  # A raise is what left these Observations unstandardized in the first
+  # place, so one during a repair is counted and reported, not fatal.
+  def test_a_failing_repair_is_counted_and_the_run_continues
+    failing = Object.new
+    def failing.standardize(_obs, **_opts)
+      raise("with_lock refused a record carrying unsaved changes")
+    end
+
+    out = Inat::ProjectSlipStandardizer.stub(:new, failing) do
+      run_script("--apply")
+    end
+
+    assert_match(/failed: with_lock refused/, out)
+    assert_match(/0 standardized, 1 still failing/, out)
+    assert_not(@project.observations.exists?(id: @obs.id),
+               "the failing repair should have changed nothing")
+  end
+
   def test_an_unknown_argument_aborts
     assert_raises(SystemExit) { run_script("--aply") }
   end

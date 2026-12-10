@@ -57,9 +57,10 @@ class AutomaticInatImportRestandardization
 
     unstandardized(import, project).each do |obs|
       @found += 1
-      puts("Observation #{obs.id} (iNat #{inat_id_for(obs) || "unknown"}) " \
+      inat_id = inat_id_for(obs)
+      puts("Observation #{obs.id} (iNat #{inat_id || "unknown"}) " \
            "is not a member of project #{project.id}")
-      repair(import, obs) if @apply
+      repair(import, obs, inat_id) if @apply
     end
   end
 
@@ -76,8 +77,7 @@ class AutomaticInatImportRestandardization
       external_id
   end
 
-  def repair(import, obs)
-    inat_id = inat_id_for(obs)
+  def repair(import, obs, inat_id)
     return puts("  no import link, skipped") if inat_id.blank?
 
     Inat::ProjectSlipStandardizer.new(import).
