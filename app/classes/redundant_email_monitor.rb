@@ -15,9 +15,9 @@ class RedundantEmailMonitor
   WINDOW = 1.hour
   # Ten minutes is the shortest cycle MO runs a mailer from, so a
   # ten-minute loop trips this within the hour. A month of production
-  # mail logs replayed through script/replay_email_tripwire.rb holds
-  # nothing else that reaches six: a burst from one person's activity
-  # is many records, not one repeated, so it lands on a counter each.
+  # mail logs holds nothing else that reaches six: a burst from one
+  # person's activity is many records, not one repeated, so it lands on
+  # a counter each.
   THRESHOLD = 6
   # How many records an alert names before it summarizes the rest.
   RECORDS_SHOWN = 10
