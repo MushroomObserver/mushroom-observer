@@ -14,15 +14,15 @@ require("zlib")
 class RedundantEmailMonitor
   WINDOW = 1.hour
   # Ten minutes is the shortest cycle MO runs a mailer from, so a
-  # ten-minute loop trips this within the hour. A month of production
-  # mail logs holds nothing else that reaches six: a burst from one
-  # person's activity is many records, not one repeated, so it lands on
-  # a counter each.
+  # ten-minute loop trips this within the hour. Nothing in a month of
+  # production mail logs reaches six: a burst of ordinary activity is
+  # email about many different records, and each set of records counts
+  # separately.
   THRESHOLD = 6
   # How many records an alert names before it summarizes the rest.
   RECORDS_SHOWN = 10
-  # view_params nests a record one or two levels down at most (an array
-  # of namings, a hash of merge participants).
+  # A record sits one or two levels down in view_params (an array of
+  # namings, a hash of merge participants); the rest is headroom.
   MAX_DEPTH = 4
 
   def self.record(...) = new(...).record
@@ -62,34 +62,34 @@ class RedundantEmailMonitor
     "redundant-email/#{@mailer}/#{recipient_key}/#{Zlib.crc32(fingerprint)}"
   end
 
-  # Two emails about the same records are the same email however their
-  # subject lines read, which is what a digest rebuilding one list every
-  # cycle sends; two about different records are not, however alike the
-  # subjects look. The subject is the fallback for a mailer whose view
-  # params name no record (a password reset, a verification).
+  # Records, not the subject: a digest rebuilding one list sends a
+  # subject that reads differently each cycle (it carries a count),
+  # and two emails about different records can read alike. The subject
+  # is the fallback for a mailer whose view params name no record (a
+  # password reset, a verification).
   def fingerprint
     @records.presence&.join(",") || @subject
   end
 
-  # "Class#id" per record the email is about, less the recipient, who is
-  # in the key already.
+  # "Class#id" per record the email is about.
   def record_keys(about)
     walk(about).flat_map { |value| keys_for(value) }.uniq.sort
   end
 
   def keys_for(value)
     return [] unless value.is_a?(ActiveRecord::Base)
+    # The recipient is in the cache key already.
     return [] if value == @recipient
 
     keys = ["#{value.class}##{value.id}"]
+    # A naming or a sequence is recognized by the observation it sits
+    # on, which is the id someone reading the alert can open. The
+    # record's id stays in the fingerprint, so two namings on one
+    # observation remain distinct.
     keys << "Observation##{value.observation_id}" if observation_owned?(value)
     keys
   end
 
-  # A naming or a sequence is recognized by the observation it sits on,
-  # which is the id someone reading the alert can open. The record's id
-  # goes in the fingerprint too, so two namings on one observation stay
-  # distinct.
   def observation_owned?(value)
     value.respond_to?(:observation_id) && value.observation_id.present?
   end
@@ -104,17 +104,15 @@ class RedundantEmailMonitor
     end
   end
 
-  # An address is crc32'd for the same reason the fingerprint is: it is
-  # the one thing identifying a recipient that is not a User, and the
-  # key is the part that gets stored.
+  # An address is crc32'd too, for the reason cache_key gives.
   def recipient_key
     return "user-#{@recipient.id}" if user?
 
     "address-#{Zlib.crc32(@recipient.to_s)}"
   end
 
-  # A User is named by id and login; an address is all there is to say
-  # about a recipient that is not one (a webmaster or admin address).
+  # The alert text, unlike the key, names a recipient plainly -- and an
+  # address is all there is to name one that is not a User.
   def recipient_label
     return @recipient.to_s unless user?
 

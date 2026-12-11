@@ -25,9 +25,9 @@ class RedundantEmailMonitorTest < UnitTestCase
     end
   end
 
-  # The subject carries a count, so a digest rebuilding the same list
-  # reads as a different email every time the pool changes size. The
-  # records it is about do not.
+  # A digest's subject carries a count, so rebuilding the same list
+  # reads as a different email whenever the list changes size. The
+  # records it is about stay the same, and those are what count.
   def test_counts_by_records_not_subject
     with_memory_cache do
       assert_enqueued_jobs(1, only: RedundantEmailAlertJob) do
@@ -105,7 +105,7 @@ class RedundantEmailMonitorTest < UnitTestCase
     assert_match(/ and \d+ more\z/, job_kwargs(job)["about"])
   end
 
-  # An address is all there is to name a recipient that is not a User.
+  # A recipient that is not a User is counted by address.
   def test_alerts_for_an_address_recipient
     with_memory_cache do
       assert_enqueued_jobs(1, only: RedundantEmailAlertJob) do

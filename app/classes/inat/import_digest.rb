@@ -2,10 +2,8 @@
 
 class Inat
   # Builds and sends one digest email per notified user for what a
-  # finished iNat import run brought in, in place of the per-naming
-  # notifications that were suppressed while it ran (see
-  # Naming.suppress_notifications). Reuses Naming#notified_user_ids, so a
-  # digest reaches the users the per-naming emails would have, minus
+  # finished iNat import run brought in. Reuses Naming#notified_user_ids,
+  # so a digest reaches the users the per-naming emails would have, minus
   # whoever started the import. See #4757.
   class ImportDigest
     def self.deliver_for(inat_import)
@@ -68,7 +66,7 @@ class Inat
     end
 
     # { User => [Naming, ...] }, keyed by the users each naming would
-    # have notified, minus anyone who opted out of email.
+    # have notified.
     def recipients
       by_uid = notified_by_uid
       users = User.where(id: by_uid.keys).index_by(&:id)
@@ -78,12 +76,12 @@ class Inat
       end.to_h
     end
 
-    # Whoever started the import is left out: a naming the import itself
-    # wrote is not news to the person who asked for the import, and for a
-    # project's automatic import that person is the importer account.
     def notified_by_uid
       import_namings.each_with_object({}) do |naming, by_uid|
         naming.notified_user_ids.each do |uid|
+          # Namings the import wrote are not news to whoever asked for
+          # the import, and for a project's automatic import that is the
+          # importer account.
           next if uid == @inat_import.user_id
 
           (by_uid[uid] ||= []) << naming
@@ -91,12 +89,11 @@ class Inat
       end
     end
 
-    # The namings this run created, not every naming the import record
-    # holds. `Inat::ImportPass` reuses one record per project for every
-    # automatic pass, so without the window each pass re-mails the
-    # project's whole import history. `started_at` is set by the first job
-    # of a run and inherited by its continuations, so the window covers a
-    # multi-batch import once.
+    # The namings of one run, not every naming the import record holds:
+    # `Inat::ImportPass` reuses one record per project for every
+    # automatic pass. `started_at` bounds the run -- the first job of a
+    # run sets it, its continuations inherit it -- so a multi-batch
+    # import is covered once, and no start time means no run to report.
     def import_namings
       return Naming.none unless (since = @inat_import.started_at)
 

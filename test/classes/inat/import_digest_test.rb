@@ -17,8 +17,8 @@ class Inat::ImportDigestTest < UnitTestCase
     NameTracker.all.map(&:destroy)
     Interest.where(target_type: %w[Name Observation]).destroy_all
     @import = inat_imports(:rolf_inat_import)
-    # The digest covers the namings this run created, so the run has to
-    # have a start time the namings below fall after.
+    # The digest covers the namings of one run, so the import needs a
+    # start time the namings below fall after.
     @import.update!(started_at: 1.minute.ago)
     @name = names(:agaricus_campestris)
     @obs = observations(:coprinus_comatus_obs)
@@ -54,9 +54,9 @@ class Inat::ImportDigestTest < UnitTestCase
     end
   end
 
-  # A project's automatic import reuses one record for every pass, so a
-  # digest covering the record's whole history re-mails the same
-  # observations every cycle.
+  # A project's automatic import reuses one record for every pass, so
+  # a digest covering the record's whole history would re-mail the
+  # same observations every cycle.
   def test_skips_namings_an_earlier_pass_created
     Interest.create!(target: @name, user: katrina, state: true)
     @naming.update_columns(created_at: 1.hour.ago)
