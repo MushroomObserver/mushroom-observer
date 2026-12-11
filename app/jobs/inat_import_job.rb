@@ -289,7 +289,7 @@ class InatImportJob < ApplicationJob
     send_import_digest
   end
 
-  # Send one digest per interested user for the observations this import
+  # Send one digest per notified user for the observations this run
   # added, replacing the per-naming notifications suppressed during import
   # (#4757). Best-effort: a digest failure must not fail/retry the job (that
   # would resend digests), so swallow and log.
