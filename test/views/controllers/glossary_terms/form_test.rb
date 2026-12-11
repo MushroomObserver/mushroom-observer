@@ -28,6 +28,21 @@ module Views::Controllers::GlossaryTerms
       assert_html(@html, "button[type='submit']", text: :save.ti)
     end
 
+    def test_new_record_has_no_image_management
+      assert_includes(@html, :glossary_term_images_none.l)
+      assert_no_html(@html, "#glossary_term_images_gallery")
+    end
+
+    def test_existing_record_has_image_gallery_and_add_controls
+      @glossary_term = glossary_terms(:plane_glossary_term)
+      html = render_form
+
+      assert_html(html, "#glossary_term_images_gallery")
+      assert_includes(html, :glossary_term_images_heading.l)
+      assert_html(html, "a", text: :image_reuse_images.l)
+      assert_html(html, "input[type='file'][multiple]")
+    end
+
     def test_form_has_correct_attributes_for_new_record
       assert_html(@html, "form[action='/glossary_terms']")
       assert_html(@html, "form[method='post']")

@@ -1661,6 +1661,7 @@
   image_reuse_title: Reuse Image for [name]
   image_reuse_id: Image ID
   image_reuse_reuse: Reuse
+  image_reuse_images: Reuse Images
   image_reuse_id_help: Either click one of the images below, or if you know the image ID, just enter it here and click '[:image_reuse_reuse]'.
 
   # images/show
@@ -2411,8 +2412,6 @@
 
   # glossary_term#show
   show_glossary_term: Show Glossary Term
-  show_glossary_term_reuse_image: Add Example
-  show_glossary_term_remove_image: Remove Examples
   show_glossary_term_creator: Creator of this Glossary Term
   show_glossary_term_editor: "[:editors.ti]"
   show_glossary_term_editors: "[:editors.ti]"
@@ -2435,6 +2434,11 @@
   edit_glossary_term: "[:edit_object(type=:glossary_term)]"
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
+  glossary_term_images_upload: Upload Images
+  glossary_term_images_none: You can add images once this term has been saved.
+  glossary_term_images_heading: Examples
+  glossary_term_images_set_first: Set first
+  glossary_term_images_first: First
 
 
   # glossary_term errors

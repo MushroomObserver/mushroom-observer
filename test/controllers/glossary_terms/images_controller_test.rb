@@ -2,44 +2,89 @@
 
 require("test_helper")
 
-# tests of Images controller
 module GlossaryTerms
   class ImagesControllerTest < FunctionalTestCase
-    def test_remove_images_from_glossary_term
-      glossary_term = glossary_terms(:plane_glossary_term)
-      params = { id: glossary_term.id }
-      requires_login(:remove, params)
-      assert_form_action(action: :detach, id: glossary_term.id)
-      assert_not_nil(glossary_term.thumb_image_id)
-      assert_equal(glossary_term.user_id, users(:rolf).id)
+    def test_create_uploads_and_attaches_image
+      term = glossary_terms(:no_images_glossary_term)
+      assert_empty(term.images)
 
-      put(:detach, params: { id: glossary_term.id.to_s, selected: "" })
-      assert_flash_error(:runtime_no_save, type: :glossary_term)
-      assert_unprocessable
-      assert_select("form[data-turbo='true']")
+      login
+      assert_difference("Image.count", 1) do
+        post(:create, params: { glossary_term_id: term.id,
+                                image: { upload: upload_file } })
+      end
 
-      selected = {}
-      selected[glossary_term.thumb_image_id.to_s] = "yes"
-      params = {
-        id: glossary_term.id.to_s,
-        selected: selected
-      }
+      assert_response(:success)
+      term.reload
+      assert_equal(1, term.images.count)
+      assert_equal(term.images.first, term.thumb_image)
+    end
 
-      # Apparently no such thing as no permission to edit a glossary term
-      # login("katrina")
-      # put(:detach, params: params)
-      # assert_flash_error
-      # assert_redirected_to(glossary_term_path(glossary_term.id))
-      # login("rolf")
+    def test_create_requires_login
+      term = glossary_terms(:no_images_glossary_term)
 
-      get(:remove, params: { id: glossary_term.id.to_s })
-      assert_equal(
-        glossary_term.images.length,
-        assert_select("img.image-to-remove:not(.img-noscript)").length
-      )
-      put(:detach, params: params)
+      post(:create, params: { glossary_term_id: term.id,
+                              image: { upload: upload_file } })
+
+      assert_response(:redirect)
+    end
+
+    def test_create_process_image_failure
+      term = glossary_terms(:no_images_glossary_term)
+      bad_image = images(:disconnected_coprinus_comatus_image)
+
+      login
+      bad_image.stub(:process_image, false) do
+        Image.stub(:new, bad_image) do
+          post(:create, params: { glossary_term_id: term.id,
+                                  image: { upload: upload_file } })
+        end
+      end
+
+      assert_flash_error
+      assert_empty(term.reload.images)
+    end
+
+    def test_destroy_detaches_image
+      term = glossary_terms(:plane_glossary_term)
+      image = images(:plane_image_example)
+      assert(term.images.member?(image))
+
+      login
+      delete(:destroy, params: { glossary_term_id: term.id, id: image.id })
+
+      assert_response(:success)
       assert_flash_success
-      assert_redirected_to(glossary_term_path(glossary_term.id))
+      assert_not(term.reload.images.member?(image))
+    end
+
+    def test_destroy_reassigns_thumb_when_thumb_removed
+      term = glossary_terms(:plane_glossary_term)
+      thumb = term.thumb_image
+
+      login
+      delete(:destroy, params: { glossary_term_id: term.id, id: thumb.id })
+
+      term.reload
+      assert_not_equal(thumb.id, term.thumb_image_id)
+    end
+
+    def test_destroy_requires_login
+      term = glossary_terms(:plane_glossary_term)
+      image = images(:plane_image_example)
+
+      delete(:destroy, params: { glossary_term_id: term.id, id: image.id })
+
+      assert_response(:redirect)
+      assert(term.reload.images.member?(image))
+    end
+
+    private
+
+    def upload_file
+      setup_image_dirs
+      file = Rails.root.join("test/images/Coprinus_comatus.jpg")
+      Rack::Test::UploadedFile.new(file, "image/jpeg")
     end
   end
 end

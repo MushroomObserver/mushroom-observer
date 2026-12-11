@@ -365,11 +365,9 @@ MushroomObserver::Application.routes.draw do
 
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
+    resources :images, only: [:create, :destroy],
+                       controller: "glossary_terms/images"
     member do
-      get("images/remove", to: "glossary_terms/images#remove",
-                           as: "remove_images_from")
-      put("images/detach", to: "glossary_terms/images#detach",
-                           as: "detach_image_from")
       get("versions", to: "glossary_terms/versions#show", as: "version_of")
     end
   end
