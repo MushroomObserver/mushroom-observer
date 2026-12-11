@@ -11,13 +11,20 @@ module GlossaryTerms
       login
       assert_difference("Image.count", 1) do
         post(:create, params: { glossary_term_id: term.id,
-                                image: { upload: upload_file } })
+                                image: { upload: upload_file } },
+                      format: :turbo_stream)
       end
 
       assert_response(:success)
       term.reload
       assert_equal(1, term.images.count)
       assert_equal(term.images.first, term.thumb_image)
+      assert_select(
+        "turbo-stream[action='replace'][target='#{gallery_id}']"
+      )
+      assert_select(
+        "input[type='radio'][value='#{term.images.first.id}']"
+      )
     end
 
     def test_create_requires_login
@@ -67,11 +74,16 @@ module GlossaryTerms
       assert(term.images.member?(image))
 
       login
-      delete(:destroy, params: { glossary_term_id: term.id, id: image.id })
+      delete(:destroy, params: { glossary_term_id: term.id, id: image.id },
+                       format: :turbo_stream)
 
       assert_response(:success)
       assert_flash_success
       assert_not(term.reload.images.member?(image))
+      assert_select(
+        "turbo-stream[action='replace'][target='#{gallery_id}']"
+      )
+      assert_select("input[type='radio'][value='#{image.id}']", false)
     end
 
     def test_destroy_reassigns_thumb_when_thumb_removed
@@ -96,6 +108,10 @@ module GlossaryTerms
     end
 
     private
+
+    def gallery_id
+      Views::Controllers::GlossaryTerms::Images::Gallery::GALLERY_ID
+    end
 
     def upload_file
       setup_image_dirs
