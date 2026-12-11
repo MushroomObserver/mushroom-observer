@@ -62,15 +62,8 @@ module Views::Controllers::Names
                  label: :form_names_icn_id,
                  inline: true,
                  size: 8,
-                 wrap_class: "my-3") do |f|
-        f.with_append do
-          # w-100 wraps this to a new line within the .form-inline
-          # flex row, instead of flowing beside the input and
-          # overflowing the container.
-          Help(element: :p, class: "w-100",
-               content: :form_names_identifier_help.l)
-        end
-      end
+                 wrap_class: "my-3",
+                 help: :form_names_identifier_help.l)
     end
 
     def render_rank_and_status_fields
