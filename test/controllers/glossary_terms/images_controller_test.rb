@@ -29,6 +29,22 @@ module GlossaryTerms
       assert_response(:redirect)
     end
 
+    def test_create_image_save_failure
+      term = glossary_terms(:no_images_glossary_term)
+      bad_image = images(:disconnected_coprinus_comatus_image)
+
+      login
+      bad_image.stub(:save, false) do
+        Image.stub(:new, bad_image) do
+          post(:create, params: { glossary_term_id: term.id,
+                                  image: { upload: upload_file } })
+        end
+      end
+
+      assert_response(:success)
+      assert_empty(term.reload.images)
+    end
+
     def test_create_process_image_failure
       term = glossary_terms(:no_images_glossary_term)
       bad_image = images(:disconnected_coprinus_comatus_image)
