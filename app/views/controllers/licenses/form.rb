@@ -23,19 +23,13 @@ module Views::Controllers::Licenses
 
     def render_display_name_field
       text_field(:display_name, label: :license_display_name,
-                                data: { autofocus: true }) do |f|
-        f.with_append do
-          Help(content: :license_display_name_help.t)
-        end
-      end
+                                data: { autofocus: true },
+                                help: :license_display_name_help.t)
     end
 
     def render_url_field
-      text_field(:url, label: :url, type: "url") do |f|
-        f.with_append do
-          Help(content: :license_url_help.t)
-        end
-      end
+      text_field(:url, label: :url, type: "url",
+                       help: :license_url_help.t)
     end
 
     def render_deprecated_checkbox
