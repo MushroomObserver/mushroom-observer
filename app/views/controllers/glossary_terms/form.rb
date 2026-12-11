@@ -49,6 +49,8 @@ module Views::Controllers::GlossaryTerms
           glossary_doc_link
           plain(". ")
           trusted_html(:field_textile_link.t)
+          whitespace
+          plain(:form_glossary_description_image_macro_note.l)
         end
       end
     end

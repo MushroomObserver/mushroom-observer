@@ -78,6 +78,7 @@ class GlossaryTermsController < ApplicationController
     @glossary_term.current_user = @user
     return reload_form("new") unless @glossary_term.save
 
+    flash_macro_recovery_notice
     redirect_to(glossary_term_path(@glossary_term.id))
   end
 
@@ -87,6 +88,7 @@ class GlossaryTermsController < ApplicationController
     assign_glossary_term_attributes
     return reload_form("edit") unless @glossary_term.save
 
+    flash_macro_recovery_notice
     redirect_to(glossary_term_path(@glossary_term.id))
   end
 
@@ -155,6 +157,12 @@ class GlossaryTermsController < ApplicationController
     return unless @glossary_term.images.exists?(id: thumb_id)
 
     @glossary_term.thumb_image_id = thumb_id
+  end
+
+  def flash_macro_recovery_notice
+    return if @glossary_term.recovered_image_ids.blank?
+
+    flash_notice(:glossary_term_images_macro_recovered.t)
   end
 
   def reload_form(form)

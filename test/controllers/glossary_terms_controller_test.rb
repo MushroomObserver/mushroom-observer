@@ -394,6 +394,24 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_equal(original_thumb_id, term.reload.thumb_image_id)
   end
 
+  def test_update_glossary_term_strips_image_macro
+    term = glossary_terms(:no_images_glossary_term)
+    image = images(:conic_image)
+
+    login
+    post(:update,
+         params: { id: term.id,
+                   glossary_term: {
+                     name: term.name,
+                     description: "Some text.<br>!image #{image.id}!"
+                   } })
+
+    assert_flash(:glossary_term_images_macro_recovered)
+    term.reload
+    assert_equal("Some text.", term.description)
+    assert(term.images.member?(image))
+  end
+
   def test_update_glossary_term_no_name
     params = changes_to_conic.merge
     params[:glossary_term][:name] = ""

@@ -77,6 +77,9 @@ module Views::Controllers::GlossaryTerms
         @html,
         "https://github.com/MushroomObserver/mushroom-observer/blob/main/doc/glossary.md"
       )
+
+      # Note that the !image! macro isn't usable here
+      assert_includes(@html, "attach images below instead")
     end
 
     private

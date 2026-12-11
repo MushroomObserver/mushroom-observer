@@ -1452,6 +1452,7 @@
   # glossary
   form_glossary_name_help: "A mycology-specific term, all lower-case except if capitalized in ordinary use.\nAvoid (a) variations of other Terms, or (b) Names of taxa. Details:"
   form_glossary_description_help: "A concise definition matching the part of speech of the Term, without repeating another Term's definition. (Instead link to the other Term.) Details:"
+  form_glossary_description_image_macro_note: "The \"!image ID!\" macro isn't usable here -- attach images below instead."
 
   # location/_form_location
   form_locations_hidden: Hide observations at this location
@@ -2439,6 +2440,7 @@
   glossary_term_images_heading: Examples
   glossary_term_images_set_first: Set first
   glossary_term_images_first: First
+  glossary_term_images_macro_recovered: An embedded image link in the description was converted to an attached image.
 
 
   # glossary_term errors
