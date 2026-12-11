@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-11 (deploy-2026-12-11-13-00)
+
+- Bump webmock from 4.0.0 to 4.3.0 ([PR5859](https://github.com/MushroomObserver/mushroom-observer/pull/5859), @app/dependabot)
+- Bump rubyzip from 3.7.0 to 3.7.1 ([PR5856](https://github.com/MushroomObserver/mushroom-observer/pull/5856), @app/dependabot)
+- Bump puma from 8.1.3 to 8.1.4 ([PR5857](https://github.com/MushroomObserver/mushroom-observer/pull/5857), @app/dependabot)
+- Bump image_processing from 2.2.1 to 2.3.0 ([PR5858](https://github.com/MushroomObserver/mushroom-observer/pull/5858), @app/dependabot)
+- Move Button/Link tooltip `title:` off the decorative icon, onto the trigger ([PR5838](https://github.com/MushroomObserver/mushroom-observer/pull/5838), @nimmolo)
+- Fix system test flakiness exposed by removing sleep; drop parallel workers to 2 ([PR5854](https://github.com/MushroomObserver/mushroom-observer/pull/5854), @nimmolo)
+- Restore the random seed after string_extensions_test.rb's `srand` calls ([PR5863](https://github.com/MushroomObserver/mushroom-observer/pull/5863), @nimmolo)
+- Drop the one-time iNaturalist import reassignment script ([PR5849](https://github.com/MushroomObserver/mushroom-observer/pull/5849), @mo-nathan)
+- Keep a logged Observation lockable so an automatic import standardizes it ([PR5851](https://github.com/MushroomObserver/mushroom-observer/pull/5851), @mo-nathan)
+- Bump google-cloud-storage from 1.62.2 to 1.63.0 ([PR5855](https://github.com/MushroomObserver/mushroom-observer/pull/5855), @app/dependabot)
+- Send the iNaturalist import digest once a run, and alert on repeat email ([PR5862](https://github.com/MushroomObserver/mushroom-observer/pull/5862), @mo-nathan)
+
 ## 2026-12-08 (deploy-2026-12-08-16-11)
 
 - Fix automatic iNaturalist project importer ([PR5846](https://github.com/MushroomObserver/mushroom-observer/pull/5846), @mo-nathan)
