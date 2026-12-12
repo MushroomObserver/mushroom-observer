@@ -208,7 +208,7 @@ module Images
       if @target.add_image(image) && @target.save
         image.current_user = @user
         image.log_reuse_for(@target)
-        redirect_to(glossary_term_path(@target.id))
+        redirect_to(edit_glossary_term_path(@target.id))
       else
         flash_error(:runtime_no_save.t(type: :glossary_term))
         reload_and_render_invalid
