@@ -224,17 +224,20 @@ class InatImportJob < ApplicationJob
 
   def import_parsed_page_of_observations(parsed_page)
     log_new_page(parsed_page)
-    unless @importables_set
-      updates = { importables: parsed_page["total_results"] }
-      unless inat_import.total_importables.to_i.positive?
-        updates[:total_importables] = parsed_page["total_results"]
-      end
-      inat_import.update(updates)
-      @importables_set = true
-    end
+    record_importables(parsed_page) unless @importables_set
     observation_importer.import_page(parsed_page)
     @obs_this_job += parsed_page["results"].size
     log_step("Finished importing observations on parsed page")
+  end
+
+  def record_importables(parsed_page)
+    total = parsed_page["total_results"]
+    @candidates_this_job = total
+    updates = { importables: total }
+    updates[:total_importables] = total unless
+      inat_import.total_importables.to_i.positive?
+    inat_import.update(updates)
+    @importables_set = true
   end
 
   def log_new_page(parsed_page)
@@ -291,6 +294,11 @@ class InatImportJob < ApplicationJob
     send_import_digest
   end
 
+  # The candidate count is what this run saw, not the record's
+  # `importables`: a pass reuses one record and writes that column
+  # only when it imports a page, so a pass iNaturalist answers with
+  # nothing would report the previous pass's figure.
+  #
   # A project's automatic pass runs every ten minutes whether or not
   # iNaturalist holds anything new, so for that one the step lines give
   # way to a single `pass_summary`. An import a person started keeps
@@ -305,7 +313,7 @@ class InatImportJob < ApplicationJob
 
   def pass_summary
     "Automatic pass: #{@obs_this_job.to_i} of " \
-      "#{inat_import.importables.to_i} candidate(s), " \
+      "#{@candidates_this_job.to_i} candidate(s), " \
       "#{inat_import.imported_count.to_i} imported, " \
       "#{inat_import.ignored_already_imported_count.to_i} already on MO, " \
       "walk cursor #{@walk_cursor.to_i}"

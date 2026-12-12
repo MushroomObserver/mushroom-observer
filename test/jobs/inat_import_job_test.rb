@@ -2364,6 +2364,24 @@ class InatImportJobTest < ActiveJob::TestCase
     assert_no_match(/state to Done/, log)
   end
 
+  # The candidate count is this run's, not the record's `importables`:
+  # a pass reuses one record and writes that column only when it
+  # imports a page, so a stale figure would read as this pass's.
+  def test_an_idle_automatic_pass_reports_no_candidates
+    create_ivars_from_filename("zero_results", token: "MockJWT")
+    @user.update(inat_username: @inat_import.inat_username)
+    @inat_import.update(importables: 42)
+    stub_inat_interactions
+
+    InatImportJob.perform_now(@inat_import, continuation: true,
+                                            single_batch: true)
+
+    assert_match(/Automatic pass: 0 of 0 candidate\(s\)/,
+                 job_log_file.read,
+                 "a pass that saw nothing should say so, not " \
+                 "repeat the 42 left on the record")
+  end
+
   # The same lines are what someone watching their own import reads,
   # so that one keeps them.
   def test_an_import_a_person_started_keeps_its_step_lines
