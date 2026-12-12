@@ -27,6 +27,19 @@ module GlossaryTerms
       )
     end
 
+    def test_create_without_image_param_does_not_raise
+      term = glossary_terms(:no_images_glossary_term)
+
+      login
+      assert_no_difference("Image.count") do
+        post(:create, params: { glossary_term_id: term.id },
+                      format: :turbo_stream)
+      end
+
+      assert_response(:success)
+      assert_empty(term.reload.images)
+    end
+
     def test_create_requires_login
       term = glossary_terms(:no_images_glossary_term)
 

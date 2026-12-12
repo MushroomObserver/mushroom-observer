@@ -38,7 +38,7 @@ module GlossaryTerms
     def render_gallery_turbo_stream
       render(turbo_stream: [
                turbo_stream.replace(
-                 "glossary_term_images_gallery",
+                 Views::Controllers::GlossaryTerms::Images::Gallery::GALLERY_ID,
                  Views::Controllers::GlossaryTerms::Images::Gallery.new(
                    term: @object
                  )
@@ -67,14 +67,15 @@ module GlossaryTerms
       }
     end
 
-    # Test env needs the uploaded-file param explicitly unpermitted so
-    # Rack::Test's UploadedFile can mass-assign (see permit_upload_param).
+    # Test env needs the uploaded-file param permitted explicitly, since
+    # Rack::Test's UploadedFile won't mass-assign through an unpermitted
+    # ActionController::Parameters hash.
     def image_upload_param
       Rails.env.test? ? permit_upload_param : params.dig(:image, :upload)
     end
 
     def permit_upload_param
-      params[:image].permit(:upload)[:upload]
+      params[:image]&.permit(:upload)&.dig(:upload)
     end
 
     def save_or_flash(image)
