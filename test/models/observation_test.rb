@@ -2600,8 +2600,8 @@ class ObservationTest < UnitTestCase
 
     assert_equal(loc.name, obs.reload.where,
                  "an attached Location's name is what `where` holds")
-    assert_includes(Observation.region("California, USA").map(&:id), obs.id,
-                    "the observation should be in its own region")
+    assert(Observation.region("California, USA").exists?(id: obs.id),
+           "the observation should be in the region it sits in")
   end
 
   def test_free_text_where_is_kept_when_no_location_is_attached
