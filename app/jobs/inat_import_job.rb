@@ -63,7 +63,7 @@ class InatImportJob < ApplicationJob
 
   def create_ivars(inat_import)
     @inat_import = inat_import
-    log(
+    log_step(
       "InatImportJob #{inat_import.id} started, user: #{user.id}"
     )
   end
@@ -152,7 +152,8 @@ class InatImportJob < ApplicationJob
   def record_walk_cursor(parser, more_pages)
     cursor = more_pages ? parser.last_import_id.to_i : 0
     inat_import.update_column(:walk_cursor, cursor)
-    log("Walk cursor at #{cursor}")
+    @walk_cursor = cursor
+    log_step("Walk cursor at #{cursor}")
   end
 
   # One TransferImagesJob per batch, not per job -- so images go out
@@ -233,15 +234,15 @@ class InatImportJob < ApplicationJob
     end
     observation_importer.import_page(parsed_page)
     @obs_this_job += parsed_page["results"].size
-    log("Finished importing observations on parsed page")
+    log_step("Finished importing observations on parsed page")
   end
 
   def log_new_page(parsed_page)
-    log("Got parsed page with iNat " \
+    log_step("Got parsed page with iNat " \
       "#{parsed_page["results"].first["id"]}-" \
       "#{parsed_page["results"].last["id"]}")
-    log("Results on this page: #{parsed_page["results"].size}")
-    log("Total results: #{parsed_page["total_results"]}")
+    log_step("Results on this page: #{parsed_page["results"].size}")
+    log_step("Total results: #{parsed_page["total_results"]}")
   end
 
   def observation_importer
@@ -284,9 +285,30 @@ class InatImportJob < ApplicationJob
   end
 
   def done
-    log("Updating inat_import state to Done")
+    log_step("Updating inat_import state to Done")
     inat_import.update(state: "Done", ended_at: Time.zone.now)
+    log(pass_summary) if automatic_pass?
     send_import_digest
+  end
+
+  # A project's automatic pass runs every ten minutes whether or not
+  # iNaturalist holds anything new, so for that one the step lines give
+  # way to a single `pass_summary`. An import a person started keeps
+  # them: its progress is read while it runs.
+  def log_step(message)
+    return if automatic_pass?
+
+    log(message)
+  end
+
+  def automatic_pass? = @single_batch
+
+  def pass_summary
+    "Automatic pass: #{@obs_this_job.to_i} of " \
+      "#{inat_import.importables.to_i} candidate(s), " \
+      "#{inat_import.imported_count.to_i} imported, " \
+      "#{inat_import.ignored_already_imported_count.to_i} already on MO, " \
+      "walk cursor #{@walk_cursor.to_i}"
   end
 
   # Send one digest per notified user for the observations this run

@@ -2343,6 +2343,43 @@ class InatImportJobTest < ActiveJob::TestCase
     assert_equal(0, @inat_import.reload.walk_cursor)
   end
 
+  # The cycle runs this pass every ten minutes, so it reports itself in
+  # one line rather than the eight an import a person started writes.
+  def test_an_automatic_pass_logs_one_line
+    create_ivars_from_filename("calostoma_lutescens", token: "MockJWT")
+    @user.update(inat_username: @inat_import.inat_username)
+    stub_inat_observation_request
+    stub_inat_photo_requests
+    stub_modify_inat_observations
+
+    InatImportJob.perform_now(@inat_import, continuation: true,
+                                            single_batch: true)
+
+    log = job_log_file.read
+    assert_match(/Automatic pass: \d+ of \d+ candidate\(s\), 1 imported, /,
+                 log)
+    assert_no_match(/started, user:/, log)
+    assert_no_match(/Results on this page/, log)
+    assert_no_match(/Walk cursor at/, log)
+    assert_no_match(/state to Done/, log)
+  end
+
+  # The same lines are what someone watching their own import reads,
+  # so that one keeps them.
+  def test_an_import_a_person_started_keeps_its_step_lines
+    create_ivars_from_filename("calostoma_lutescens")
+    @user.update(inat_username: @inat_import.inat_username)
+    stub_inat_interactions
+
+    InatImportJob.perform_now(@inat_import)
+
+    log = job_log_file.read
+    assert_match(/started, user: #{@user.id}/, log)
+    assert_match(/Results on this page: 1/, log)
+    assert_match(/Updating inat_import state to Done/, log)
+    assert_no_match(/Automatic pass:/, log)
+  end
+
   # When a batch fills (obs count >= BATCH_SIZE), the job enqueues a
   # continuation and leaves the import in Importing state (not Done).
   # Uses import_all.txt (2 obs, total_results=5, per_page=2) with
