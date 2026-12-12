@@ -97,6 +97,18 @@ module GlossaryTerms
       assert_not_equal(thumb.id, term.thumb_image_id)
     end
 
+    def test_destroy_ignores_unattached_image
+      term = glossary_terms(:plane_glossary_term)
+      image = images(:conic_image)
+      assert_not(term.images.member?(image))
+
+      login
+      delete(:destroy, params: { glossary_term_id: term.id, id: image.id })
+
+      assert_response(:success)
+      assert_no_flash
+    end
+
     def test_destroy_requires_login
       term = glossary_terms(:plane_glossary_term)
       image = images(:plane_image_example)

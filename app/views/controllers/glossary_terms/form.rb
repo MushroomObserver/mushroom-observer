@@ -71,7 +71,7 @@ module Views::Controllers::GlossaryTerms
         hr(class: "my-2")
         render_image_action_buttons
         hr(class: "my-2")
-        label { append_colon(:glossary_term_images_heading.l) }
+        strong { append_colon(:glossary_term_images_heading.l) }
         render(Images::Gallery.new(term: model))
       end
     end

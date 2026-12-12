@@ -35,7 +35,7 @@ module Views::Controllers::GlossaryTerms::Images
 
       assert_html(html, "#glossary_term_images_gallery")
       assert_no_html(html, "input[type='radio']")
-      assert_includes(html, :glossary_term_images_none.l)
+      assert_includes(html, :glossary_term_images_gallery_empty.l)
     end
 
     private

@@ -24,7 +24,7 @@ module GlossaryTerms
         GlossaryTerm, params[:glossary_term_id].to_s
       ))
 
-      if (image = Image.safe_find(params[:id]))
+      if (image = Image.safe_find(params[:id])) && @object.images.member?(image)
         @object.remove_image(image)
         image.current_user = @user
         image.log_remove_from(@object)

@@ -13,7 +13,7 @@ module Views::Controllers::GlossaryTerms::Images
     def view_template
       div(id: GALLERY_ID) do
         if @term.images.empty?
-          p { :glossary_term_images_none.l }
+          p { :glossary_term_images_gallery_empty.l }
         else
           Grid() { @term.images.each { |image| render_image_cell(image) } }
         end

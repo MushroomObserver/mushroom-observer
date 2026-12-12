@@ -2435,6 +2435,7 @@
   edit_glossary_term_locked: Lock this Glossary Term?
   glossary_term_images_upload: Upload Images
   glossary_term_images_none: You can add images once this term has been saved.
+  glossary_term_images_gallery_empty: No images yet.
   glossary_term_images_heading: Examples
   glossary_term_images_set_first: Set first
   glossary_term_images_first: First
