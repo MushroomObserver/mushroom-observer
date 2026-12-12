@@ -3,16 +3,13 @@
 module Views::Controllers::GlossaryTerms
   # Form for creating/editing glossary terms.
   class Form < ::Components::ApplicationForm
-    # Bundled Hash (copyright_holder:/copyright_year:/licenses:/
-    # upload_license_id:) matching the caller's existing shape -- see
-    # `New#view_template`, only populated for the new-record form.
-    prop :upload_params, _Nilable(Hash), default: nil
-
     def view_template
-      render_locked_checkbox if in_admin_mode?
-      render_name_field
-      render_description_field
-      render_upload_fields if @upload_params
+      Container(width: :text) do
+        render_locked_checkbox if in_admin_mode?
+        render_name_field
+        render_description_field
+      end
+      render_image_management
       submit(:save.ti, center: true)
     end
 
@@ -34,12 +31,10 @@ module Views::Controllers::GlossaryTerms
     def render_name_field
       text_field(:name, label: :glossary_term_name,
                         data: { autofocus: true }) do |f|
-        f.with_append do
-          p do
-            plain(:form_glossary_name_help.l)
-            whitespace
-            glossary_doc_link
-          end
+        f.with_help do
+          plain(:form_glossary_name_help.l)
+          whitespace
+          glossary_doc_link
         end
       end
     end
@@ -48,14 +43,14 @@ module Views::Controllers::GlossaryTerms
       textarea_field(:description,
                      label: :glossary_term_description,
                      rows: 16) do |f|
-        f.with_append do
-          p do
-            plain(:form_glossary_description_help.l)
-            whitespace
-            glossary_doc_link
-            plain(". ")
-            trusted_html(:field_textile_link.t)
-          end
+        f.with_help do
+          plain(:form_glossary_description_help.l)
+          whitespace
+          glossary_doc_link
+          plain(". ")
+          trusted_html(:field_textile_link.t)
+          whitespace
+          plain(:form_glossary_description_image_macro_note.l)
         end
       end
     end
@@ -69,13 +64,58 @@ module Views::Controllers::GlossaryTerms
       )
     end
 
-    def render_upload_fields
-      upload_fields(
-        copyright_holder: @upload_params[:copyright_holder],
-        copyright_year: @upload_params[:copyright_year],
-        licenses: @upload_params[:licenses],
-        upload_license_id: @upload_params[:upload_license_id]
+    # Images can only attach to a saved term (see
+    # GlossaryTerms::ImagesController) -- New gets a note instead.
+    def render_image_management
+      return p { :glossary_term_images_none.l } unless model.persisted?
+
+      div(data: { controller: "glossary-term-images" }) do
+        hr(class: "my-2")
+        render_image_action_buttons
+        hr(class: "my-2")
+        strong { append_colon(:glossary_term_images_heading.l) }
+        render(Images::Gallery.new(term: model))
+      end
+    end
+
+    def render_image_action_buttons
+      div(class: "mb-2") do
+        render_reuse_images_button
+        whitespace
+        render_upload_images_button
+      end
+    end
+
+    def render_reuse_images_button
+      Button(
+        type: :get,
+        name: :image_reuse_images.l,
+        target: ::Tab::GlossaryTerm::ReuseImages.new(term: model).path,
+        icon: :reuse,
+        icon_position: :after,
+        show_label: :always
       )
+    end
+
+    def render_upload_images_button
+      field_proxy = Components::ApplicationForm::FieldProxy.new(
+        "", :upload_glossary_images, nil
+      )
+      render(Components::ApplicationForm::FileField.new(
+               field_proxy,
+               multiple: true,
+               aria_label: :glossary_term_images_upload.l,
+               controller: "glossary-term-images",
+               action: "change->glossary-term-images#upload",
+               data: {
+                 glossary_term_images_url_param:
+                   glossary_term_images_path(model.id)
+               },
+               wrapper_options: {
+                 label: false, button_text: :glossary_term_images_upload.l,
+                 wrap_class: "mb-0 d-inline-block"
+               }
+             ))
     end
   end
 end

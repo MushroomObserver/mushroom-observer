@@ -267,7 +267,7 @@ module Images
       }
       login("mary")
       post(:update, params: params)
-      assert_redirected_to(glossary_term_path(glossary_term.id))
+      assert_redirected_to(edit_glossary_term_path(glossary_term.id))
       assert(glossary_term.reload.images.member?(image))
     end
 
@@ -283,7 +283,7 @@ module Images
       }
       login("mary")
       post(:update, params: params)
-      assert_redirected_to(glossary_term_path(glossary_term.id))
+      assert_redirected_to(edit_glossary_term_path(glossary_term.id))
       assert(glossary_term.reload.images.member?(image))
       assert_objs_equal(image, glossary_term.thumb_image)
     end
