@@ -15,6 +15,18 @@ class UpdateBoxAreaAndCenterColumnsJobTest < ActiveJob::TestCase
     assert_empty(Location.where(box_area: nil))
   end
 
+  # The three counts are repairs, so a run with nothing to repair
+  # writes no rows. Unnarrowed, each nightly run rewrote every
+  # location and every observation in a location's box.
+  def test_a_clean_run_rewrites_nothing
+    UpdateBoxAreaAndCenterColumnsJob.new.perform
+
+    counts = UpdateBoxAreaAndCenterColumnsJob.new.perform
+
+    assert_equal([0, 0, 0], counts,
+                 "a second run should leave every row alone")
+  end
+
   def test_update_box_area_dry_run
     # Check that we have some obs that need updating
     assert_not_empty(Observation.in_box_of_max_area.where(location_lat: nil))
