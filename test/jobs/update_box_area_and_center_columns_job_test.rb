@@ -15,10 +15,11 @@ class UpdateBoxAreaAndCenterColumnsJobTest < ActiveJob::TestCase
     assert_empty(Location.where(box_area: nil))
   end
 
-  # The three counts are repairs, so a run with nothing to repair
-  # writes no rows. Unnarrowed, each nightly run rewrote every
-  # location and every observation in a location's box.
-  def test_a_clean_run_rewrites_nothing
+  # The three counts are repairs, so a second run writes no rows:
+  # the first repairs what the fixtures arrive without, and after
+  # it every row already agrees. Unnarrowed, each nightly run
+  # rewrote every location and every observation in a box.
+  def test_a_second_run_rewrites_nothing
     UpdateBoxAreaAndCenterColumnsJob.new.perform
 
     counts = UpdateBoxAreaAndCenterColumnsJob.new.perform
