@@ -107,6 +107,30 @@ class ProjectExternalSiteTest < UnitTestCase
                  ProjectExternalSite.acting.order(:id).to_a)
   end
 
+  # Ticking the box is where a project mirroring something the size
+  # of an order is told no, rather than part way through an import.
+  def test_a_total_over_the_cap_refuses_to_turn_importing_on
+    site = new_site(remote_project_id: "303327",
+                    candidate_count: Inat::Constants::IMPORT_CAP + 1,
+                    candidate_count_checked_at: Time.zone.now)
+    site.save!
+    site.importing = true
+
+    assert_not(site.valid?)
+    assert(site.errors.of_kind?(:base, :project_site_over_import_cap),
+           "The cap refusal should name the cap")
+  end
+
+  def test_a_total_under_the_cap_turns_importing_on
+    site = new_site(remote_project_id: "303327",
+                    candidate_count: 1,
+                    candidate_count_checked_at: Time.zone.now)
+    site.save!
+    site.importing = true
+
+    assert(site.valid?)
+  end
+
   def test_project_destroy_takes_its_rows
     site = new_site
     site.save!

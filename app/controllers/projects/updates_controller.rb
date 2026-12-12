@@ -100,13 +100,6 @@ module Projects
                           find_by(external_site: ExternalSite.inaturalist)
     end
 
-    def inat_candidates
-      site = inat_import_site
-      return nil unless site
-
-      Inat::CandidateCount.for(project_site: site)
-    end
-
     # A count waits on every target having a saved iNat lookup, so a
     # project still missing one has nothing for the count job to ask
     # for. The lookup job queues the count itself when it finishes.
