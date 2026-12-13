@@ -232,13 +232,13 @@ module Projects
       assert_select(
         "#project_site_candidates p",
         text: :project_sites_unresolved_names.l(
-          targets: project.target_names.map(&:text_name).join(", ")
+          targets: project.target_names.map(&:text_name).join("; ")
         )
       )
       assert_select(
         "#project_site_candidates p",
         text: :project_sites_unresolved_locations.l(
-          targets: project.target_locations.map(&:name).join(", ")
+          targets: project.target_locations.map(&:name).join("; ")
         )
       )
     end

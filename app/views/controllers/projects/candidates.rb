@@ -78,10 +78,12 @@ module Views::Controllers::Projects
     # A target iNat does not know is left out of the search rather than
     # guessed at, which is worth saying: it is why a count can be larger
     # than the project means.
+    # Semicolons: a Location name carries commas inside it, so a
+    # comma-joined list of them cannot be read.
     def render_unresolved(tag, targets)
       return if targets.blank?
 
-      p(class: "mt-2") { tag.t(targets: targets.join(", ")) }
+      p(class: "mt-2") { tag.t(targets: targets.join("; ")) }
     end
   end
 end
