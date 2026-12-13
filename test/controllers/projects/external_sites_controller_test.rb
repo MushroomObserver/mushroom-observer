@@ -25,6 +25,12 @@ module Projects
                                   **args)
     end
 
+    def disabled_text
+      :project_sites_imports_disabled.l(
+        cap: Inat::Constants::IMPORT_CAP
+      )
+    end
+
     def stub_project_lookup(path, results)
       stub_request(:get, "#{Inat::Constants::API_BASE}/#{path}").
         with(headers: { "Accept" => "application/json",
@@ -184,9 +190,9 @@ module Projects
       assert_select("#project_external_site_remote_project_id_help")
     end
 
-    # A count past the ceiling is said so, and the checkbox that would
-    # act on it is offered read-only with the reason (#5853).
-    def test_a_count_past_the_cap_refuses_to_enable_imports
+    # A count past the ceiling leaves imports off, and the page says
+    # so rather than offering a box (#5853).
+    def test_a_count_past_the_cap_leaves_imports_disabled
       over = Inat::Constants::IMPORT_CAP + 1
       create_project_site(remote_project_id: "303327",
                           remote_project_name: "2026 NAMA Yoop",
@@ -196,25 +202,38 @@ module Projects
 
       get(:index, params: { project_id: @project.id })
 
-      assert_select("input[name=?][disabled]",
-                    "project_external_site[importing]")
-      assert_select("#project_site_#{@inat.id}",
-                    text: /past the #{Inat::Constants::IMPORT_CAP}/o)
+      assert_select("input[name=?]",
+                    "project_external_site[importing]", count: 0)
+      assert_select("#project_site_#{@inat.id} p", text: disabled_text)
     end
 
-    # Nothing counted yet is a reason to wait rather than to refuse the
-    # row, so the box is read-only and says what it is waiting for.
-    def test_no_count_yet_holds_the_checkbox
+    # Nothing counted yet reads the same way: the number is what
+    # enables imports, and there is none.
+    def test_no_count_yet_leaves_imports_disabled
       create_project_site(remote_project_id: "303327",
                           remote_project_name: "2026 NAMA Yoop")
       make_admin("dick")
 
       get(:index, params: { project_id: @project.id })
 
-      assert_select("input[name=?][disabled]",
-                    "project_external_site[importing]")
-      assert_select("#project_site_#{@inat.id}",
-                    text: /count what is waiting/)
+      assert_select("input[name=?]",
+                    "project_external_site[importing]", count: 0)
+      assert_select("#project_site_#{@inat.id} p", text: disabled_text)
+    end
+
+    # A count that fits is the whole of the condition.
+    def test_a_count_under_the_cap_enables_imports
+      site = create_project_site(remote_project_id: "303327",
+                                 remote_project_name: "2026 NAMA Yoop")
+      site.record_candidate_count(16)
+      make_admin("dick")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert(site.reload.importing?,
+             "A count under the cap should turn importing on")
+      assert_select("#project_site_#{@inat.id} p",
+                    text: :project_sites_imports_enabled.l)
     end
 
     # Targets iNat does not know are named, not silently dropped.
@@ -352,38 +371,50 @@ module Projects
       assert_nil(project_site)
     end
 
-    def test_create_refuses_to_import_without_a_source
+    # The form does not carry importing, so a submitted one is dropped
+    # rather than saved.
+    def test_importing_cannot_be_submitted
+      stub_project_lookup("projects/303327", [YOOP])
       make_admin("dick")
       post(:create,
            params: { project_id: @project.id,
-                     project_external_site: { importing: "1" } })
+                     project_external_site: {
+                       remote_project_id: "303327", importing: "1"
+                     } })
 
-      assert_flash_error
-      assert_unprocessable
-      assert_nil(project_site)
+      assert_not(project_site.importing?,
+                 "Only a count that fits turns importing on")
     end
 
-    # Turning imports or alerts on is when the lookups are wanted.
-    def test_saving_with_imports_on_queues_the_lookups
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop")
+    # An importing row reads the lookups, so saving it asks for
+    # them. The count is what turned importing on.
+    def test_saving_an_importing_row_queues_the_lookups
+      existing = create_project_site(
+        remote_project_id: "303327", remote_project_name: "2026 NAMA Yoop"
+      )
+      existing.record_candidate_count(16)
+      assert(existing.importing?, "The count should turn it on")
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { importing: "1" } })
+                      project_external_site: {
+                        remote_project_id: "303327"
+                      } })
 
-      assert(existing.reload.importing?, "Imports should be saved as on")
       assert_enqueued_with(job: InatTargetLookupJob, args: [@project])
     end
 
-    def test_saving_with_imports_and_alerts_off_queues_nothing
+    # A row that neither alerts nor imports has nobody to read a
+    # lookup, so saving it asks iNat for nothing.
+    def test_saving_a_row_nothing_reads_queues_nothing
       existing = create_project_site(remote_project_id: "303327",
                                      remote_project_name: "2026 NAMA Yoop")
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { importing: "0",
-                                               alerting: "0" } })
+                      project_external_site: {
+                        remote_project_id: "303327"
+                      } })
 
       assert_redirected_to(project_external_sites_path(project_id: @project.id))
       assert_no_enqueued_jobs(only: InatTargetLookupJob)

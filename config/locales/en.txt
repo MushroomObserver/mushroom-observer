@@ -2824,6 +2824,8 @@
   project_sites_title: External Sites
   project_sites_tab: External Sites
   project_sites_holdings: "[linked] of this project's [observations] observations are linked to [site], [imported] of them imported by Mushroom Observer."
+  project_sites_imports_enabled: Imports enabled
+  project_sites_imports_disabled: "Imports disabled since the count is unknown or would exceed [cap] imports for this project"
   project_sites_imports_not_implemented: "[site] imports not yet implemented."
   project_sites_remote_project: iNat project
   project_sites_remote_project_help: An iNat project url, name, or id. Give its name, the number in its address, the address of its page, or the address of an observation search naming it. Mushroom Observer stores the id, and refuses a value naming more than one project.
@@ -2838,9 +2840,6 @@
   project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"
   project_sites_look_up_targets: Look up targets on iNat
   project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
-  project_sites_importing: Enable imports
-  project_sites_importing_help: Observations matching the settings above may be imported into this project. A project admin brings them in from the project's Review page.
-  project_site_needs_a_count: Mushroom Observer has to count what is waiting before imports can be enabled. Save this page, then press Refresh Count.
   project_site_over_import_cap: "Enabling imports would bring this project to [total] observations from iNaturalist, past the [cap] Mushroom Observer will import into one project. Narrow this project's constraints, or point it at a smaller iNaturalist project, first."
   project_review_add_automatically: Add automatically
   project_review_add_automatically_help: Mushroom Observer checks every few minutes and adds what matches this project, with nobody starting it.
@@ -2849,7 +2848,7 @@
   project_site_needs_a_source: Give an iNaturalist project or use this project's constraints before turning importing on.
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
-  project_import_start: "iNat Update"
+  project_import_start: "iNat Import"
   project_site_inat_project_unknown: "'[project]' does not name an iNat project."
   project_site_inat_project_ambiguous: "'[project]' names more than one iNat project. Use its id or the address of its page instead."
 

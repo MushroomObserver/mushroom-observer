@@ -21,8 +21,7 @@ module Views::Controllers::Projects::ExternalSites
       super do
         render_remote_project_field
         render_candidates_line
-        render_action_fields
-        submit(:save.ti, class: "mt-3")
+        render_import_state
       end
     end
 
@@ -76,30 +75,24 @@ module Views::Controllers::Projects::ExternalSites
                    label: :project_sites_remote_project.l, inline: true,
                    help: :project_sites_remote_project_help.t,
                    help_collapse: true,
+                   button: :save.ti, button_type: :submit,
                    data: { remote_project_target: "input" })
       end
     end
 
-    # Imports stay a deliberate step, and the cap is what makes it one:
-    # until MO knows how many are waiting, and that they fit, the box is
-    # offered read-only with the reason beside it (#5853).
-    def render_action_fields
-      checkbox_field(:importing, label: :project_sites_importing.l,
-                                 help: :project_sites_importing_help.t,
-                                 help_collapse: true, wrap_class: "mt-3",
-                                 disabled: !model.may_enable_imports?)
-      render_gate_reason unless model.may_enable_imports?
+    # Nobody chooses this: a count that is known and fits turns
+    # importing on, so the page says where the count leaves it
+    # rather than offering a box (#5853).
+    def render_import_state
+      p(class: "mt-3") { import_state_text }
     end
 
-    def render_gate_reason
-      Help(content: gate_reason)
-    end
+    def import_state_text
+      return :project_sites_imports_enabled.t if model.importing?
 
-    def gate_reason
-      return :project_site_needs_a_count.l if model.projected_total.nil?
-
-      :project_site_over_import_cap.t(total: model.projected_total,
-                                      cap: ::Inat::Constants::IMPORT_CAP)
+      :project_sites_imports_disabled.t(
+        cap: ::Inat::Constants::IMPORT_CAP
+      )
     end
 
     def resolved?

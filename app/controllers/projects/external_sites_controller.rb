@@ -186,9 +186,11 @@ module Projects
       false
     end
 
+    # Importing is not submitted: it follows the count the page
+    # reports, so the form only carries the project to mirror.
     def site_params
       params.require(:project_external_site).
-        permit(:remote_project_id, :importing)
+        permit(:remote_project_id)
     end
   end
 end
