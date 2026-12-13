@@ -84,7 +84,6 @@ class Query::Observations < Query
   query_attr(:project_violations, Project)
   query_attr(:project_candidates, Project)
   query_attr(:project_new_candidates, Project)
-  query_attr(:project_unreviewed, Project)
   query_attr(:project_review_queue, Project)
   query_attr(:project_excluded, Project)
   query_attr(:species_lists, [SpeciesList], param_alias: :species_list,
