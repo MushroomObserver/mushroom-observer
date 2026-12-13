@@ -9,6 +9,8 @@ module Views::Controllers::Projects::AutoImports
   class ConfirmOn < Views::Base
     include Phlex::Rails::Helpers::TurboStreamFrom
 
+    # The suffix a modal trigger passes as `modal_id:`; the
+    # element itself carries the modal_ prefix.
     MODAL_ID = "project_auto_import_on"
 
     prop :project_site, ::ProjectExternalSite
@@ -17,7 +19,7 @@ module Views::Controllers::Projects::AutoImports
       InatCandidateCountJob.count_later(@project_site)
 
       Modal(
-        id: MODAL_ID, title: :project_auto_import_on_title.l,
+        id: "modal_#{MODAL_ID}", title: :project_auto_import_on_title.l,
         user: current_user
       ) do |m|
         m.with_body { render_body }

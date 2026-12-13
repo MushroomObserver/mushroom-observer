@@ -241,6 +241,10 @@ module Projects
                     text: :project_auto_import_on_state.l)
       assert_select("#project_site_candidates a",
                     text: :project_auto_import_turn_off.l)
+      assert_select(
+        "#project_site_candidates a[data-modal=?]",
+        "modal_#{Views::Controllers::Projects::AutoImports::ConfirmOff::MODAL_ID}"
+      )
       assert_select("#project_site_candidates a",
                     { text: :project_import_start.l, count: 0 })
       assert_select("#project_site_candidates button",

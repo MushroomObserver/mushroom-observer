@@ -47,7 +47,7 @@ module Projects
       end
 
       assert_response(:success)
-      assert_select("#project_auto_import_on")
+      assert_select("#modal_project_auto_import_on")
       assert_select("#auto_import_decision",
                     text: /#{:project_auto_import_counting.l}/)
     end
@@ -58,7 +58,7 @@ module Projects
       get(:confirm_off, params: params)
 
       assert_response(:success)
-      assert_select("#project_auto_import_off")
+      assert_select("#modal_project_auto_import_off")
       assert_select("button", text: :project_auto_import_turn_off.l)
       assert_select("button",
                     { text: :project_auto_import_off_and_stop.l,
@@ -76,7 +76,7 @@ module Projects
                     text: :project_auto_import_off_and_stop.l)
       assert_select("button",
                     text: :project_auto_import_off_and_finish.l)
-      assert_select("#project_auto_import_off p",
+      assert_select("#modal_project_auto_import_off p",
                     text: /143/)
     end
 
@@ -148,6 +148,26 @@ module Projects
 
       assert_flash_error
       assert_redirected_to(project_path(@project.id))
+    end
+
+    # The browser asks for these as a turbo stream, which is the
+    # request the modal trigger makes.
+    def test_the_modals_answer_a_turbo_stream_request
+      site = importing_site
+      make_admin("dick")
+
+      get(:confirm_on, params: params, format: :turbo_stream)
+
+      assert_response(:success)
+      assert_select("#modal_#{Views::Controllers::Projects::AutoImports::
+                              ConfirmOn::MODAL_ID}")
+
+      site.update!(auto_import: true)
+      get(:confirm_off, params: params, format: :turbo_stream)
+
+      assert_response(:success)
+      assert_select("#modal_#{Views::Controllers::Projects::AutoImports::
+                              ConfirmOff::MODAL_ID}")
     end
   end
 end

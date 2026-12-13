@@ -6,6 +6,8 @@ module Views::Controllers::Projects::AutoImports
   # is whether an import is running and what should become of it
   # (#5853).
   class ConfirmOff < Views::Base
+    # The suffix a modal trigger passes as `modal_id:`; the
+    # element itself carries the modal_ prefix.
     MODAL_ID = "project_auto_import_off"
 
     prop :project_site, ::ProjectExternalSite
@@ -13,7 +15,7 @@ module Views::Controllers::Projects::AutoImports
 
     def view_template
       Modal(
-        id: MODAL_ID, title: :project_auto_import_off_title.l,
+        id: "modal_#{MODAL_ID}", title: :project_auto_import_off_title.l,
         user: current_user
       ) do |m|
         m.with_body { render_body }
