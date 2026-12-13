@@ -9,7 +9,7 @@ module Images
     # Observation itself exists). Returns image as JSON object.
     # Because this is a POST, requires auth token
     def create
-      args = params[:image]
+      args = params[:image] || {}
       result = ImageUpload.create(image_attributes(args), url: args[:url])
       raise(result.image.formatted_errors.join("\n")) unless result.success?
 

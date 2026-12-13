@@ -36,5 +36,15 @@ module Images
       assert_equal(notes, @json_response["notes"])
       assert_equal("2014-11-27", @json_response["when"])
     end
+
+    def test_create_without_image_param_does_not_crash
+      login("dick")
+
+      Rails.logger.stub(:error, nil) do
+        post(:create, params: {})
+      end
+
+      assert_response(:internal_server_error)
+    end
   end
 end
