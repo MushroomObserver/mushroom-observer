@@ -52,15 +52,17 @@ module Views::Controllers::Projects::ExternalSites
         return p { :project_sites_imports_not_implemented.t(site: site.name) }
       end
 
+      render_actions(project_site)
       render(Form.new(project_site, project: @project,
                                     candidates: @candidates))
-      render_actions(project_site)
     end
 
-    # Below the settings form, not in it: each of these is a form of its
-    # own, and a form nested in another breaks the outer one.
+    # Outside the settings form, not in it: each of these is a form
+    # itself, and a form nested in another breaks the outer one. Above
+    # it, so Save is the last thing in the panel rather than sitting
+    # with buttons under it.
     def render_actions(project_site)
-      div(class: "d-flex align-items-center flex-wrap mt-3") do
+      div(class: "d-flex align-items-center flex-wrap mb-3") do
         render_import_button(project_site)
         render_refresh_button
         render_look_up_button
