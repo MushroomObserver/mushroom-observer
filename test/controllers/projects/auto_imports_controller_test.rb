@@ -43,7 +43,7 @@ module Projects
       make_admin("dick")
 
       assert_enqueued_with(job: InatCandidateCountJob, args: [site]) do
-        get(:confirm_on, params: params)
+        get(:confirm_on, params: params, format: :turbo_stream)
       end
 
       assert_response(:success)
@@ -55,7 +55,7 @@ module Projects
     def test_the_off_modal_says_nothing_is_running
       importing_site(auto_import: true)
       make_admin("dick")
-      get(:confirm_off, params: params)
+      get(:confirm_off, params: params, format: :turbo_stream)
 
       assert_response(:success)
       assert_select("#modal_project_auto_import_off")
@@ -70,7 +70,7 @@ module Projects
       importing_site(auto_import: true)
       running_import
       make_admin("dick")
-      get(:confirm_off, params: params)
+      get(:confirm_off, params: params, format: :turbo_stream)
 
       assert_select("button",
                     text: :project_auto_import_off_and_stop.l)
@@ -150,15 +150,17 @@ module Projects
       assert_redirected_to(project_path(@project.id))
     end
 
-    # The browser asks for these as a turbo stream, which is the
-    # request the modal trigger makes.
-    def test_the_modals_answer_a_turbo_stream_request
+    # What the modal trigger asks for, and what Turbo needs back
+    # to put the modal in the page: a response answering as HTML
+    # never reaches the DOM.
+    def test_the_modals_answer_as_a_turbo_stream
       site = importing_site
       make_admin("dick")
 
       get(:confirm_on, params: params, format: :turbo_stream)
 
       assert_response(:success)
+      assert_equal("text/vnd.turbo-stream.html", @response.media_type)
       assert_select("#modal_#{Views::Controllers::Projects::AutoImports::
                               ConfirmOn::MODAL_ID}")
 
@@ -166,6 +168,7 @@ module Projects
       get(:confirm_off, params: params, format: :turbo_stream)
 
       assert_response(:success)
+      assert_equal("text/vnd.turbo-stream.html", @response.media_type)
       assert_select("#modal_#{Views::Controllers::Projects::AutoImports::
                               ConfirmOff::MODAL_ID}")
     end

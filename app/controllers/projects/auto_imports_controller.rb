@@ -14,20 +14,32 @@ module Projects
   class AutoImportsController < ApplicationController
     before_action :login_required
 
+    # respond_to, rather than a bare render: the modal reaches the
+    # page through Turbo, which takes only a response answering as a
+    # turbo stream. A Phlex view answers as HTML otherwise, and the
+    # modal never arrives.
     def confirm_on
       return unless find_project_site!
 
-      render(Views::Controllers::Projects::AutoImports::ConfirmOn.new(
-               project_site: @site
-             ), layout: false)
+      respond_to do |format|
+        format.turbo_stream do
+          render(Views::Controllers::Projects::AutoImports::ConfirmOn.new(
+                   project_site: @site
+                 ), layout: false)
+        end
+      end
     end
 
     def confirm_off
       return unless find_project_site!
 
-      render(Views::Controllers::Projects::AutoImports::ConfirmOff.new(
-               project_site: @site, running_import: running_import
-             ), layout: false)
+      respond_to do |format|
+        format.turbo_stream do
+          render(Views::Controllers::Projects::AutoImports::ConfirmOff.new(
+                   project_site: @site, running_import: running_import
+                 ), layout: false)
+        end
+      end
     end
 
     # The count the modal showed is the one this reads: the row
