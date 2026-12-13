@@ -48,52 +48,34 @@ module GlossaryTerms
     end
 
     def process_upload
-      return unless (upload = upload_image_args[:image])
+      return unless (upload = image_upload_param)
 
       if upload.respond_to?(:original_filename)
         upload.original_filename.force_encoding("utf-8")
       end
 
-      save_or_flash(Image.new(upload_image_args))
+      upload_image(
+        copyright_holder: image_params[:copyright_holder],
+        when: Date.parse("#{image_params[:copyright_year]}0101"),
+        license: License.safe_find(image_params[:license_id]),
+        user: @user,
+        image: upload
+      )
     end
 
-    def upload_image_args
-      {
-        copyright_holder: @user.legal_name,
-        when: Time.zone.now,
-        license: @user.license,
-        user: @user,
-        image: image_upload_param
-      }
+    def image_params
+      params[:image] || {}
     end
 
     # Test env needs the uploaded-file param permitted explicitly, since
     # Rack::Test's UploadedFile won't mass-assign through an unpermitted
     # ActionController::Parameters hash.
     def image_upload_param
-      Rails.env.test? ? permit_upload_param : params.dig(:image, :upload)
+      Rails.env.test? ? permit_upload_param : image_params[:upload]
     end
 
     def permit_upload_param
       params[:image]&.permit(:upload)&.dig(:upload)
-    end
-
-    def save_or_flash(image)
-      if !image.save
-        flash_object_errors(image)
-        nil
-      elsif !image.process_image
-        name = image.original_name
-        name = "???" if name.empty?
-        flash_error(:runtime_image_invalid_image.t(name: name))
-        flash_object_errors(image)
-        nil
-      else
-        name = image.original_name
-        name = "##{image.id}" if name.empty?
-        flash_notice(:runtime_image_uploaded_image.t(name: name))
-        image
-      end
     end
   end
 end

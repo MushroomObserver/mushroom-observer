@@ -64,6 +64,7 @@ class GlossaryTermsController < ApplicationController
       return
     end
 
+    set_image_upload_ivars
     render_edit_view
   end
 
@@ -160,9 +161,20 @@ class GlossaryTermsController < ApplicationController
   def reload_form(form)
     flash_object_errors(@glossary_term)
     case form
-    when "new"  then render_new_view_invalid
-    when "edit" then render_edit_view_invalid
+    when "new" then render_new_view_invalid
+    when "edit"
+      set_image_upload_ivars
+      render_edit_view_invalid
     end
+  end
+
+  # Defaults for the gallery's copyright_holder/license/year fields --
+  # pre-filled from the current user, editable per upload.
+  def set_image_upload_ivars
+    @licenses = License.available_names_and_ids(@user.license)
+    @upload_copyright_holder = @user.legal_name
+    @upload_copyright_year = Time.zone.now.year
+    @upload_license_id = @user.license&.id
   end
 
   def render_new_view(status: :ok, **render_opts)
@@ -174,7 +186,11 @@ class GlossaryTermsController < ApplicationController
 
   def render_edit_view(status: :ok, **render_opts)
     render(Views::Controllers::GlossaryTerms::Edit.new(
-             glossary_term: @glossary_term
+             glossary_term: @glossary_term,
+             licenses: @licenses,
+             upload_copyright_holder: @upload_copyright_holder,
+             upload_copyright_year: @upload_copyright_year,
+             upload_license_id: @upload_license_id
            ),
            status: status, **render_opts)
   end

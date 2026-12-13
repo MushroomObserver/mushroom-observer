@@ -7,11 +7,16 @@ module GlossaryTerms
     def test_create_uploads_and_attaches_image
       term = glossary_terms(:no_images_glossary_term)
       assert_empty(term.images)
+      license = licenses(:ccnc25)
 
       login
       assert_difference("Image.count", 1) do
         post(:create, params: { glossary_term_id: term.id,
-                                image: { upload: upload_file } },
+                                image: image_upload_params(
+                                  copyright_holder: "Someone Else",
+                                  copyright_year: 2020,
+                                  license_id: license.id
+                                ) },
                       format: :turbo_stream)
       end
 
@@ -19,6 +24,9 @@ module GlossaryTerms
       term.reload
       assert_equal(1, term.images.count)
       assert_equal(term.images.first, term.thumb_image)
+      assert_equal("Someone Else", term.images.first.copyright_holder)
+      assert_equal(2020, term.images.first.when.year)
+      assert_equal(license, term.images.first.license)
       assert_select(
         "turbo-stream[action='replace'][target='#{gallery_id}']"
       )
@@ -44,7 +52,7 @@ module GlossaryTerms
       term = glossary_terms(:no_images_glossary_term)
 
       post(:create, params: { glossary_term_id: term.id,
-                              image: { upload: upload_file } })
+                              image: image_upload_params })
 
       assert_response(:redirect)
     end
@@ -57,7 +65,7 @@ module GlossaryTerms
       bad_image.stub(:save, false) do
         Image.stub(:new, bad_image) do
           post(:create, params: { glossary_term_id: term.id,
-                                  image: { upload: upload_file } })
+                                  image: image_upload_params })
         end
       end
 
@@ -73,7 +81,7 @@ module GlossaryTerms
       bad_image.stub(:process_image, false) do
         Image.stub(:new, bad_image) do
           post(:create, params: { glossary_term_id: term.id,
-                                  image: { upload: upload_file } })
+                                  image: image_upload_params })
         end
       end
 
@@ -142,6 +150,13 @@ module GlossaryTerms
       setup_image_dirs
       file = Rails.root.join("test/images/Coprinus_comatus.jpg")
       Rack::Test::UploadedFile.new(file, "image/jpeg")
+    end
+
+    def image_upload_params(copyright_holder: "Test User",
+                            copyright_year: Time.zone.now.year,
+                            license_id: licenses(:ccnc25).id)
+      { upload: upload_file, copyright_holder:, copyright_year:,
+        license_id: }
     end
   end
 end

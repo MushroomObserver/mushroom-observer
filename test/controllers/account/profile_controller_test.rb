@@ -160,11 +160,11 @@ module Account
           place_name: "",
           notes: "",
           mailing_address: rolf.mailing_address,
-          upload: {
+          image: {
             license_id: licenses(:ccnc25).id,
             copyright_holder: "Someone Else",
             copyright_year: "2003",
-            image: file
+            upload: file
           }
         }
       }

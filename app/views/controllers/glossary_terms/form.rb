@@ -3,6 +3,11 @@
 module Views::Controllers::GlossaryTerms
   # Form for creating/editing glossary terms.
   class Form < ::Components::ApplicationForm
+    prop :licenses, _Nilable(_Array(_Tuple(String, Integer))), default: nil
+    prop :upload_copyright_holder, _Nilable(String), default: nil
+    prop :upload_copyright_year, _Nilable(Integer), default: nil
+    prop :upload_license_id, _Nilable(Integer), default: nil
+
     def view_template
       Container(width: :text) do
         render_locked_checkbox if in_admin_mode?
@@ -70,6 +75,7 @@ module Views::Controllers::GlossaryTerms
       div(data: { controller: "glossary-term-images" }) do
         hr(class: "my-2")
         render_image_action_buttons
+        render_upload_copyright_fields
         hr(class: "my-2")
         strong { append_colon(:glossary_term_images_heading.l) }
         render(Images::Gallery.new(term: model))
@@ -96,24 +102,62 @@ module Views::Controllers::GlossaryTerms
     end
 
     def render_upload_images_button
-      field_proxy = Components::ApplicationForm::FieldProxy.new(
-        "", :upload_glossary_images, nil
+      field = image_field_proxy(:upload)
+      render_upload_image_field(
+        field, :glossary_term_images_upload.l,
+        wrapper_options: { wrap_class: "mb-0 d-inline-block" },
+        multiple: true,
+        aria_label: :glossary_term_images_upload.l,
+        controller: "glossary-term-images",
+        action: "change->glossary-term-images#upload",
+        data: {
+          glossary_term_images_url_param: glossary_term_images_path(model.id)
+        }
       )
-      render(Components::ApplicationForm::FileField.new(
-               field_proxy,
-               multiple: true,
-               aria_label: :glossary_term_images_upload.l,
-               controller: "glossary-term-images",
-               action: "change->glossary-term-images#upload",
-               data: {
-                 glossary_term_images_url_param:
-                   glossary_term_images_path(model.id)
-               },
-               wrapper_options: {
-                 label: false, button_text: :glossary_term_images_upload.l,
-                 wrap_class: "mb-0 d-inline-block"
-               }
-             ))
+    end
+
+    # Copyright_holder/license/year for the next uploaded image --
+    # pre-filled from the current user, editable, and read by the
+    # Stimulus controller into the upload's manual fetch. None of this
+    # is part of what the Name/Description form submits.
+    def render_upload_copyright_fields
+      div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
+      render_copyright_warning
+      render_upload_holder_and_year_fields
+      render_upload_license(
+        image_field_proxy(:license_id), @licenses, @upload_license_id,
+        data: { glossary_term_images_target: "license" }
+      )
+    end
+
+    def render_upload_holder_and_year_fields
+      div(class: "form-row align-items-center") do
+        div(class: "col-auto") do
+          render_upload_copyright_holder(
+            image_field_proxy(:copyright_holder), @upload_copyright_holder,
+            data: { glossary_term_images_target: "copyrightHolder" }
+          )
+        end
+        div(class: "col-auto") do
+          render_upload_year(
+            image_field_proxy(:copyright_year), @upload_copyright_year,
+            data: { glossary_term_images_target: "copyrightYear" }
+          )
+        end
+      end
+    end
+
+    # Not part of this form's :glossary_term namespace -- the gallery's
+    # Stimulus controller submits these itself, via a manual fetch to
+    # GlossaryTerms::ImagesController#create.
+    def image_field_proxy(key)
+      value = case key
+              when :upload then nil
+              when :copyright_holder then @upload_copyright_holder
+              when :copyright_year then @upload_copyright_year
+              when :license_id then @upload_license_id
+              end
+      Components::ApplicationForm::FieldProxy.new("image", key, value)
     end
   end
 end

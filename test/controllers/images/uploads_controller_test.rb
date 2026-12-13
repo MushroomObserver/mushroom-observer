@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
-module Observations::Images
+require("test_helper")
+
+module Images
   class UploadsControllerTest < FunctionalTestCase
     def test_upload_image
       # Arrange

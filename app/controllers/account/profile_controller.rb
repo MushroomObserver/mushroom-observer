@@ -71,12 +71,17 @@ module Account
 
     def upload_image_if_present
       # Check if we need to upload an image.
-      upload = params.dig(:user, :upload, :image)
+      image_params = params[:user][:image]
+      upload = image_params&.dig(:upload)
       return if upload.blank?
 
-      image = upload_image(upload, params[:user][:upload][:copyright_holder],
-                           params[:user][:upload][:license_id],
-                           params[:user][:upload][:copyright_year])
+      image = upload_image(
+        image: upload,
+        user: @user,
+        when: Date.parse("#{image_params[:copyright_year]}0101"),
+        copyright_holder: image_params[:copyright_holder],
+        license: License.safe_find(image_params[:license_id])
+      )
       return unless image
 
       @user.image = image

@@ -4317,10 +4317,8 @@
   runtime_observation_success: "[:runtime_created_id(type=:observation,value=id)]"
   runtime_prefs_success: "[:runtime_updated_at(type=:preferences)]"
   runtime_project_add_observation_success: "[:runtime_added_id_to(type=:observation,value=id)]"
-  runtime_profile_invalid_image: "[:runtime_invalid(type=:image,value=name)]"
   runtime_profile_removed_image: "[:runtime_removed_from(type=:image,name=:profile)]"
   runtime_profile_success: "[:runtime_updated_at(type=:profile)]"
-  runtime_profile_uploaded_image: "[:runtime_uploaded_name(type=:image,value=name)]"
   runtime_sequence_success: "[:runtime_created_id(type=:SEQUENCE,value=id)]"
   sequence_on_reflection_companion_created: That observation is a read-only reflection of its imported source, so Mushroom Observer created a linked [:companion_observation] for your sequence. The two are grouped as one occurrence for the same specimen.
   sequence_on_reflection_companion_existing: That observation is a reflection of its imported source, so your sequence goes on its linked [:companion_observation] for the same specimen.
