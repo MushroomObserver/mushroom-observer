@@ -250,6 +250,14 @@ module Projects
       assert_select("#project_site_candidates button",
                     { text: :project_updates_refresh_count.l,
                       count: 0 })
+      # Nothing is waiting to be imported, so the number and its
+      # date have nothing to say.
+      assert_select(
+        "#project_site_candidates p",
+        { text: :project_sites_candidates.l(count: 48), count: 0 }
+      )
+      assert_select("#project_site_candidates p.text-muted",
+                    { count: 0 })
     end
 
     # What a project admin turning it off has to decide about.

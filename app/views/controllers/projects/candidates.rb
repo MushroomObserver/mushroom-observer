@@ -19,9 +19,7 @@ module Views::Controllers::Projects
 
     def view_template
       div(id: REGION_ID) do
-        text = candidates_text
-        p(class: "mt-2") { text } if text
-        render_checked_at
+        render_count
         render_progress
         render_unresolved(:project_sites_unresolved_names,
                           @candidates.unresolved_names)
@@ -34,6 +32,17 @@ module Views::Controllers::Projects
     end
 
     private
+
+    # The number answers how many are waiting to be imported, which
+    # a project someone imports by hand asks and one importing
+    # automatically does not: nothing waits.
+    def render_count
+      return if auto_importing?
+
+      text = candidates_text
+      p(class: "mt-2") { text } if text
+      render_checked_at
+    end
 
     # Nobody chooses whether a row imports: a count that is known
     # and fits turns it on. With it on, the import button says so by
