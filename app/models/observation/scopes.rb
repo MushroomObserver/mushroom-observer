@@ -937,8 +937,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       if value.zero?
         Observation[:vote_cache].gteq(0)
       elsif value.positive?
-        next_lower = CONFIDENCE_LEVELS.select { |v| v < value }.max ||
-                     (value - 1.0)
+        next_lower = CONFIDENCE_LEVELS.select { |v| v < value }.max
         Observation[:vote_cache].gt(next_lower)
       else
         Observation[:vote_cache].gteq(value)
@@ -951,8 +950,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       elsif value.positive?
         Observation[:vote_cache].lteq(value)
       else
-        next_higher = CONFIDENCE_LEVELS.select { |v| v > value }.min ||
-                      (value + 1.0)
+        next_higher = CONFIDENCE_LEVELS.select { |v| v > value }.min
         Observation[:vote_cache].lt(next_higher)
       end
     end
