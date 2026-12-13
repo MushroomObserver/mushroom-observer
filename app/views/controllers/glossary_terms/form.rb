@@ -13,9 +13,9 @@ module Views::Controllers::GlossaryTerms
         render_locked_checkbox if in_admin_mode?
         render_name_field
         render_description_field
-        render_image_management
-        submit(:save.ti, center: true)
       end
+      render_image_management
+      submit(:save.ti, center: true)
     end
 
     private
@@ -74,12 +74,22 @@ module Views::Controllers::GlossaryTerms
 
       div(data: { controller: "glossary-term-images" }) do
         hr(class: "my-2")
-        render_image_action_buttons
-        render_upload_copyright_fields
+        render_upload_controls
         hr(class: "my-2")
-        strong { append_colon(:glossary_term_images_heading.l) }
+        render_gallery_heading
         render(Images::Gallery.new(term: model))
       end
+    end
+
+    def render_upload_controls
+      Container(width: :text) do
+        render_image_action_buttons
+        render_upload_copyright_fields
+      end
+    end
+
+    def render_gallery_heading
+      p { strong { append_colon(:glossary_term_images_heading.l) } }
     end
 
     def render_image_action_buttons
@@ -123,6 +133,7 @@ module Views::Controllers::GlossaryTerms
     def render_upload_copyright_fields
       div(class: "d-none mt-2",
           data: { glossary_term_images_target: "uploadFields" }) do
+        div(data: { glossary_term_images_target: "preview" })
         div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
         render_copyright_warning
         render_upload_holder_and_year_fields

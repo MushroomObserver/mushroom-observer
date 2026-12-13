@@ -11,15 +11,36 @@ import { post, destroy } from "@rails/request.js"
 // Connects to data-controller="glossary-term-images"
 export default class extends Controller {
   static targets = [
-    "upload", "uploadFields", "copyrightHolder", "copyrightYear", "license"
+    "upload", "uploadFields", "preview",
+    "copyrightHolder", "copyrightYear", "license"
   ]
 
   // Picking a file doesn't upload it immediately -- it stages the
-  // selection and reveals the copyright/license fields (plus the
-  // Upload button) so those can be set first.
+  // selection, previews it, and reveals the copyright/license fields
+  // (plus the Upload button) so those can be set first.
   select({ target }) {
     this.pendingFiles = target.files.length > 0 ? target.files : null
     this.uploadFieldsTarget.classList.toggle("d-none", !this.pendingFiles)
+    this.renderPreviews()
+  }
+
+  // Same FileReader-to-base64-src approach as form-images_controller's
+  // setImgSrc -- the file isn't uploaded yet, so there's no URL to
+  // point an <img> at.
+  renderPreviews() {
+    this.previewTarget.innerHTML = ""
+    if (!this.pendingFiles) return
+
+    for (const file of this.pendingFiles) {
+      const img = document.createElement("img")
+      img.className = "img-thumbnail mr-2 mb-2"
+      img.style.maxWidth = "120px"
+      img.style.maxHeight = "120px"
+      const reader = new FileReader()
+      reader.onload = (event) => { img.src = event.target.result }
+      reader.readAsDataURL(file)
+      this.previewTarget.appendChild(img)
+    }
   }
 
   async confirmUpload({ params }) {
@@ -38,6 +59,7 @@ export default class extends Controller {
     this.uploadTarget.value = ""
     this.pendingFiles = null
     this.uploadFieldsTarget.classList.add("d-none")
+    this.previewTarget.innerHTML = ""
   }
 
   async remove({ params }) {
