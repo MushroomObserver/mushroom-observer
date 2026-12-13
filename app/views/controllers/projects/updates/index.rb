@@ -8,6 +8,12 @@ module Views::Controllers::Projects::Updates
     prop :pagination, ::PaginationData
     prop :current_count, Integer
     prop :show_excluded, _Boolean
+    # The page lists two kinds of row, so it needs to know which
+    # of the listed Observations are members nobody has looked at
+    # and how many of each kind there are (#5853).
+    prop :unreviewed_ids, _Array(Integer), default: -> { [] }
+    prop :unreviewed_count, Integer, default: 0
+    prop :candidate_count, Integer, default: 0
 
     # `results:` bundles three values the controller computes
     # together (see Projects::UpdatesController#build_index_results)
@@ -47,7 +53,10 @@ module Views::Controllers::Projects::Updates
       div(class: "d-flex justify-content-between " \
                  "align-items-center mb-3 flex-wrap") do
         render_count_and_toggle
-        div { render_add_all_button }
+        div do
+          render_review_all_button
+          render_add_all_button
+        end
       end
     end
 
@@ -72,9 +81,11 @@ module Views::Controllers::Projects::Updates
       :project_updates_count
     end
 
-    # Nothing listed is nothing to add, so the button says nothing.
+    # Nothing waiting to be added is nothing to add, so the button
+    # says nothing. The review queue holds members too, which Add
+    # All has nothing to say about.
     def render_add_all_button
-      return if @current_count.zero?
+      return if @candidate_count.zero?
 
       Button(
         type: :post,
@@ -87,6 +98,22 @@ module Views::Controllers::Projects::Updates
       )
     end
 
+    # Clears what is left to look at, which is the other half of
+    # what the page lists (#5853).
+    def render_review_all_button
+      return if @show_excluded || @unreviewed_count.zero?
+
+      Button(
+        type: :post,
+        name: :project_updates_review_all.t,
+        target: review_all_project_updates_path(
+          project_id: @project.id
+        ),
+        class: "mr-2",
+        confirm: :project_updates_confirm_review_all.t
+      )
+    end
+
     def render_grid
       Grid() do
         @observations.each do |obs|
@@ -95,7 +122,8 @@ module Views::Controllers::Projects::Updates
                  )) do
             render(Views::Controllers::Projects::Updates::ObsFooter.new(
                      project: @project, obs: obs,
-                     show_excluded: @show_excluded
+                     show_excluded: @show_excluded,
+                     unreviewed: @unreviewed_ids.include?(obs.id)
                    ))
           end
         end

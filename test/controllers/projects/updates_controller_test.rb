@@ -23,6 +23,60 @@ module Projects
       assert_select("form.show-excluded-form[data-turbo='false']")
     end
 
+    # A member nobody has looked at, which is what arriving
+    # unattended leaves behind (#5853).
+    def unreviewed_member
+      @project.add_observation(@matching_obs, unreviewed: true)
+      @matching_obs
+    end
+
+    # One list, each row carrying the action its state calls for.
+    def test_the_page_lists_members_nobody_has_looked_at
+      obs = unreviewed_member
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#box_#{obs.id}")
+      assert_select("#update_footer_#{obs.id} button",
+                    text: :project_updates_reviewed.l)
+      assert_select("#update_footer_#{obs.id} button",
+                    { text: :add.ti, count: 0 })
+    end
+
+    # Marking one reviewed takes its box off the page, the way
+    # adding a candidate does.
+    def test_marking_one_reviewed_removes_its_box
+      obs = unreviewed_member
+      post(:review_observation,
+           params: { project_id: @project.id, id: obs.id },
+           format: :turbo_stream)
+
+      assert_response(:success)
+      assert_select("turbo-stream[action='remove']" \
+                    "[target='box_#{obs.id}']")
+      assert_not(ProjectObservation.find_by(
+        project: @project, observation: obs
+      ).unreviewed)
+    end
+
+    def test_marking_all_reviewed_clears_the_queue
+      unreviewed_member
+      post(:review_all, params: { project_id: @project.id })
+
+      assert_flash_success
+      assert_empty(Observation.project_unreviewed(@project))
+    end
+
+    # Add All speaks for what is waiting to join, not for what
+    # the project already holds.
+    def test_add_all_leaves_members_alone
+      obs = unreviewed_member
+      post(:add_all, params: { project_id: @project.id })
+
+      assert(ProjectObservation.find_by(
+        project: @project, observation: obs
+      ).unreviewed, "Adding candidates settles nothing for a member")
+    end
+
     def test_index_with_pagination
       burbank = locations(:burbank)
       name = names(:coprinus_comatus)

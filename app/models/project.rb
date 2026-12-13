@@ -609,6 +609,21 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
 
   # Exclude observation from this project's Updates tab candidate list.
   # If currently in the project, remove it first.
+  # A coordinator has looked at what arrived unattended, so it
+  # leaves the review queue (#5853).
+  def mark_observation_reviewed(obs)
+    mark_reviewed([obs.id])
+  end
+
+  # Returns how many rows this settled.
+  def mark_reviewed(obs_ids)
+    ids = Array(obs_ids).map(&:to_i).uniq
+    return 0 if ids.empty?
+
+    project_observations.where(observation_id: ids, unreviewed: true).
+      update_all(unreviewed: false)
+  end
+
   def exclude_observation(obs)
     remove_observation(obs)
     return if excluded_observations.include?(obs)
@@ -806,6 +821,16 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
   end
 
   delegate :count, to: :new_candidate_observations,
+                   prefix: true, allow_nil: false
+
+  # What the review page lists: candidates waiting to be added,
+  # and members nobody has looked at (#5853). The number on the
+  # tab counts both.
+  def review_queue_observations
+    Observation.project_review_queue(self)
+  end
+
+  delegate :count, to: :review_queue_observations,
                    prefix: true, allow_nil: false
 
   def self.find_by_title_with_wildcards(str)

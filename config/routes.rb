@@ -755,9 +755,11 @@ MushroomObserver::Application.routes.draw do
       member do
         post :add_observation
         post :exclude_observation
+        post :review_observation
       end
       collection do
         post :add_all
+        post :review_all
         post :refresh_count
       end
     end

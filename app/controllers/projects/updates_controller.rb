@@ -17,7 +17,10 @@ module Projects
       update_stored_query(updates_query)
       render(Views::Controllers::Projects::Updates::Index.new(
                project: @project, user: @user, results: results,
-               show_excluded: show_excluded?
+               show_excluded: show_excluded?,
+               unreviewed_ids: unreviewed_ids(results[:observations]),
+               unreviewed_count: unreviewed_count,
+               candidate_count: candidate_count
              ))
     end
 
@@ -52,6 +55,28 @@ module Projects
       end
     end
 
+    # Says a coordinator has looked at an Observation that arrived
+    # unattended. The row leaves the page, the way an added
+    # candidate does (#5853).
+    def review_observation
+      obs = Observation.safe_find(params[:id])
+      return head(:not_found) unless obs
+
+      @project.mark_observation_reviewed(obs)
+      render_footer_update(obs)
+    end
+
+    # Clears what is left to look at, the way Add All clears what
+    # is left to add.
+    def review_all
+      count = @project.mark_reviewed(
+        Observation.project_unreviewed(@project).pluck(:id)
+      )
+      flash_notice(:project_updates_reviewed_all.t(count: count))
+      redirect_to(project_updates_path(project_id: @project.id,
+                                       **filter_query_params))
+    end
+
     # Single observation exclude via Turbo.
     def exclude_observation
       obs = Observation.safe_find(params[:id])
@@ -66,8 +91,7 @@ module Projects
     # Bulk add all observations on the current filtered list, including
     # occurrence members the list hides behind their primary.
     def add_all
-      count = bulk_add_candidates(Observation.public_send(query_attr,
-                                                          @project))
+      count = bulk_add_candidates(add_all_scope)
       flash_notice(:project_updates_added_all.t(count: count))
       redirect_to(project_updates_path(project_id: @project.id,
                                        **filter_query_params))
@@ -119,8 +143,10 @@ module Projects
       @updates_query ||= create_query(:Observation, query_attr => @project.id)
     end
 
+    # One list: what is waiting to be added, and what arrived
+    # unattended and has had nobody look at it (#5853).
     def query_attr
-      show_excluded? ? :project_excluded : :project_new_candidates
+      show_excluded? ? :project_excluded : :project_review_queue
     end
 
     def build_index_results
@@ -156,6 +182,15 @@ module Projects
       redirect_to(project_path(@project))
     end
 
+    # Excluded rows are not candidates, so Add All on that list
+    # adds them back; otherwise it adds what is waiting to be
+    # added, which the review queue holds alongside members.
+    def add_all_scope
+      return Observation.project_excluded(@project) if show_excluded?
+
+      Observation.project_new_candidates(@project)
+    end
+
     def render_footer_update(obs)
       respond_to do |format|
         format.turbo_stream do
@@ -189,6 +224,27 @@ module Projects
 
     def bulk_add_candidates(scope)
       @project.bulk_add_observations(scope.pluck(:id))
+    end
+
+    def unreviewed_count
+      @unreviewed_count ||=
+        Observation.project_unreviewed(@project).count
+    end
+
+    def candidate_count
+      @candidate_count ||=
+        Observation.project_new_candidates(@project).count
+    end
+
+    # Which rows on this page of the list are members waiting to
+    # be looked at rather than candidates waiting to be added.
+    def unreviewed_ids(observations)
+      ids = observations.map(&:id)
+      return [] if ids.empty?
+
+      @project.project_observations.
+        where(observation_id: ids, unreviewed: true).
+        pluck(:observation_id)
     end
 
     def add_candidate_members(obs)

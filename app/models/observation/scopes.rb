@@ -699,6 +699,28 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
         where.not(id: project.observations.select(:id)).
         where.not(id: project_excluded(project).select(:id))
     }
+    # Observations the project holds that nobody has looked at:
+    # what arrived unattended, from MO or from iNaturalist
+    # (#5853).
+    scope :project_unreviewed, lambda { |project|
+      project = Project.find(project) unless project.is_a?(Project)
+      joins(:project_observations).
+        where(project_observations: { project: project,
+                                      unreviewed: true }).
+        order(created_at: :desc)
+    }
+    # The project's review page: what wants a person's attention,
+    # whether it is waiting to be added or waiting to be looked
+    # at. One list, each row carrying the action its state calls
+    # for -- keeping the two apart is complexity the page does
+    # not need (#5853). Matched by id on both sides, since the
+    # two scopes join differently and `or` wants one shape.
+    scope :project_review_queue, lambda { |project|
+      project = Project.find(project) unless project.is_a?(Project)
+      where(id: project_new_candidates(project).select(:id)).
+        or(where(id: project_unreviewed(project).select(:id))).
+        order(created_at: :desc)
+    }
     # Observations the given project's admin has excluded from its
     # Updates tab candidate list. Read-only; use
     # Project#exclude_observation/#include_observation! to mutate.
