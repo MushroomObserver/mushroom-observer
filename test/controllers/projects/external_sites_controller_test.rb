@@ -226,6 +226,59 @@ module Projects
     end
 
     # A count that fits is the whole of the condition.
+    # Under automatic importing the count is at or near zero
+    # whenever anyone looks, so the three controls that act on it
+    # go and the panel says where it stands (#5853).
+    def test_automatic_importing_replaces_the_controls_with_a_switch
+      site = create_project_site(remote_project_id: "303327",
+                                 remote_project_name: "2026 NAMA Yoop")
+      site.record_candidate_count(48)
+      site.update!(auto_import: true)
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates p",
+                    text: :project_auto_import_on_state.l)
+      assert_select("#project_site_candidates a",
+                    text: :project_auto_import_turn_off.l)
+      assert_select("#project_site_candidates a",
+                    { text: :project_import_start.l, count: 0 })
+      assert_select("#project_site_candidates button",
+                    { text: :project_updates_refresh_count.l,
+                      count: 0 })
+    end
+
+    # What a project admin turning it off has to decide about.
+    def test_the_panel_says_an_import_is_running
+      site = create_project_site(remote_project_id: "303327",
+                                 remote_project_name: "2026 NAMA Yoop")
+      site.record_candidate_count(48)
+      site.update!(auto_import: true)
+      InatImport.create!(user: users(:dick), project_id: @project.id,
+                         import_others: true, state: "Importing",
+                         imported_count: 143)
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates p",
+                    text: :project_auto_import_on_state_running.l(
+                      count: 143
+                    ).as_displayed)
+    end
+
+    # A row the count leaves unable to import has nothing to turn
+    # on, so the switch is not offered.
+    def test_no_switch_without_a_count_that_fits
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop")
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates a",
+                    { text: :project_auto_import_turn_on.l,
+                      count: 0 })
+    end
+
     def test_a_count_under_the_cap_enables_imports
       site = create_project_site(remote_project_id: "303327",
                                  remote_project_name: "2026 NAMA Yoop")

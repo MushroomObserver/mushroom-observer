@@ -40,8 +40,8 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
     assert_not_nil(@site.candidate_count_checked_at)
   end
 
-  # The number goes onto whichever tab is open, since both render the
-  # count under the same id.
+  # The number goes to the panel and to the modal that turns
+  # automatic importing on, which opens on a spinner.
   def test_it_replaces_the_count_on_the_page
     stub_count(238)
     streams = []
@@ -52,7 +52,7 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
       InatCandidateCountJob.perform_now(@site)
     end
 
-    assert_equal(1, streams.size)
+    assert_equal(2, streams.size)
     args, opts = streams.first
     assert_equal([InatCandidateCountJob.stream(@project)], args)
     assert_equal(Views::Controllers::Projects::Candidates::REGION_ID,
@@ -60,6 +60,10 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
     region = Nokogiri::HTML5.fragment(opts[:html])
     assert_equal(:project_sites_candidates.t(count: 238).as_displayed,
                  region.at_css("p").text)
+    assert_equal(
+      Views::Controllers::Projects::AutoImports::Decision::REGION_ID,
+      streams.second[1][:target]
+    )
   end
 
   # The import button rides in the same region as the number: a

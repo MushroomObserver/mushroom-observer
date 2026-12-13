@@ -6,8 +6,9 @@
 #
 # A separate view so a landing count or a finished lookup can replace
 # the lot: the number, what it leaves the row able to do, and the
-# buttons that do it. The import button is only there while imports
-# are on, which is why it sits in here rather than around it (#5853).
+# buttons that do it. Which buttons those are follows the count, and
+# whether imports arrive unattended, so they sit in here rather than
+# around it (#5853).
 module Views::Controllers::Projects
   class Candidates < Views::Base
     # What InatCandidateCountJob replaces when iNat answers.
@@ -28,6 +29,7 @@ module Views::Controllers::Projects
                           @candidates.unresolved_locations)
         render_actions
         render_imports_disabled
+        render_auto_import_state
       end
     end
 
@@ -37,7 +39,7 @@ module Views::Controllers::Projects
     # and fits turns it on. With it on, the import button says so by
     # being there, so only the other case needs words.
     def render_imports_disabled
-      return if importing?
+      return if importing? || auto_importing?
 
       p(class: "mt-2") do
         :project_sites_imports_disabled.t(cap: cap)
@@ -48,10 +50,68 @@ module Views::Controllers::Projects
       @project_site&.importing? || false
     end
 
+    def auto_importing?
+      @project_site&.auto_import? || false
+    end
+
+    # The switch, and what it leaves the panel saying. Offered where
+    # there is something to import from: a row the count leaves
+    # unable to import has nothing to turn on.
+    def render_auto_import_state
+      return if @project_site.nil?
+      return unless importing? || auto_importing?
+
+      div(class: "mt-3") do
+        p { auto_import_sentence }
+        render_auto_import_toggle
+      end
+    end
+
+    def auto_import_sentence
+      return :project_auto_import_off_state.t unless auto_importing?
+      return :project_auto_import_on_state.t unless running_import
+
+      :project_auto_import_on_state_running.t(
+        count: running_import.imported_count.to_i
+      )
+    end
+
+    def render_auto_import_toggle
+      if auto_importing?
+        render_toggle(:project_auto_import_turn_off.l,
+                      confirm_off_project_auto_import_path(
+                        project_id: @project_site.project_id
+                      ),
+                      Views::Controllers::Projects::AutoImports::
+                        ConfirmOff::MODAL_ID)
+      else
+        render_toggle(:project_auto_import_turn_on.l,
+                      confirm_on_project_auto_import_path(
+                        project_id: @project_site.project_id
+                      ),
+                      Views::Controllers::Projects::AutoImports::
+                        ConfirmOn::MODAL_ID)
+      end
+    end
+
+    def render_toggle(name, target, modal_id)
+      Button(type: :modal, name: name, target: target,
+             modal_id: modal_id)
+    end
+
+    # What a project admin turning it off has to decide about.
+    def running_import
+      return @running_import if defined?(@running_import)
+
+      @running_import = ::InatImport.
+                        automatic_for(@project_site.project_id).
+                        running.first
+    end
+
     # Outside the settings form: each of the two buttons is a form
     # itself, and a form nested in another breaks the outer one.
     def render_actions
-      return if @project_site.nil?
+      return if @project_site.nil? || auto_importing?
 
       div(class: "d-flex align-items-center flex-wrap mt-3") do
         render_import_button

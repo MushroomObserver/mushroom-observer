@@ -11,6 +11,15 @@ class InatImportPassTest < UnitTestCase
     super
     @project = projects(:eol_project)
     @site = external_sites(:inaturalist)
+    stub_count(16)
+  end
+
+  # Every run asks how many are waiting before it imports
+  # anything, so a pass reaching a configured source asks this.
+  def stub_count(total)
+    stub_request(:get, inat_api_matcher("observations")).
+      to_return(status: 200,
+                body: { total_results: total }.to_json)
   end
 
   def auto_source(**args)
@@ -177,6 +186,30 @@ class InatImportPassTest < UnitTestCase
 
     assert_equal(0, pass.started)
     assert_empty(pass.warnings)
+  end
+
+  # The count decides per run, not once when a project admin turned
+  # this on: what the search covers moves.
+  def test_a_count_past_the_cap_turns_the_project_off_and_imports_nothing
+    source = auto_source
+    stub_count(Inat::Constants::IMPORT_CAP + 1)
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_not(source.reload.auto_import?,
+               "A count past the cap should hand the switch back")
+    assert_match(/past/i, pass.warnings.join)
+  end
+
+  # The number a run asks for is the one the panel then shows.
+  def test_a_run_stores_the_count_it_asked_for
+    source = auto_source
+    stub_count(42)
+
+    pass_with(usable_credential) { run_pass }
+
+    assert_equal(42, source.reload.candidate_count)
   end
 
   # A sweep spans cycles, so the next one picks the walk up where the

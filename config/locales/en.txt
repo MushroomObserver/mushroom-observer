@@ -2848,6 +2848,27 @@
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
   project_import_start: "iNat Import"
+  project_auto_import_on_title: Turn automatic importing on
+  project_auto_import_off_title: Turn automatic importing off
+  project_auto_import_turn_on: Turn automatic importing on
+  project_auto_import_turn_off: Turn automatic importing off
+  project_auto_import_counting: Asking iNaturalist how many are waiting...
+  project_auto_import_warning: Mushroom Observer will import the iNaturalist observations matching this project every few minutes, with nobody starting them. They arrive unreviewed.
+  project_auto_import_arriving: "[count] observations come in on the first run."
+  project_auto_import_later_runs: "The other [count] follow on later runs, a few minutes apart."
+  project_auto_import_explanation: Each run asks how many are waiting first, and stops importing for this project if the number would carry it past the import limit.
+  project_auto_import_over_cap: "That would bring this project to [total] imported observations, past the limit of [cap]. Narrow what this project covers, or import by hand."
+  project_auto_import_turned_on: Automatic importing is on. The first import has started.
+  project_auto_import_turned_off: Automatic importing is off.
+  project_auto_import_stopping: The import stops after the observation it is on.
+  project_auto_import_off_explanation: Mushroom Observer stops importing the iNaturalist observations matching this project. What it has already imported stays.
+  project_auto_import_running: "An import is running now and has brought in [count] so far."
+  project_auto_import_off_and_stop: Turn it off and stop the import
+  project_auto_import_off_and_finish: Turn it off and let the import finish
+  project_auto_import_on_state: Automatic importing is on.
+  project_auto_import_on_state_running: "Automatic importing is on. An import is running now, [count] brought in so far."
+  project_auto_import_off_state: Automatic importing is off.
+  project_sites_no_inat_row: This project has no iNaturalist settings yet.
   project_site_inat_project_unknown: "'[project]' does not name an iNat project."
   project_site_inat_project_ambiguous: "'[project]' names more than one iNat project. Use its id or the address of its page instead."
 

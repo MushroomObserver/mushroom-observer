@@ -40,15 +40,33 @@ class InatCandidateCountJob < ApplicationJob
 
   private
 
-  # Both tabs render Projects::Candidates under this id, so one replace
-  # answers whichever is open.
+  # Two regions answer to a landing count: the panel, and the modal
+  # that turns automatic importing on, which opens on a spinner and
+  # waits for this. A replace whose target is not on the page does
+  # nothing, so both go out either way.
   def broadcast(project_site, candidates)
-    view = Views::Controllers::Projects::Candidates.new(
+    replace(project_site, panel_view(project_site, candidates),
+            Views::Controllers::Projects::Candidates::REGION_ID)
+    replace(project_site, decision_view(project_site, candidates),
+            Views::Controllers::Projects::AutoImports::Decision::REGION_ID)
+  end
+
+  def panel_view(project_site, candidates)
+    Views::Controllers::Projects::Candidates.new(
       candidates: candidates, project_site: project_site
     )
+  end
+
+  def decision_view(project_site, candidates)
+    Views::Controllers::Projects::AutoImports::Decision.new(
+      project_site: project_site, candidates: candidates
+    )
+  end
+
+  def replace(project_site, view, target)
     Turbo::StreamsChannel.broadcast_replace_to(
       self.class.stream(project_site.project),
-      target: Views::Controllers::Projects::Candidates::REGION_ID,
+      target: target,
       html: ApplicationController.renderer.render(view, layout: false)
     )
   end

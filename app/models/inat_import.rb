@@ -134,6 +134,17 @@ class InatImport < ApplicationRecord
     where(user: ids)
   }
 
+  # The record a project's automatic imports reuse, which is what
+  # tells a project admin turning them off whether one is running.
+  # Told from an import they start by hand by having no iNat
+  # username of its own (#5853).
+  scope :automatic_for, lambda { |project|
+    where(project_id: project, inat_username: nil,
+          import_others: true)
+  }
+
+  scope :running, -> { where(state: "Importing") }
+
   scope :stuck, lambda {
     where(state: "Importing", ended_at: nil).
       where(updated_at: ...STUCK_THRESHOLD.ago)
