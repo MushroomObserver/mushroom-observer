@@ -10,10 +10,22 @@ import { post, destroy } from "@rails/request.js"
 //
 // Connects to data-controller="glossary-term-images"
 export default class extends Controller {
-  static targets = ["copyrightHolder", "copyrightYear", "license"]
+  static targets = [
+    "upload", "uploadFields", "copyrightHolder", "copyrightYear", "license"
+  ]
 
-  async upload({ target, params }) {
-    for (const file of target.files) {
+  // Picking a file doesn't upload it immediately -- it stages the
+  // selection and reveals the copyright/license fields (plus the
+  // Upload button) so those can be set first.
+  select({ target }) {
+    this.pendingFiles = target.files.length > 0 ? target.files : null
+    this.uploadFieldsTarget.classList.toggle("d-none", !this.pendingFiles)
+  }
+
+  async confirmUpload({ params }) {
+    if (!this.pendingFiles) return
+
+    for (const file of this.pendingFiles) {
       const formData = new FormData()
       formData.append("image[upload]", file, file.name)
       formData.append("image[copyright_holder]",
@@ -23,7 +35,9 @@ export default class extends Controller {
       formData.append("image[license_id]", this.licenseTarget.value)
       await post(params.url, { body: formData, responseKind: "turbo-stream" })
     }
-    target.value = ""
+    this.uploadTarget.value = ""
+    this.pendingFiles = null
+    this.uploadFieldsTarget.classList.add("d-none")
   }
 
   async remove({ params }) {

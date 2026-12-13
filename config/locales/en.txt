@@ -2433,6 +2433,7 @@
   edit_glossary_term: "[:edit_object(type=:glossary_term)]"
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
+  glossary_term_images_select: Select Images
   glossary_term_images_upload: Upload Images
   glossary_term_images_none: You can add images once this term has been saved.
   glossary_term_images_gallery_empty: No images yet.

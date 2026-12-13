@@ -13,9 +13,9 @@ module Views::Controllers::GlossaryTerms
         render_locked_checkbox if in_admin_mode?
         render_name_field
         render_description_field
+        render_image_management
+        submit(:save.ti, center: true)
       end
-      render_image_management
-      submit(:save.ti, center: true)
     end
 
     private
@@ -104,29 +104,44 @@ module Views::Controllers::GlossaryTerms
     def render_upload_images_button
       field = image_field_proxy(:upload)
       render_upload_image_field(
-        field, :glossary_term_images_upload.l,
+        field, :glossary_term_images_select.l,
         wrapper_options: { wrap_class: "mb-0 d-inline-block" },
         multiple: true,
-        aria_label: :glossary_term_images_upload.l,
+        aria_label: :glossary_term_images_select.l,
         controller: "glossary-term-images",
-        action: "change->glossary-term-images#upload",
-        data: {
-          glossary_term_images_url_param: glossary_term_images_path(model.id)
-        }
+        action: "change->glossary-term-images#select",
+        data: { glossary_term_images_target: "upload" }
       )
     end
 
     # Copyright_holder/license/year for the next uploaded image --
     # pre-filled from the current user, editable, and read by the
     # Stimulus controller into the upload's manual fetch. None of this
-    # is part of what the Name/Description form submits.
+    # is part of what the Name/Description form submits. Hidden until
+    # a file is selected -- these fields have nothing to apply to
+    # before that, so showing them unconditionally is confusing.
     def render_upload_copyright_fields
-      div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
-      render_copyright_warning
-      render_upload_holder_and_year_fields
-      render_upload_license(
-        image_field_proxy(:license_id), @licenses, @upload_license_id,
-        data: { glossary_term_images_target: "license" }
+      div(class: "d-none mt-2",
+          data: { glossary_term_images_target: "uploadFields" }) do
+        div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
+        render_copyright_warning
+        render_upload_holder_and_year_fields
+        render_upload_license(
+          image_field_proxy(:license_id), @licenses, @upload_license_id,
+          data: { glossary_term_images_target: "license" }
+        )
+        render_confirm_upload_button
+      end
+    end
+
+    def render_confirm_upload_button
+      Button(
+        name: :glossary_term_images_upload.l,
+        class: "mt-2",
+        data: {
+          action: "glossary-term-images#confirmUpload",
+          glossary_term_images_url_param: glossary_term_images_path(model.id)
+        }
       )
     end
 

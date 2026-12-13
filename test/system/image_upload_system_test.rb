@@ -22,12 +22,16 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     visit(edit_glossary_term_path(term))
     assert_selector("body.glossary_terms__edit")
 
+    # Selecting a file stages it and reveals the copyright/license
+    # fields -- it doesn't upload until the Upload button is pressed.
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    attach_file("image_upload", image_path, visible: :all)
+
+    assert_selector("#image_copyright_holder", wait: 5)
     set_field_value("image_copyright_holder", "Someone Else")
     select("2020", from: "image_copyright_year")
     select(other_license.display_name, from: "image_license_id")
-
-    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("image_upload", image_path, visible: :all)
+    click_button(:glossary_term_images_upload.l)
 
     # The gallery starts empty (no_images_glossary_term); its
     # turbo-stream replace, once the upload lands, adds the one
