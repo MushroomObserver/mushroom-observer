@@ -2006,9 +2006,8 @@ class ObservationTest < UnitTestCase
     assert_not_includes(Observation.has_notes_field("substrate"),
                         obs_substrate_in_plain_text)
     assert_empty(Observation.has_notes_field(ARBITRARY_SHA))
-    # A field name carrying a quote is matched as a quoted key,
-    # which is how MO writes one in the notes.
-    assert_empty(Observation.has_notes_field(%(od"d)))
+    # A field name carrying a quote goes down the quoted-key branch.
+    assert_empty(Observation.has_notes_fields(%(od"d)))
   end
 
   def test_scope_by_activity
