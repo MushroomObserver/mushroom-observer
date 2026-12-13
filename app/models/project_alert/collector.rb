@@ -45,6 +45,7 @@ class ProjectAlert
       begin
         result = yield
         mail ? current.deliver : current.record_all
+        current.add_to_automatic_projects
         result
       ensure
         Thread.current[KEY] = nil
@@ -84,6 +85,13 @@ class ProjectAlert
 
     def deliver
       ProjectAlert.deliver_digests(record_all)
+    end
+
+    # A project that takes in what matches it without being asked
+    # does that here, so an Observation joins as soon as the
+    # action that made it finishes (#5853).
+    def add_to_automatic_projects
+      Project::AutoAdder.add(@touched.values.map(&:first))
     end
 
     private

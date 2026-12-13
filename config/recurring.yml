@@ -20,12 +20,6 @@ production:
   inat_alert_cycle:
     class: InatAlertCycleJob
     schedule: every 10 minutes
-  # MO Observations joining the projects whose admins asked for
-  # that unattended (#5853). Ten minutes, like the iNaturalist
-  # cycle above, so the two sides of one project keep pace.
-  project_auto_add:
-    class: ProjectAutoAddJob
-    schedule: every 10 minutes
   # Re-confirms saved iNat target lookups, longest unconfirmed first.
   # A taxon swap on iNaturalist leaves the id MO saved deactivated, and
   # the alert poll then asks for a taxon nothing is identified as -- see
