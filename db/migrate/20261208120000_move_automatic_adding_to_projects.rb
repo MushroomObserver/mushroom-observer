@@ -59,10 +59,14 @@ class MoveAutomaticAddingToProjects < ActiveRecord::Migration[7.2]
   end
 
   # The search followed the constraints wherever adding was automatic,
-  # so a rollback restores both flags together.
+  # so a rollback restores both flags together. `importing` comes with
+  # them: the code this rolls back to validates that a row adding
+  # unattended is a row importing, so restoring one without the other
+  # leaves rows it refuses to save.
   def carry_add_automatically_back
     ids = MigrationProject.where(add_automatically: true).pluck(:id)
     MigrationProjectExternalSite.where(project_id: ids).
-      update_all(auto_import: true, use_constraints: true)
+      update_all(auto_import: true, use_constraints: true,
+                 importing: true)
   end
 end
