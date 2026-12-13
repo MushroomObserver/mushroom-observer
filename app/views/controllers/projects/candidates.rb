@@ -103,9 +103,8 @@ module Views::Controllers::Projects
     def running_import
       return @running_import if defined?(@running_import)
 
-      @running_import = ::InatImport.
-                        automatic_for(@project_site.project_id).
-                        running.first
+      @running_import =
+        InatImport.automatic_for(@project_site.project_id).running.first
     end
 
     # Outside the settings form: each of the two buttons is a form
