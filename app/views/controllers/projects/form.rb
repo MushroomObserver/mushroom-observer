@@ -72,9 +72,10 @@ module Views::Controllers::Projects
       end
     end
 
-    # Whether MO adds what matches this project without anyone starting
-    # it (#5853). A project setting rather than one external site's, since
-    # a project with no external site adds its MO candidates the same way.
+    # Whether MO adds the Observations matching this project without
+    # anyone starting it (#5853). MO's switch alone: each source
+    # carries its own where that source is configured, and
+    # iNaturalist's is in its panel on the External Sites tab.
     # Offered once the project exists, like the subscription above: it is
     # what the project matches that decides what arrives, and a new one
     # matches nothing yet.

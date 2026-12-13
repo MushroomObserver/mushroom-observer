@@ -58,6 +58,7 @@ class ProjectExternalSite < AbstractModel
   validates :remote_project_id, length: { maximum: 100 }
 
   validate :importing_needs_a_source
+  validate :auto_import_needs_importing, if: :auto_import?
   validate :imports_fit_under_the_cap, if: :importing_turning_on?
 
   # A changed source shape describes a different search, so the number
@@ -66,11 +67,10 @@ class ProjectExternalSite < AbstractModel
   before_update :forget_candidate_count, if: :search_shape_changed?
 
   scope :importing, -> { where(importing: true) }
-  # The project says whether adding is automatic; the row says whether
-  # this site may be imported from at all.
-  scope :auto_importing, lambda {
-    where(importing: true, project: Project.adding_automatically)
-  }
+  # iNaturalist's switch is this row's, set from the iNaturalist
+  # panel; `Project#add_automatically` is MO's and says nothing
+  # about imports (#5853).
+  scope :auto_importing, -> { where(importing: true, auto_import: true) }
   scope :acting, lambda {
     where(importing: true).or(where(project: Project.alerting))
   }
@@ -113,12 +113,22 @@ class ProjectExternalSite < AbstractModel
   # number that fits under the cap turns it on, and one that does
   # not leaves it off (#5853).
   def record_candidate_count(total)
+    fits = fits_under_the_cap?(total)
     update_columns(candidate_count: total,
                    candidate_count_checked_at: Time.zone.now,
-                   importing: fits_under_the_cap?(total))
+                   importing: fits,
+                   auto_import: auto_import? && fits)
   end
 
   private
+
+  # Unattended importing rests on the count, so a row the count
+  # leaves unable to import cannot import unattended either.
+  def auto_import_needs_importing
+    return if importing?
+
+    errors.add(:base, :project_site_auto_needs_importing)
+  end
 
   def search_shape_changed?
     remote_project_id_changed?
@@ -128,6 +138,7 @@ class ProjectExternalSite < AbstractModel
     self.candidate_count = nil
     self.candidate_count_checked_at = nil
     self.importing = false
+    self.auto_import = false
   end
 
   def fits_under_the_cap?(total)

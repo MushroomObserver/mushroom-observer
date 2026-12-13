@@ -2839,11 +2839,12 @@
   project_sites_look_up_targets: Look up targets on iNat
   project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
   project_site_over_import_cap: "Enabling imports would bring this project to [total] observations from iNaturalist, past the [cap] Mushroom Observer will import into one project. Narrow this project's constraints, or point it at a smaller iNaturalist project, first."
-  project_review_add_automatically: Add automatically
-  project_review_add_automatically_help: Mushroom Observer checks every few minutes and adds what matches this project, with nobody starting it.
+  project_review_add_automatically: Automatically add matching MO observations
+  project_review_add_automatically_help: Mushroom Observer checks every few minutes and adds the MO observations matching this project, with nobody starting it. They arrive unreviewed.
   project_site_updated: External site settings saved.
   project_site_duplicate_site: This project already has settings for that site.
   project_site_needs_a_source: Give an iNaturalist project or use this project's constraints before turning importing on.
+  project_site_auto_needs_importing: Automatic importing needs a known count under the import limit.
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
   project_import_start: "iNat Import"

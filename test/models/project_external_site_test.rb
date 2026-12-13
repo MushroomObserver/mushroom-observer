@@ -91,10 +91,10 @@ class ProjectExternalSiteTest < UnitTestCase
     assert_not_includes(ProjectExternalSite.importing, idle)
     assert_equal([importing], ProjectExternalSite.acting.to_a)
     assert_empty(ProjectExternalSite.auto_importing,
-                 "Enabling imports does not enroll a project in " \
-                 "the cycle")
+                 "A row that may import does not import " \
+                 "unattended until someone says so")
 
-    importing.project.update!(add_automatically: true)
+    importing.update!(auto_import: true)
 
     assert_equal([importing], ProjectExternalSite.auto_importing.to_a)
 

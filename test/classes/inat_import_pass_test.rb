@@ -14,9 +14,8 @@ class InatImportPassTest < UnitTestCase
   end
 
   def auto_source(**args)
-    @project.update!(add_automatically: true)
     ProjectExternalSite.create!(project: @project, external_site: @site,
-                                importing: true,
+                                importing: true, auto_import: true,
                                 remote_project_id: "303327", **args)
   end
 

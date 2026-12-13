@@ -78,9 +78,8 @@ class ProjectAlertMailerTest < MailerTestCase
   end
 
   def test_a_row_says_an_import_is_coming
-    @project.update!(add_automatically: true)
     ProjectExternalSite.create!(project: @project, external_site: @site,
-                                importing: true,
+                                importing: true, auto_import: true,
                                 remote_project_id: "303327")
 
     mail = ProjectAlertMailer.build(

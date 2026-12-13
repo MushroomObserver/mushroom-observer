@@ -801,6 +801,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_08_120000) do
     t.datetime "updated_at"
     t.integer "candidate_count"
     t.datetime "candidate_count_checked_at"
+    t.boolean "auto_import", default: false, null: false
     t.index ["external_site_id"], name: "index_project_external_sites_on_external_site_id"
     t.index ["project_id", "external_site_id"], name: "index_project_sites_on_project_and_site", unique: true
   end
