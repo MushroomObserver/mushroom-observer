@@ -4,48 +4,106 @@
 # -- the number answers to the two together, and follows what is stored
 # rather than what is on screen, which is what the wording says.
 #
-# A separate view so InatTargetLookupJob can replace it on the page once
-# every target is looked up. Shared by the External Sites tab, where a
-# site admin configures the search, and the Updates tab, where a project
-# admin starts the import.
+# A separate view so a landing count or a finished lookup can replace
+# the lot: the number, what it leaves the row able to do, and the
+# buttons that do it. The import button is only there while imports
+# are on, which is why it sits in here rather than around it (#5853).
 module Views::Controllers::Projects
   class Candidates < Views::Base
     # What InatCandidateCountJob replaces when iNat answers.
     REGION_ID = "project_site_candidates"
 
     prop :candidates, ::Inat::CandidateCount::Candidates
-    prop :importing, _Boolean, default: false
+    prop :project_site, _Nilable(::ProjectExternalSite), default: nil
 
     def view_template
       div(id: REGION_ID) do
         text = candidates_text
         p(class: "mt-2") { text } if text
         render_checked_at
-        render_over_limit
         render_progress
         render_unresolved(:project_sites_unresolved_names,
                           @candidates.unresolved_names)
         render_unresolved(:project_sites_unresolved_locations,
                           @candidates.unresolved_locations)
-        render_import_state
+        render_actions
+        render_imports_disabled
       end
     end
 
     private
 
-    # Nobody chooses this: a count that is known and fits turns
-    # importing on. It sits in this region so a count landing
-    # replaces the statement along with the number it rests on.
-    def render_import_state
+    # Nobody chooses whether a row imports: a count that is known
+    # and fits turns it on. With it on, the import button says so by
+    # being there, so only the other case needs words.
+    def render_imports_disabled
+      return if importing?
+
       p(class: "mt-2") do
-        if @importing
-          :project_sites_imports_enabled.t
-        else
-          :project_sites_imports_disabled.t(
-            cap: ::Inat::Constants::IMPORT_CAP
-          )
-        end
+        :project_sites_imports_disabled.t(cap: cap)
       end
+    end
+
+    def importing?
+      @project_site&.importing? || false
+    end
+
+    # Outside the settings form: each of the two buttons is a form
+    # itself, and a form nested in another breaks the outer one.
+    def render_actions
+      return if @project_site.nil?
+
+      div(class: "d-flex align-items-center flex-wrap mt-3") do
+        render_import_button
+        render_count_button
+        render_look_up_button
+        render_search_link
+      end
+    end
+
+    # A count that fits is what offers an import, so the button
+    # comes and goes with the count rather than with a reload.
+    def render_import_button
+      return unless importing?
+
+      div(class: "mr-3") do
+        Button(type: :get, name: :project_import_start.l,
+               target: new_inat_import_path(
+                 project_site: @project_site.id
+               ))
+      end
+    end
+
+    # The page shows the number stored when iNaturalist last
+    # answered; this asks again, and the job replaces this region.
+    def render_count_button
+      div(class: "mr-3") do
+        Button(type: :post, name: :project_updates_refresh_count.l,
+               target: refresh_count_project_updates_path(
+                 project_id: @project_site.project_id
+               ))
+      end
+    end
+
+    def render_look_up_button
+      return unless @candidates.incomplete?
+
+      div(class: "mr-3", id: InatTargetLookupJob::LOOK_UP_BUTTON_ID) do
+        Button(type: :post, name: :project_sites_look_up_targets.l,
+               target: look_up_project_external_sites_path(
+                 project_id: @project_site.project_id
+               ))
+      end
+    end
+
+    # What the count counted, as a page a person can open. A search
+    # built from targets iNaturalist has not answered for yet would
+    # show something narrower than the count means, so it waits.
+    def render_search_link
+      return if @candidates.incomplete? || !@candidates.configured
+
+      Link(type: :external, content: :project_updates_inat_search.l,
+           path: ::Inat::ProjectSearch.new(@project_site).url)
     end
 
     def candidates_text
@@ -73,14 +131,6 @@ module Views::Controllers::Projects
       return :project_sites_count_never_checked.t unless @candidates.checked_at
 
       :project_sites_count_checked.t(time: @candidates.checked_at.web_time)
-    end
-
-    def render_over_limit
-      return unless @candidates.total.to_i > cap
-
-      p(class: "mt-2") do
-        :project_sites_over_limit.t(limit: cap)
-      end
     end
 
     def render_progress

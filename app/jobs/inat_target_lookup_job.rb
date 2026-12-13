@@ -93,7 +93,7 @@ class InatTargetLookupJob < ApplicationJob
       Views::Controllers::Projects::Candidates::REGION_ID,
       Views::Controllers::Projects::Candidates.new(
         candidates: Inat::CandidateCount.for(project_site: site),
-        importing: site.importing?
+        project_site: site
       )
     )
     Turbo::StreamsChannel.broadcast_remove_to(

@@ -204,7 +204,9 @@ module Projects
 
       assert_select("input[name=?]",
                     "project_external_site[importing]", count: 0)
-      assert_select("#project_site_#{@inat.id} p", text: disabled_text)
+      assert_select("#project_site_candidates p", text: disabled_text)
+      assert_select("#project_site_candidates a",
+                    text: :project_import_start.l, count: 0)
     end
 
     # Nothing counted yet reads the same way: the number is what
@@ -218,7 +220,9 @@ module Projects
 
       assert_select("input[name=?]",
                     "project_external_site[importing]", count: 0)
-      assert_select("#project_site_#{@inat.id} p", text: disabled_text)
+      assert_select("#project_site_candidates p", text: disabled_text)
+      assert_select("#project_site_candidates a",
+                    text: :project_import_start.l, count: 0)
     end
 
     # A count that fits is the whole of the condition.
@@ -232,8 +236,10 @@ module Projects
 
       assert(site.reload.importing?,
              "A count under the cap should turn importing on")
-      assert_select("#project_site_#{@inat.id} p",
-                    text: :project_sites_imports_enabled.l)
+      assert_select("#project_site_candidates a",
+                    text: :project_import_start.l)
+      assert_select("#project_site_candidates p",
+                    text: disabled_text, count: 0)
     end
 
     # Targets iNat does not know are named, not silently dropped.

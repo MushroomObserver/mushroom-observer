@@ -20,6 +20,12 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
     )
   end
 
+  def disabled_text
+    :project_sites_imports_disabled.l(
+      cap: Inat::Constants::IMPORT_CAP
+    ).as_displayed
+  end
+
   def stub_count(total)
     stub_request(:get, inat_api_matcher("observations")).
       to_return(status: 200, body: { total_results: total }.to_json)
@@ -56,10 +62,10 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
                  region.at_css("p").text)
   end
 
-  # The statement rides in the same region as the number: a count
-  # landing is what turns importing on, so the page would otherwise
-  # keep saying imports are disabled until a reload (#5853).
-  def test_the_replaced_region_states_where_imports_stand
+  # The import button rides in the same region as the number: a
+  # count landing is what turns importing on, so the page would
+  # otherwise offer no import until a reload (#5853).
+  def test_the_replaced_region_offers_the_import
     stub_count(238)
     @site.update_columns(importing: false)
     streams = []
@@ -73,7 +79,8 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
     assert(@site.reload.importing?,
            "A count under the cap should turn importing on")
     region = Nokogiri::HTML5.fragment(streams.first[:html])
-    assert_includes(region.text, :project_sites_imports_enabled.l)
+    assert_includes(region.text, :project_import_start.l)
+    assert_not_includes(region.text, disabled_text)
   end
 
   # A count past the cap leaves them off, and says so in the same
@@ -90,12 +97,8 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
 
     assert_not(@site.reload.importing?)
     region = Nokogiri::HTML5.fragment(streams.first[:html])
-    assert_includes(
-      region.text,
-      :project_sites_imports_disabled.l(
-        cap: Inat::Constants::IMPORT_CAP
-      ).as_displayed
-    )
+    assert_includes(region.text, disabled_text)
+    assert_not_includes(region.text, :project_import_start.l)
   end
 
   # Nowhere to store an answer, and no search to ask about.

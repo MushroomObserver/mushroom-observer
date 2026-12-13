@@ -11,26 +11,16 @@
 module Views::Controllers::Projects::ExternalSites
   class Form < ::Components::ApplicationForm
     prop :project, ::Project
-    prop :candidates, ::Inat::CandidateCount::Candidates
 
     def initialize(model, **attrs)
       super
     end
 
     def view_template
-      super do
-        render_remote_project_field
-        render_candidates_line
-      end
+      super { render_remote_project_field }
     end
 
     private
-
-    def render_candidates_line
-      render(Views::Controllers::Projects::Candidates.new(
-               candidates: @candidates, importing: model.importing?
-             ))
-    end
 
     # Two states in one place: what the saved project resolved to, and
     # the field for naming one. The clear button swaps them back without
