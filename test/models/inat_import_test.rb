@@ -628,6 +628,23 @@ class InatImportTest < ActiveSupport::TestCase
     assert(import.writes_back?)
   end
 
+  # What the ten-minute cycle brings in has had nobody watching, so
+  # the record it runs through is told apart from an import a
+  # person started (#5853).
+  def test_the_cycle_record_is_the_automatic_one
+    by_hand = inat_imports(:rolf_inat_import)
+
+    assert_not(by_hand.automatic?)
+
+    cycle = InatImport.create!(user: users(:rolf),
+                               project_id: projects(:eol_project).id,
+                               import_others: true)
+
+    assert(cycle.automatic?)
+    assert_equal([cycle],
+                 InatImport.automatic_for(projects(:eol_project).id).to_a)
+  end
+
   def test_the_default_follows_the_environment
     assert(InatImport.writes_back_by_default?,
            "the test environment stands in for production here")

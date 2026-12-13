@@ -174,6 +174,14 @@ class InatImport < ApplicationRecord
     inat_username.present? || inat_ids.present? || inat_url.present?
   end
 
+  # The record the ten-minute cycle reuses for a project, told from
+  # an import a person started by its having no iNat account of its
+  # own. What it brings in arrives with nobody watching, so it
+  # arrives unreviewed (#5853).
+  def automatic?
+    inat_username.blank? && import_others?
+  end
+
   def job_pending?
     %w[Authenticating Importing].include?(state)
   end

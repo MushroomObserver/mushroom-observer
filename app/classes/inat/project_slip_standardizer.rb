@@ -216,7 +216,7 @@ class Inat
 
       slip.update_column(:project_id, @project.id)
       slip.occurrence&.observations&.each do |obs|
-        @project.add_observation(obs)
+        @project.add_observation(obs, unreviewed: unreviewed?)
       end
     end
 
@@ -255,7 +255,7 @@ class Inat
 
       enroll_importer
       if admin_import? || !@project.violates_constraints?(observation)
-        @project.add_observation(observation)
+        @project.add_observation(observation, unreviewed: unreviewed?)
       else
         @import.add_constraint_violation_obs(observation.id)
       end
@@ -281,6 +281,12 @@ class Inat
 
     def admin_import?
       @project.is_admin?(@import.user)
+    end
+
+    # Nobody has looked at what the cycle brings in, which is what
+    # the review queue is for (#5853).
+    def unreviewed?
+      @import.automatic?
     end
   end
 end
