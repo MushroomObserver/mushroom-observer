@@ -26,7 +26,7 @@ module Projects
     # The job answers by replacing the count on the page, which keeps
     # the request off iNat and the grid where it was.
     def refresh_count
-      site = inat_import_site
+      site = inat_site
       return head(:not_found) unless site
 
       look_up_targets_first(site)
@@ -91,13 +91,14 @@ module Projects
       project_updates_path(project_id: @project.id, **filter_query_params)
     end
 
-    # The iNat row a project may import from, which is what the count
-    # counts. A project with no such row has no count and no button.
-    def inat_import_site
-      return @inat_import_site if defined?(@inat_import_site)
+    # The iNat row the count counts. Not narrowed to importing rows:
+    # a row with no count is not importing, and it is the one with a
+    # count to ask for.
+    def inat_site
+      return @inat_site if defined?(@inat_site)
 
-      @inat_import_site = @project.project_external_sites.importing.
-                          find_by(external_site: ExternalSite.inaturalist)
+      @inat_site = @project.project_external_sites.
+                   find_by(external_site: ExternalSite.inaturalist)
     end
 
     # A count waits on every target having a saved iNat lookup, so a

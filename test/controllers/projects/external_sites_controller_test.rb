@@ -404,19 +404,20 @@ module Projects
       assert_enqueued_with(job: InatTargetLookupJob, args: [@project])
     end
 
-    # A row that neither alerts nor imports has nobody to read a
-    # lookup, so saving it asks iNat for nothing.
-    def test_saving_a_row_nothing_reads_queues_nothing
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop")
+    # A row with no source has nothing to look up or count, so
+    # saving it asks iNat for neither.
+    def test_saving_a_row_with_no_source_queues_nothing
+      assert_empty(@project.target_names)
+      assert_empty(@project.target_locations)
+      existing = create_project_site
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: {
-                        remote_project_id: "303327"
-                      } })
+                      project_external_site: { remote_project_id: "" } })
 
-      assert_redirected_to(project_external_sites_path(project_id: @project.id))
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
       assert_no_enqueued_jobs(only: InatTargetLookupJob)
     end
 

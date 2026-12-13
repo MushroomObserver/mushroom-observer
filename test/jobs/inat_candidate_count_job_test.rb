@@ -56,6 +56,48 @@ class InatCandidateCountJobTest < ActiveJob::TestCase
                  region.at_css("p").text)
   end
 
+  # The statement rides in the same region as the number: a count
+  # landing is what turns importing on, so the page would otherwise
+  # keep saying imports are disabled until a reload (#5853).
+  def test_the_replaced_region_states_where_imports_stand
+    stub_count(238)
+    @site.update_columns(importing: false)
+    streams = []
+    Turbo::StreamsChannel.stub(
+      :broadcast_replace_to,
+      ->(*_args, **opts) { streams << opts }
+    ) do
+      InatCandidateCountJob.perform_now(@site)
+    end
+
+    assert(@site.reload.importing?,
+           "A count under the cap should turn importing on")
+    region = Nokogiri::HTML5.fragment(streams.first[:html])
+    assert_includes(region.text, :project_sites_imports_enabled.l)
+  end
+
+  # A count past the cap leaves them off, and says so in the same
+  # breath as the number.
+  def test_a_count_past_the_cap_states_imports_disabled
+    stub_count(Inat::Constants::IMPORT_CAP + 1)
+    streams = []
+    Turbo::StreamsChannel.stub(
+      :broadcast_replace_to,
+      ->(*_args, **opts) { streams << opts }
+    ) do
+      InatCandidateCountJob.perform_now(@site)
+    end
+
+    assert_not(@site.reload.importing?)
+    region = Nokogiri::HTML5.fragment(streams.first[:html])
+    assert_includes(
+      region.text,
+      :project_sites_imports_disabled.l(
+        cap: Inat::Constants::IMPORT_CAP
+      ).as_displayed
+    )
+  end
+
   # Nowhere to store an answer, and no search to ask about.
   def test_it_queues_nothing_without_a_saved_configured_row
     assert_no_enqueued_jobs(only: InatCandidateCountJob) do

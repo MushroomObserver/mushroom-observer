@@ -14,6 +14,7 @@ module Views::Controllers::Projects
     REGION_ID = "project_site_candidates"
 
     prop :candidates, ::Inat::CandidateCount::Candidates
+    prop :importing, _Boolean, default: false
 
     def view_template
       div(id: REGION_ID) do
@@ -26,10 +27,26 @@ module Views::Controllers::Projects
                           @candidates.unresolved_names)
         render_unresolved(:project_sites_unresolved_locations,
                           @candidates.unresolved_locations)
+        render_import_state
       end
     end
 
     private
+
+    # Nobody chooses this: a count that is known and fits turns
+    # importing on. It sits in this region so a count landing
+    # replaces the statement along with the number it rests on.
+    def render_import_state
+      p(class: "mt-2") do
+        if @importing
+          :project_sites_imports_enabled.t
+        else
+          :project_sites_imports_disabled.t(
+            cap: ::Inat::Constants::IMPORT_CAP
+          )
+        end
+      end
+    end
 
     def candidates_text
       return :project_sites_unbounded.t unless @candidates.configured

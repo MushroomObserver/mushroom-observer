@@ -21,7 +21,6 @@ module Views::Controllers::Projects::ExternalSites
       super do
         render_remote_project_field
         render_candidates_line
-        render_import_state
       end
     end
 
@@ -29,7 +28,7 @@ module Views::Controllers::Projects::ExternalSites
 
     def render_candidates_line
       render(Views::Controllers::Projects::Candidates.new(
-               candidates: @candidates
+               candidates: @candidates, importing: model.importing?
              ))
     end
 
@@ -78,21 +77,6 @@ module Views::Controllers::Projects::ExternalSites
                    button: :save.ti, button_type: :submit,
                    data: { remote_project_target: "input" })
       end
-    end
-
-    # Nobody chooses this: a count that is known and fits turns
-    # importing on, so the page says where the count leaves it
-    # rather than offering a box (#5853).
-    def render_import_state
-      p(class: "mt-3") { import_state_text }
-    end
-
-    def import_state_text
-      return :project_sites_imports_enabled.t if model.importing?
-
-      :project_sites_imports_disabled.t(
-        cap: ::Inat::Constants::IMPORT_CAP
-      )
     end
 
     def resolved?

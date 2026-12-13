@@ -102,10 +102,12 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
 
   # Following the constraints is on by default, so it is no sign the
   # project wants anything looked up.
-  def test_no_look_up_later_for_constraints_with_nothing_turned_on
+  # The project's constraints are a source in themselves, so they
+  # want the lookups with nothing else turned on (#5853).
+  def test_look_up_later_for_constraints_alone
     project_site
 
-    assert_no_enqueued_jobs(only: InatTargetLookupJob) do
+    assert_enqueued_with(job: InatTargetLookupJob, args: [@project]) do
       InatTargetLookupJob.look_up_later(@project)
     end
   end
@@ -127,10 +129,10 @@ class InatTargetLookupJobTest < ActiveJob::TestCase
     end
   end
 
-  def test_no_look_up_later_when_nothing_reads_the_lookups
+  def test_look_up_later_for_a_saved_inat_project
     project_site(remote_project_id: "303327")
 
-    assert_no_enqueued_jobs(only: InatTargetLookupJob) do
+    assert_enqueued_with(job: InatTargetLookupJob, args: [@project]) do
       InatTargetLookupJob.look_up_later(@project)
     end
   end
