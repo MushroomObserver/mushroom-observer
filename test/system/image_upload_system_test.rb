@@ -3,12 +3,12 @@
 require("application_system_test_case")
 
 class ImageUploadSystemTest < ApplicationSystemTestCase
-  # Images only attach to an already-saved term (GlossaryTerms::
-  # ImagesController), so this uploads from the Edit page's gallery,
-  # via the glossary-term-images Stimulus controller's manual fetch --
-  # not a page submission. Every copyright/license field is set away
-  # from the uploader's defaults, so a value that silently fell back
-  # to those defaults would fail the final assertions.
+  # Images only attach to an already-saved term, so this uploads from
+  # the Edit page's gallery, via the image-attachment Stimulus
+  # controller's manual fetch -- not a page submission. Every
+  # copyright/license field is set away from the uploader's defaults,
+  # so a value that silently fell back to those defaults would fail
+  # the final assertions.
   def test_edit_glossary_term_image_upload_overrides_defaults
     setup_image_dirs
 

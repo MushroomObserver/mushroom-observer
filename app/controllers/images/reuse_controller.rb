@@ -11,7 +11,11 @@
 # itself (`POST /images/:id/reuse`) that attaches `params[:id]`'s
 # Image to the target; `destroy` (`DELETE /images/:id/attachment`)
 # detaches it -- the inverse of the same relationship, regardless of
-# whether the image got there via reuse or a fresh upload.
+# whether the image got there via reuse or a fresh upload. `destroy`
+# is reached from the async staged-upload gallery's remove button
+# (image-attachment_controller.js), so it responds turbo_stream for
+# every target but Observation (see Attachable's shared
+# `render_current_image_turbo_stream`).
 module Images
   class ReuseController < ApplicationController
     include Attachable
@@ -49,8 +53,8 @@ module Images
       image = Image.safe_find(params[:id])
       return render_invalid_image_id unless image
 
-      detach_image_from_target(image)
-      redirect_to_target
+      flash_detach_success(image) if detach_image_from_target?(image)
+      respond_to_detach
     end
 
     def controller_model_name
@@ -210,16 +214,22 @@ module Images
     end
 
     ############################################################################
-    # Response shaping for detach, per target type.
+    # Response shaping for detach. Observation keeps the full-page
+    # redirect shape the rest of its attach/detach uses (out of scope
+    # for the async staged-upload gallery); the other three targets
+    # use that gallery's remove button, so they respond turbo_stream,
+    # replacing their current-image(s) display in place.
 
-    def redirect_to_target
-      case params[:target_type]
-      when "Observation"
+    def respond_to_detach
+      if params[:target_type] == "Observation"
         redirect_to(permanent_observation_path(id: @target.id))
-      when "GlossaryTerm" then redirect_to(edit_glossary_term_path(@target.id))
-      when "User" then redirect_to(edit_account_profile_path)
-      when "Project" then redirect_to(project_path(@target.id))
+      else
+        render_current_image_turbo_stream
       end
+    end
+
+    def flash_detach_success(image)
+      flash_notice(:runtime_image_remove_success.t(id: image.id))
     end
   end
 end

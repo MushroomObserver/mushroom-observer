@@ -145,11 +145,11 @@ class GlossaryTermsController < ApplicationController
   end
 
   # Applies only on `update` -- `thumb_image_id` has no field on the
-  # `new`/`create` form (images can't be attached until the term is
-  # saved, see GlossaryTerms::ImagesController), so there's nothing to
-  # validate there. Ignores a submitted id that isn't one of the
-  # term's attached images, rather than raising, since the id arrives
-  # as a plain radio value a client could tamper with.
+  # `new`/`create` form (images can't attach until the term is saved,
+  # see Images::UploadsController), so there's nothing to validate
+  # there. Ignores a submitted id that isn't one of the term's
+  # attached images, rather than raising, since the id arrives as a
+  # plain radio value a client could tamper with.
   def assign_thumb_image_id
     thumb_id = params[:glossary_term].permit(:thumb_image_id)[:thumb_image_id]
     return if thumb_id.blank?

@@ -284,8 +284,6 @@ MushroomObserver::Application.routes.draw do
     get("no_email/:id", to: "preferences#no_email", as: "no_email")
 
     resource :profile, only: [:edit, :update], controller: "profile"
-    put("profile/images(/:id)", to: "profile/images#detach",
-                                as: "profile_remove_image")
     resource :inat_link, only: [:new]
     resource :inat_opt_out, only: [:update]
     resource :content_purge, only: [:new, :create]
@@ -365,8 +363,6 @@ MushroomObserver::Application.routes.draw do
 
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
-    resources :images, only: [:create, :destroy],
-                       controller: "glossary_terms/images"
     member do
       get("versions", to: "glossary_terms/versions#show", as: "version_of")
     end

@@ -492,25 +492,55 @@ module Images
       glossary_term = glossary_terms(:plane_glossary_term)
       image = glossary_term.images.first
       assert_not_nil(image)
+      gallery_id =
+        Views::Controllers::GlossaryTerms::Images::Gallery::GALLERY_ID
 
       login("rolf")
       delete(:destroy, params: { id: image.id, target_id: glossary_term.id,
                                  target_type: "GlossaryTerm" })
 
-      assert_redirected_to(edit_glossary_term_path(glossary_term.id))
+      assert_select("turbo-stream[action='replace'][target='#{gallery_id}']")
       assert_not(glossary_term.reload.images.member?(image))
+      assert_flash(:runtime_image_remove_success, id: image.id)
+    end
+
+    def test_detach_reassigns_glossary_term_thumb_when_thumb_removed
+      glossary_term = glossary_terms(:plane_glossary_term)
+      thumb = glossary_term.thumb_image
+
+      login("rolf")
+      delete(:destroy, params: { id: thumb.id, target_id: glossary_term.id,
+                                 target_type: "GlossaryTerm" })
+
+      glossary_term.reload
+      assert_not_equal(thumb.id, glossary_term.thumb_image_id)
+    end
+
+    def test_detach_ignores_unattached_glossary_term_image
+      glossary_term = glossary_terms(:plane_glossary_term)
+      image = images(:conic_image)
+      assert_not(glossary_term.images.member?(image))
+
+      login("rolf")
+      delete(:destroy, params: { id: image.id, target_id: glossary_term.id,
+                                 target_type: "GlossaryTerm" })
+
+      assert_response(:success)
+      assert_no_flash
     end
 
     def test_detach_image_from_profile
       user = users(:rolf)
       image = user.image
       assert_not_nil(image)
+      target_id =
+        Views::Controllers::Account::Profile::CurrentImage::TARGET_ID
 
       login(user.login)
       delete(:destroy, params: { id: image.id, target_id: user.id,
                                  target_type: "User" })
 
-      assert_redirected_to(edit_account_profile_path)
+      assert_select("turbo-stream[action='replace'][target='#{target_id}']")
       assert_nil(user.reload.image)
     end
 
@@ -518,12 +548,13 @@ module Images
       project = projects(:eol_project)
       image = project.image
       assert_not_nil(image)
+      target_id = Views::Controllers::Projects::CurrentImage::TARGET_ID
 
       login("rolf")
       delete(:destroy, params: { id: image.id, target_id: project.id,
                                  target_type: "Project" })
 
-      assert_redirected_to(project_path(project.id))
+      assert_select("turbo-stream[action='replace'][target='#{target_id}']")
       assert_nil(project.reload.image)
     end
 

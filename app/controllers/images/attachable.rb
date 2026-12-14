@@ -95,14 +95,27 @@ module Images
     end
 
     # Inverse of the above. Detaching isn't subject to the target's
-    # validations, so there's no failure path to report.
-    def detach_image_from_target(image)
+    # validations, so the only failure mode is "wasn't attached to
+    # begin with" -- returns whether it was, so a caller can flash a
+    # removal success only when something changed.
+    def detach_image_from_target?(image)
+      return false unless image_attached_to_target?(image)
+
       if HAS_MANY_TARGETS.include?(params[:target_type])
         @target.remove_image(image)
       else
         @target.update(image: nil)
       end
       log_image_change(image, :log_remove_from)
+      true
+    end
+
+    def image_attached_to_target?(image)
+      if HAS_MANY_TARGETS.include?(params[:target_type])
+        @target.images.member?(image)
+      else
+        @target.image == image
+      end
     end
 
     def log_image_change(image, method)
@@ -110,6 +123,40 @@ module Images
 
       image.current_user = @user
       image.send(method, @target)
+    end
+
+    ############################################################################
+    # Shared turbo_stream response: replaces the target's current-
+    # image(s) display in place, for the async staged-upload gallery's
+    # select-confirm-remove flow (image-attachment_controller.js).
+    # GlossaryTerm/User/Project only -- Observation's attach/detach
+    # stays on a full-page redirect shape (see ReuseController).
+
+    def render_current_image_turbo_stream
+      render(turbo_stream: [
+               turbo_stream.replace(*current_image_turbo_stream_target),
+               turbo_stream_flash_update
+             ])
+    end
+
+    def current_image_turbo_stream_target
+      case params[:target_type]
+      when "GlossaryTerm" then glossary_term_gallery_target
+      when "User"
+        current_image_target(Views::Controllers::Account::Profile::
+                             CurrentImage)
+      when "Project"
+        current_image_target(Views::Controllers::Projects::CurrentImage)
+      end
+    end
+
+    def glossary_term_gallery_target
+      [Views::Controllers::GlossaryTerms::Images::Gallery::GALLERY_ID,
+       Views::Controllers::GlossaryTerms::Images::Gallery.new(term: @target)]
+    end
+
+    def current_image_target(view_class)
+      [view_class::TARGET_ID, view_class.new(target: @target)]
     end
   end
 end

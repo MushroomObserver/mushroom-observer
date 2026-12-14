@@ -353,9 +353,10 @@ class ApplicationController < ActionController::Base
     [:copyright_holder, :image, :license_id, :notes, :original_name, :when]
   end
 
-  # Shared flash-reporting entry point for a plain (non-turbo_stream,
-  # non-JSON) image upload: profile's and a project's single photo
-  # field, and GlossaryTerms::ImagesController's gallery upload.
+  # Shared flash-reporting entry point for an image upload: profile's
+  # and a project's single photo field, and the staged-upload-and-
+  # attach flow shared by GlossaryTerm/User/Project
+  # (Images::UploadsController#create_and_attach).
   def upload_image(attributes)
     result = ImageUpload.create(attributes)
     return flash_uploaded_image(result.image) if result.success?

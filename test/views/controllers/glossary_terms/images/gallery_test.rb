@@ -17,10 +17,10 @@ module Views::Controllers::GlossaryTerms::Images
         )
         assert_html(
           html,
-          "[data-action='glossary-term-images#remove']" \
-          "[data-glossary-term-images-url-param=" \
-          "'#{routes.glossary_term_image_path(glossary_term_id: term.id,
-                                              id: image.id)}']"
+          "[data-action='image-attachment#remove']" \
+          "[data-image-attachment-url-param=" \
+          "'#{routes.detach_image_path(image.id, target_type: "GlossaryTerm",
+                                                 target_id: term.id)}']"
         )
       end
       assert_html(

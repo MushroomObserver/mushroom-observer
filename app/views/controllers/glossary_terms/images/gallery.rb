@@ -3,8 +3,9 @@
 module Views::Controllers::GlossaryTerms::Images
   # Grid of a glossary term's attached images, rendered inside the
   # term's Edit form. Also the turbo_stream replace target for
-  # GlossaryTerms::ImagesController#create/#destroy, so the DOM id
-  # (GALLERY_ID) must stay in sync with the controller.
+  # Images::UploadsController#create and Images::ReuseController#
+  # update/#destroy, so the DOM id (GALLERY_ID) must stay in sync with
+  # those controllers.
   class Gallery < Views::Base
     GALLERY_ID = "glossary_term_images_gallery"
 
@@ -66,9 +67,9 @@ module Views::Controllers::GlossaryTerms::Images
         icon_position: :after,
         show_label: :always,
         data: {
-          action: "glossary-term-images#remove",
-          glossary_term_images_url_param: glossary_term_image_path(
-            glossary_term_id: @term.id, id: image.id
+          action: "image-attachment#remove",
+          image_attachment_url_param: detach_image_path(
+            image.id, target_type: "GlossaryTerm", target_id: @term.id
           )
         }
       )

@@ -67,12 +67,12 @@ module Views::Controllers::GlossaryTerms
       )
     end
 
-    # Images can only attach to a saved term (see
-    # GlossaryTerms::ImagesController) -- New gets a note instead.
+    # Images can only attach to a saved term -- New gets a note
+    # instead.
     def render_image_management
       return p { :glossary_term_images_none.l } unless model.persisted?
 
-      div(data: { controller: "glossary-term-images" }) do
+      div(data: { controller: "image-attachment" }) do
         hr(class: "my-2")
         render_upload_controls
         hr(class: "my-2")
@@ -81,22 +81,17 @@ module Views::Controllers::GlossaryTerms
       end
     end
 
-    def render_upload_controls
-      Container(width: :text) do
-        render_image_action_buttons
-        render_upload_copyright_fields
-      end
-    end
-
     def render_gallery_heading
       p { strong { append_colon(:glossary_term_images_heading.l) } }
     end
 
-    def render_image_action_buttons
-      div(class: "mb-2") do
-        render_reuse_images_button
-        whitespace
-        render_upload_images_button
+    def render_upload_controls
+      Container(width: :text) do
+        div(class: "mb-2") do
+          render_reuse_images_button
+          whitespace
+          render_glossary_staged_upload_fields
+        end
       end
     end
 
@@ -111,79 +106,15 @@ module Views::Controllers::GlossaryTerms
       )
     end
 
-    def render_upload_images_button
-      field = image_field_proxy(:upload)
-      render_upload_image_field(
-        field, :glossary_term_images_select.l,
-        wrapper_options: { wrap_class: "mb-0 d-inline-block" },
-        multiple: true,
-        aria_label: :glossary_term_images_select.l,
-        controller: "glossary-term-images",
-        action: "change->glossary-term-images#select",
-        data: { glossary_term_images_target: "upload" }
+    def render_glossary_staged_upload_fields
+      staged_upload_fields(
+        target_type: "GlossaryTerm", target_id: model.id,
+        file_field_label: :glossary_term_images_select.l,
+        copyright_holder: @upload_copyright_holder,
+        copyright_year: @upload_copyright_year,
+        licenses: @licenses, upload_license_id: @upload_license_id,
+        multiple: true, upload_button_label: :glossary_term_images_upload.l
       )
-    end
-
-    # Copyright_holder/license/year for the next uploaded image --
-    # pre-filled from the current user, editable, and read by the
-    # Stimulus controller into the upload's manual fetch. None of this
-    # is part of what the Name/Description form submits. Hidden until
-    # a file is selected -- these fields have nothing to apply to
-    # before that, so showing them unconditionally is confusing.
-    def render_upload_copyright_fields
-      div(class: "d-none mt-2",
-          data: { glossary_term_images_target: "uploadFields" }) do
-        div(data: { glossary_term_images_target: "preview" })
-        div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
-        render_copyright_warning
-        render_upload_holder_and_year_fields
-        render_upload_license(
-          image_field_proxy(:license_id), @licenses, @upload_license_id,
-          data: { glossary_term_images_target: "license" }
-        )
-        render_confirm_upload_button
-      end
-    end
-
-    def render_confirm_upload_button
-      Button(
-        name: :glossary_term_images_upload.l,
-        class: "mt-2",
-        data: {
-          action: "glossary-term-images#confirmUpload",
-          glossary_term_images_url_param: glossary_term_images_path(model.id)
-        }
-      )
-    end
-
-    def render_upload_holder_and_year_fields
-      div(class: "form-row align-items-center") do
-        div(class: "col-auto") do
-          render_upload_copyright_holder(
-            image_field_proxy(:copyright_holder), @upload_copyright_holder,
-            data: { glossary_term_images_target: "copyrightHolder" }
-          )
-        end
-        div(class: "col-auto") do
-          render_upload_year(
-            image_field_proxy(:copyright_year), @upload_copyright_year,
-            data: { glossary_term_images_target: "copyrightYear" }
-          )
-        end
-      end
-    end
-
-    # Not part of this form's :glossary_term namespace -- the gallery's
-    # Stimulus controller submits these itself, via a manual fetch to
-    # GlossaryTerms::ImagesController#create.
-    def image_field_proxy(key)
-      value = case key
-              when :upload then nil
-              when :copyright_holder then @upload_copyright_holder
-              when :copyright_year then @upload_copyright_year
-              when :license_id then @upload_license_id
-              end
-      Components::ApplicationForm::FieldProxy.new("image", key, value)
     end
   end
 end
