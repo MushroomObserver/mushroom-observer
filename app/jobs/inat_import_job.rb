@@ -63,7 +63,7 @@ class InatImportJob < ApplicationJob
 
   def create_ivars(inat_import)
     @inat_import = inat_import
-    log(
+    log_step(
       "InatImportJob #{inat_import.id} started, user: #{user.id}"
     )
   end
@@ -152,7 +152,8 @@ class InatImportJob < ApplicationJob
   def record_walk_cursor(parser, more_pages)
     cursor = more_pages ? parser.last_import_id.to_i : 0
     inat_import.update_column(:walk_cursor, cursor)
-    log("Walk cursor at #{cursor}")
+    @walk_cursor = cursor
+    log_step("Walk cursor at #{cursor}")
   end
 
   # One TransferImagesJob per batch, not per job -- so images go out
@@ -223,25 +224,28 @@ class InatImportJob < ApplicationJob
 
   def import_parsed_page_of_observations(parsed_page)
     log_new_page(parsed_page)
-    unless @importables_set
-      updates = { importables: parsed_page["total_results"] }
-      unless inat_import.total_importables.to_i.positive?
-        updates[:total_importables] = parsed_page["total_results"]
-      end
-      inat_import.update(updates)
-      @importables_set = true
-    end
+    record_importables(parsed_page) unless @importables_set
     observation_importer.import_page(parsed_page)
     @obs_this_job += parsed_page["results"].size
-    log("Finished importing observations on parsed page")
+    log_step("Finished importing observations on parsed page")
+  end
+
+  def record_importables(parsed_page)
+    total = parsed_page["total_results"]
+    @candidates_this_job = total
+    updates = { importables: total }
+    updates[:total_importables] = total unless
+      inat_import.total_importables.to_i.positive?
+    inat_import.update(updates)
+    @importables_set = true
   end
 
   def log_new_page(parsed_page)
-    log("Got parsed page with iNat " \
+    log_step("Got parsed page with iNat " \
       "#{parsed_page["results"].first["id"]}-" \
       "#{parsed_page["results"].last["id"]}")
-    log("Results on this page: #{parsed_page["results"].size}")
-    log("Total results: #{parsed_page["total_results"]}")
+    log_step("Results on this page: #{parsed_page["results"].size}")
+    log_step("Total results: #{parsed_page["total_results"]}")
   end
 
   def observation_importer
@@ -284,9 +288,35 @@ class InatImportJob < ApplicationJob
   end
 
   def done
-    log("Updating inat_import state to Done")
+    log_step("Updating inat_import state to Done")
     inat_import.update(state: "Done", ended_at: Time.zone.now)
+    log(pass_summary) if automatic_pass?
     send_import_digest
+  end
+
+  # The candidate count is what this run saw, not the record's
+  # `importables`: a pass reuses one record and writes that column
+  # only when it imports a page, so a pass iNaturalist answers with
+  # nothing would report the previous pass's figure.
+  #
+  # A project's automatic pass runs every ten minutes whether or not
+  # iNaturalist holds anything new, so for that one the step lines give
+  # way to a single `pass_summary`. An import a person started keeps
+  # them: its progress is read while it runs.
+  def log_step(message)
+    return if automatic_pass?
+
+    log(message)
+  end
+
+  def automatic_pass? = @single_batch
+
+  def pass_summary
+    "Automatic pass: #{@obs_this_job.to_i} of " \
+      "#{@candidates_this_job.to_i} candidate(s), " \
+      "#{inat_import.imported_count.to_i} imported, " \
+      "#{inat_import.ignored_already_imported_count.to_i} already on MO, " \
+      "walk cursor #{@walk_cursor.to_i}"
   end
 
   # Send one digest per notified user for the observations this run
