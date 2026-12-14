@@ -51,7 +51,7 @@ module Views::Controllers::Projects::AutoImports
       return render_refusal unless fits?
 
       p { :project_auto_import_explanation.t }
-      Button(type: :post, name: :project_auto_import_turn_on.l,
+      Button(type: :post, name: :project_auto_import_on_confirm.l,
              target: project_auto_import_path(project_id: project_id),
              variant: :primary)
     end
