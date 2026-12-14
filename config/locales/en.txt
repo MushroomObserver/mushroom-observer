@@ -2824,13 +2824,13 @@
   project_sites_title: External Sites
   project_sites_tab: External Sites
   project_sites_holdings: "[linked] of this project's [observations] observations are linked to [site], [imported] of them imported by Mushroom Observer."
-  project_sites_imports_disabled: "Imports disabled since the count is unknown or would exceed [cap] imports for this project"
+  project_sites_imports_disabled: "Imports disabled since the count would exceed [cap] imports for this project"
   project_sites_imports_not_implemented: "[site] imports not yet implemented."
   project_sites_remote_project: iNat project
   project_sites_remote_project_help: An iNat project url, name, or id. Give its name, the number in its address, the address of its page, or the address of an observation search naming it. Mushroom Observer stores the id, and refuses a value naming more than one project.
   project_sites_clear_remote_project: Clear this project
   project_sites_candidates: "[count] observations on iNat match this project's saved settings and are not yet imported."
-  project_sites_unbounded: Too many observations to import. Give an iNat project, or follow this project's constraints.
+  project_sites_unbounded: Too many observations to import. Give an iNat project or add project constraints.
   project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
   project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
   project_sites_count_checked: "Count last confirmed with iNat [time]."
