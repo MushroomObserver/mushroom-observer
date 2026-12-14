@@ -2616,6 +2616,31 @@ class ObservationTest < UnitTestCase
                "Removing location should clear cached coordinates")
   end
 
+  # The region scope matches the `where` column, so a `where` that
+  # disagrees with the attached Location takes the observation out of
+  # its own region.
+  def test_where_follows_the_location_when_it_is_written_on_its_own
+    obs = observations(:minimal_unknown_obs)
+    loc = locations(:albion)
+    obs.update!(location: loc)
+
+    obs.update!(where: "Earth")
+
+    assert_equal(loc.name, obs.reload.where,
+                 "an attached Location's name is what `where` holds")
+    assert(Observation.region("California, USA").exists?(id: obs.id),
+           "the observation should be in the region it sits in")
+  end
+
+  def test_free_text_where_is_kept_when_no_location_is_attached
+    obs = observations(:minimal_unknown_obs)
+    obs.update!(location: nil, where: "Somewhere Not In MO, Someplace")
+
+    assert_nil(obs.reload.location_id)
+    assert_equal("Somewhere Not In MO, Someplace", obs.where,
+                 "free text should survive with no Location to defer to")
+  end
+
   # --- Collector identity (#4211) ---
 
   def new_collector_obs(**attrs)

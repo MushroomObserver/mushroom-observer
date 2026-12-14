@@ -1,1 +1,1 @@
-|{white-space:nowrap}. 2026-12-11 | Fix repeated iNaturalist import emails | "PR#5862":https://github.com/MushroomObserver/mushroom-observer/pull/5862 |
+|{white-space:nowrap}. 2026-12-14 | Fix Observations missing from region searches | "PR#5875":https://github.com/MushroomObserver/mushroom-observer/pull/5875 |
