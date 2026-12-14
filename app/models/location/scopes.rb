@@ -101,6 +101,15 @@ module Location::Scopes
       joins(:observations).distinct
     }
 
+    # The three columns `update_box_area_and_center_columns`
+    # computes, for the rows that have yet to get them. They are
+    # computed on save, so a row holding them is already current.
+    scope :missing_center_or_box_area, lambda {
+      where(Location[:box_area].eq(nil).
+            or(Location[:center_lat].eq(nil)).
+            or(Location[:center_lng].eq(nil)))
+    }
+
     # Returns locations whose bounding box is entirely within the given box.
     # Pass kwargs (:north, :south, :east, :west), any order
     scope :in_box, lambda { |**args|
