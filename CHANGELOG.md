@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-14 (deploy-2026-12-14-13-00)
+
+- Route field help text through `with_help`, not `with_append` ([PR5867](https://github.com/MushroomObserver/mushroom-observer/pull/5867), @nimmolo)
+- Quiet the two jobs that write four fifths of `job.log` ([PR5874](https://github.com/MushroomObserver/mushroom-observer/pull/5874), @mo-nathan)
+- Keep an Observation's stored place name in step with its Location ([PR5875](https://github.com/MushroomObserver/mushroom-observer/pull/5875), @mo-nathan)
+- Repair only the rows that need it in `UpdateBoxAreaAndCenterColumnsJob` ([PR5876](https://github.com/MushroomObserver/mushroom-observer/pull/5876), @mo-nathan)
+
 ## 2026-12-11 (deploy-2026-12-11-13-00)
 
 - Bump webmock from 4.0.0 to 4.3.0 ([PR5859](https://github.com/MushroomObserver/mushroom-observer/pull/5859), @app/dependabot)

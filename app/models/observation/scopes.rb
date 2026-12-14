@@ -542,6 +542,22 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
 
       joins(:location).where(Location[:box_area].gt(args[:area])).distinct
     }
+    # The two halves of `Location.update_box_area_and_center_columns`,
+    # narrowed to the rows it would change. `is_distinct_from` is
+    # null-aware, so an observation with no cached centre counts
+    # as disagreeing with its location.
+    scope :in_box_of_max_area_needing_center, lambda { |**args|
+      in_box_of_max_area(**args).
+        where(Observation[:location_lat].
+              is_distinct_from(Location[:center_lat]).
+              or(Observation[:location_lng].
+                 is_distinct_from(Location[:center_lng])))
+    }
+    scope :in_box_gt_max_area_with_center, lambda { |**args|
+      in_box_gt_max_area(**args).
+        where(Observation[:location_lat].not_eq(nil).
+              or(Observation[:location_lng].not_eq(nil)))
+    }
 
     # content filter
     scope :has_images, lambda { |bool = true|
