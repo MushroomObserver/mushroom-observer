@@ -59,10 +59,12 @@ module Projects
 
       assert_response(:success)
       assert_select("#modal_project_auto_import_off")
-      assert_select("button", text: :project_auto_import_turn_off.l)
+      assert_select("button", text: :project_auto_import_off_confirm.l)
       assert_select("button",
                     { text: :project_auto_import_off_and_stop.l,
                       count: 0 })
+      # This modal is the confirmation; a second one opens behind it.
+      assert_select("form[data-turbo-confirm]", count: 0)
     end
 
     # With an import running a project admin chooses what becomes of it.
