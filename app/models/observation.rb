@@ -496,30 +496,41 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Cache location and name data used by content filters.
   # `classification` cache was dropped in discussion #4163 — clade
   # filtering now reads it from `names.classification` directly.
+  #
+  # `where` is reconciled when it moves on its own, not only when
+  # location_id does: an attached Location's name is what the column
+  # holds, and the region scope matches the column rather than joining
+  # locations, so a `where` left disagreeing takes the observation out
+  # of its own region until the nightly refresh puts it back.
   def cache_content_filter_data
-    if name && name_id_changed?
-      self.lifeform = name.lifeform
-      self.text_name = name.text_name
-    end
-    return unless location_id_changed?
+    cache_name_data if name && name_id_changed?
+    cache_location_data if location_id_changed? || where_changed?
+  end
 
-    if location
-      self.where = location.name
-      # Only cache coordinates for locations within the box_area threshold
-      if location.box_area <= MO.obs_location_max_area
-        self.location_lat = location.center_lat
-        self.location_lng = location.center_lng
-      else
-        self.location_lat = nil
-        self.location_lng = nil
-      end
+  def cache_name_data
+    self.lifeform = name.lifeform
+    self.text_name = name.text_name
+  end
+
+  def cache_location_data
+    return clear_cached_location_data unless location
+
+    self.where = location.name
+    # Only cache coordinates for locations within the box_area threshold
+    if location.box_area <= MO.obs_location_max_area
+      self.location_lat = location.center_lat
+      self.location_lng = location.center_lng
     else
-      # Clear cached coordinates when location is removed
-      # Don't clear where if it was explicitly set by the user
-      self.where = nil unless where_changed?
       self.location_lat = nil
       self.location_lng = nil
     end
+  end
+
+  def clear_cached_location_data
+    # Don't clear where if it was explicitly set by the user
+    self.where = nil unless where_changed?
+    self.location_lat = nil
+    self.location_lng = nil
   end
 
   # This is meant to be run nightly to ensure that the cached name
