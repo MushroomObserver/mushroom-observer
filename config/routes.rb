@@ -432,6 +432,7 @@ MushroomObserver::Application.routes.draw do
       post("emails", to: "images/emails#create",
                      as: "send_commercial_inquiry_for")
       post("reuse", to: "images/reuse#update", as: "reuse")
+      delete("attachment", to: "images/reuse#destroy", as: "detach")
     end
     # Singular: one field slip extract per image, replaced on re-run.
     resource(:field_slip_extract, only: [:create, :edit, :update],

@@ -1,27 +1,27 @@
 # frozen_string_literal: true
 
-# Shared "attach an existing image" index, serving the observation /
-# glossary_term / profile pages. `params[:target_type]`/
-# `params[:target_id]` (query params on every request -- see
-# config/routes.rb) pick the target; see TARGET_MODELS below. `index`
-# is an index with interactions, same shape as
-# `Observations::IdentifyController` -- the generic `build_index_with_
-# query` machinery supplies the Image query/pagination. `update` is a
-# RESTful member action on the image itself (`POST /images/:id/reuse`)
-# that attaches `params[:id]`'s Image to the target.
+# Shared "attach/detach an existing image" index, serving the
+# observation / glossary_term / profile / project pages.
+# `params[:target_type]`/`params[:target_id]` (query params on every
+# request -- see config/routes.rb) pick the target; see
+# `Images::Attachable::TARGET_MODELS`. `index` is an index with
+# interactions, same shape as `Observations::IdentifyController` --
+# the generic `build_index_with_query` machinery supplies the Image
+# query/pagination. `update` is a RESTful member action on the image
+# itself (`POST /images/:id/reuse`) that attaches `params[:id]`'s
+# Image to the target; `destroy` (`DELETE /images/:id/attachment`)
+# detaches it -- the inverse of the same relationship, regardless of
+# whether the image got there via reuse or a fresh upload.
 module Images
   class ReuseController < ApplicationController
+    include Attachable
+
     before_action :login_required
 
-    TARGET_MODELS = {
-      "Observation" => ::Observation,
-      "GlossaryTerm" => ::GlossaryTerm,
-      "User" => ::User
-    }.freeze
-
     def index
-      return unless (@target = find_reuse_target!)
-      return unless check_target_permission?
+      return unless (@target = find_target!(params[:target_type],
+                                            params[:target_id]))
+      return unless check_target_permission?(params[:target_type])
       return redirect_reflection_to_companion if reflection_target?
 
       force_index_filter_params
@@ -30,14 +30,27 @@ module Images
 
     # Per-thumbnail links and the id-entry form POST here.
     def update
-      return unless (@target = find_reuse_target!)
-      return unless check_target_permission?
+      return unless (@target = find_target!(params[:target_type],
+                                            params[:target_id]))
+      return unless check_target_permission?(params[:target_type])
       return unless (@target = attach_target)
 
       image = Image.safe_find(params[:id])
       return render_invalid_image_id unless image
 
-      attach_image_to_target(image)
+      attach_image_to_target_type(image)
+    end
+
+    def destroy
+      return unless (@target = find_target!(params[:target_type],
+                                            params[:target_id]))
+      return unless check_target_permission?(params[:target_type])
+
+      image = Image.safe_find(params[:id])
+      return render_invalid_image_id unless image
+
+      detach_image_from_target(image)
+      redirect_to_target
     end
 
     def controller_model_name
@@ -70,45 +83,6 @@ module Images
     def force_index_filter_params
       params[:order_by] ||= "updated_at"
       params[:by_user] ||= @user.id.to_s unless all_users?
-    end
-
-    def find_reuse_target!
-      return @user if params[:target_type] == "User"
-
-      model = TARGET_MODELS[params[:target_type]]
-      unless model
-        head(:not_found)
-        return nil
-      end
-
-      find_or_goto_index(model, params[:target_id].to_s)
-    end
-
-    # Observation: must have edit permission. User: target_id must
-    # match the current user's id (`find_reuse_target!` always
-    # returns `@user` for the User case, regardless of target_id --
-    # this is the check that catches a target_id naming someone
-    # else). GlossaryTerm: any logged-in user may edit.
-    def check_target_permission?
-      case params[:target_type]
-      when "Observation" then check_observation_permission?
-      when "User" then check_profile_permission?
-      else true
-      end
-    end
-
-    def check_observation_permission?
-      return true if permission!(@target)
-
-      redirect_to(permanent_observation_path(id: @target.id))
-      false
-    end
-
-    def check_profile_permission?
-      return true if User.safe_find(params[:target_id]) == @user
-
-      redirect_to(edit_account_profile_path)
-      false
     end
 
     def render_index_view
@@ -179,20 +153,22 @@ module Images
     end
 
     ############################################################################
-    # Attach dispatch per target type
+    # Response shaping per target type -- `attach_image_to_target?`/
+    # `detach_image_from_target` (from the `Attachable` concern) make
+    # the association change; everything here is what to flash and
+    # where to redirect for each target.
 
-    def attach_image_to_target(image)
+    def attach_image_to_target_type(image)
       case params[:target_type]
-      when "Observation" then attach_image_to_observation(image)
-      when "GlossaryTerm" then attach_image_to_glossary_term(image)
-      when "User" then attach_image_to_profile(image)
+      when "Observation" then attach_reused_observation_image(image)
+      when "GlossaryTerm" then attach_reused_glossary_term_image(image)
+      when "User" then attach_reused_profile_image(image)
+      when "Project" then attach_reused_project_image(image)
       end
     end
 
-    def attach_image_to_observation(image)
-      @target.add_image(image)
-      image.current_user = @user
-      image.log_reuse_for(@target)
+    def attach_reused_observation_image(image)
+      attach_image_to_target?(image)
       strip_gps_if_hidden(image)
       redirect_to(permanent_observation_path(id: @target.id))
     end
@@ -204,10 +180,8 @@ module Images
       flash_error(:runtime_failed_to_strip_gps.t(msg: error)) if error
     end
 
-    def attach_image_to_glossary_term(image)
-      if @target.add_image(image) && @target.save
-        image.current_user = @user
-        image.log_reuse_for(@target)
+    def attach_reused_glossary_term_image(image)
+      if attach_image_to_target?(image)
         redirect_to(edit_glossary_term_path(@target.id))
       else
         flash_error(:runtime_no_save.t(type: :glossary_term))
@@ -215,14 +189,37 @@ module Images
       end
     end
 
-    def attach_image_to_profile(image)
+    def attach_reused_profile_image(image)
       if @target.image == image
         flash_notice(:runtime_no_changes.t)
       else
-        @target.update(image: image)
-        flash_notice(:runtime_image_changed_your_image.t(id: image.id))
+        attach_image_to_target?(image)
+        flash_notice(:runtime_image_reuse_success.t(id: image.id))
       end
       redirect_to(user_path(@target.id))
+    end
+
+    def attach_reused_project_image(image)
+      if @target.image == image
+        flash_notice(:runtime_no_changes.t)
+      else
+        attach_image_to_target?(image)
+        flash_notice(:runtime_image_reuse_success.t(id: image.id))
+      end
+      redirect_to(project_path(@target.id))
+    end
+
+    ############################################################################
+    # Response shaping for detach, per target type.
+
+    def redirect_to_target
+      case params[:target_type]
+      when "Observation"
+        redirect_to(permanent_observation_path(id: @target.id))
+      when "GlossaryTerm" then redirect_to(edit_glossary_term_path(@target.id))
+      when "User" then redirect_to(edit_account_profile_path)
+      when "Project" then redirect_to(project_path(@target.id))
+      end
     end
   end
 end

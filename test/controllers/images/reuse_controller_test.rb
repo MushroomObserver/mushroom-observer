@@ -406,6 +406,149 @@ module Images
       assert_select("form[data-turbo='true']")
     end
 
+    ##########################################################################
+    # Project target
+
+    def test_reuse_image_page_access_for_project
+      project = projects(:eol_project)
+      params = { target_id: project.id, target_type: "Project" }
+
+      login("dick") # not a member of eol_project
+      get(:index, params: params)
+      assert_redirected_to(project_path(project.id))
+
+      login("rolf")
+      get(:index, params: params)
+      assert_response(:success)
+      assert_form_action(action: :update, id: PLACEHOLDER_ID,
+                         target_type: "Project", target_id: project.id)
+    end
+
+    def test_reuse_image_for_project
+      project = projects(:empty_project)
+      image = images(:commercial_inquiry_image)
+      assert_nil(project.image)
+
+      login("mary")
+      post(:update, params: { id: image.id, target_id: project.id,
+                              target_type: "Project" })
+
+      assert_redirected_to(project_path(project.id))
+      assert_objs_equal(image, project.reload.image)
+      assert_flash(:runtime_image_reuse_success, id: image.id)
+    end
+
+    def test_reuse_same_image_for_project_is_a_no_change
+      project = projects(:eol_project)
+
+      login("rolf")
+      post(:update, params: { id: project.image.id, target_id: project.id,
+                              target_type: "Project" })
+
+      assert_redirected_to(project_path(project.id))
+      assert_flash(:runtime_no_changes)
+    end
+
+    def test_reuse_image_for_project_by_non_admin_redirects
+      project = projects(:eol_project)
+      image = images(:commercial_inquiry_image)
+
+      login("dick")
+      post(:update, params: { id: image.id, target_id: project.id,
+                              target_type: "Project" })
+
+      assert_redirected_to(project_path(project.id))
+      assert_not_equal(image, project.reload.image)
+    end
+
+    def test_reuse_image_for_project_bad_image_id
+      project = projects(:eol_project)
+
+      login("rolf")
+      post(:update, params: { id: "99999999", target_id: project.id,
+                              target_type: "Project" })
+
+      assert_unprocessable
+      assert_flash_error(:runtime_image_reuse_invalid_id, id: "99999999")
+    end
+
+    ##########################################################################
+    # Detach (all target types)
+
+    def test_detach_image_from_observation
+      obs = observations(:detailed_unknown_obs)
+      image = obs.images.first
+      assert_not_nil(image)
+
+      login(obs.user.login)
+      delete(:destroy, params: { id: image.id, target_id: obs.id,
+                                 target_type: "Observation" })
+
+      assert_redirected_to(permanent_observation_path(obs.id))
+      assert_not(obs.reload.images.member?(image))
+    end
+
+    def test_detach_image_from_glossary_term
+      glossary_term = glossary_terms(:plane_glossary_term)
+      image = glossary_term.images.first
+      assert_not_nil(image)
+
+      login("rolf")
+      delete(:destroy, params: { id: image.id, target_id: glossary_term.id,
+                                 target_type: "GlossaryTerm" })
+
+      assert_redirected_to(edit_glossary_term_path(glossary_term.id))
+      assert_not(glossary_term.reload.images.member?(image))
+    end
+
+    def test_detach_image_from_profile
+      user = users(:rolf)
+      image = user.image
+      assert_not_nil(image)
+
+      login(user.login)
+      delete(:destroy, params: { id: image.id, target_id: user.id,
+                                 target_type: "User" })
+
+      assert_redirected_to(edit_account_profile_path)
+      assert_nil(user.reload.image)
+    end
+
+    def test_detach_image_from_project
+      project = projects(:eol_project)
+      image = project.image
+      assert_not_nil(image)
+
+      login("rolf")
+      delete(:destroy, params: { id: image.id, target_id: project.id,
+                                 target_type: "Project" })
+
+      assert_redirected_to(project_path(project.id))
+      assert_nil(project.reload.image)
+    end
+
+    def test_detach_requires_login
+      project = projects(:eol_project)
+      image = project.image
+
+      delete(:destroy, params: { id: image.id, target_id: project.id,
+                                 target_type: "Project" })
+
+      assert_response(:redirect)
+      assert_objs_equal(image, project.reload.image)
+    end
+
+    def test_detach_bad_image_id
+      project = projects(:eol_project)
+
+      login("rolf")
+      delete(:destroy, params: { id: "99999999", target_id: project.id,
+                                 target_type: "Project" })
+
+      assert_unprocessable
+      assert_flash_error(:runtime_image_reuse_invalid_id, id: "99999999")
+    end
+
     private
 
     def reflection

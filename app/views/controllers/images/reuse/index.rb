@@ -11,7 +11,7 @@
 # attaches that image directly).
 module Views::Controllers::Images::Reuse
   class Index < Views::FullPageBase
-    prop :target, _Union(::Observation, ::GlossaryTerm, ::User)
+    prop :target, _Union(::Observation, ::GlossaryTerm, ::User, ::Project)
     prop :user, _Nilable(::User), default: nil
     prop :objects, _Array(::Image)
     prop :pagination_data, ::PaginationData
@@ -35,6 +35,7 @@ module Views::Controllers::Images::Reuse
       when ::Observation then viewer_aware_unique_format_name(@target, @user)
       when ::GlossaryTerm then @target.unique_format_name
       when ::User then @target.legal_name
+      when ::Project then @target.title
       end
     end
 

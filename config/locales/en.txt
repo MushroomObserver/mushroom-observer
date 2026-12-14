@@ -4356,7 +4356,6 @@
   runtime_email_new_password_success: Password successfully changed. New password has been sent to your email account.
   runtime_form_names_misspelling_bad: The alternate spelling you entered is not recognized.
   runtime_form_names_misspelling_same: Correct spelling and incorrect spelling are the same!
-  runtime_image_changed_your_image: "Changed your profile image to image #[id]."
   runtime_image_move_failed: "Something went wrong on the server and we failed to save image #[id]. Please try again."
   runtime_image_process_failed: "Something went wrong on the server and we failed to process image #[id]. Please try again."
   runtime_name_for_description_not_found: Sorry, the name this description belongs to no longer exists.
