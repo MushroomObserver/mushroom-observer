@@ -60,8 +60,20 @@ class ProjectAlert
       current&.touch(observation, target, provisional: provisional)
     end
 
+    # An edit can move an Observation into what a project matches,
+    # which for a project adding automatically is the same arrival as
+    # a new Observation. It says nothing to the digests, which speak
+    # for what someone did rather than for what a record now reads
+    # (#5853).
+    def self.consider_for_adding(observation)
+      return if ProjectAlert.suppressed?
+
+      current&.consider_for_adding(observation)
+    end
+
     def initialize
       @touched = {}
+      @considered = {}
       @namings = Hash.new { |hash, key| hash[key] = [] }
       @provisional = {}
     end
@@ -78,6 +90,14 @@ class ProjectAlert
                                                              target)]
     end
 
+    # For the adding half of the flush only: see
+    # `self.consider_for_adding`.
+    def consider_for_adding(observation)
+      return unless observation
+
+      @considered[observation.id] = observation
+    end
+
     # The rows this action calls for, written.
     def record_all
       @touched.values.flat_map { |obs, target| record(obs, target) }
@@ -91,7 +111,8 @@ class ProjectAlert
     # does that here, so an Observation joins as soon as the
     # action that made it finishes (#5853).
     def add_to_automatic_projects
-      Project::AutoAdder.add(@touched.values.map(&:first))
+      Project::AutoAdder.add(@touched.values.map(&:first) +
+                             @considered.values)
     end
 
     private

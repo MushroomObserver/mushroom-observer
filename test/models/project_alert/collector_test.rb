@@ -21,8 +21,9 @@ class ProjectAlert::CollectorTest < UnitTestCase
     ProjectAlert::Collector.around(&block)
   end
 
-  def new_observation(name: @target, location: @burbank, user: users(:rolf))
-    Observation.create!(user: user, when: Time.zone.today,
+  def new_observation(name: @target, location: @burbank, user: users(:rolf),
+                      date: Time.zone.today)
+    Observation.create!(user: user, when: date,
                         location: location, where: location.name,
                         name: name, text_name: name.text_name)
   end
@@ -355,6 +356,47 @@ class ProjectAlert::CollectorTest < UnitTestCase
 
     assert_nil(ProjectObservation.find_by(project: @project,
                                           observation: obs))
+  end
+
+  # An edit that brings an Observation into range is the arrival a
+  # project adding automatically is waiting for (#5853).
+  def test_an_edit_into_range_is_taken_in
+    @project.update!(add_automatically: true,
+                     start_date: Time.zone.today - 7,
+                     end_date: Time.zone.today)
+    obs = act { new_observation(date: Time.zone.today - 30) }
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs),
+               "A date outside the range should stay out")
+
+    act { obs.update!(when: Time.zone.today) }
+
+    row = ProjectObservation.find_by(project: @project, observation: obs)
+
+    assert_not_nil(row, "The project should have taken it in")
+    assert(row.unreviewed, "What arrives unattended arrives unreviewed")
+  end
+
+  # An edit that leaves what a project matches on alone.
+  def test_an_edit_of_something_else_is_not_an_arrival
+    @project.update!(add_automatically: true)
+    obs = act { new_observation(name: names(:peltigera)) }
+
+    act { obs.update!(notes: { Other: "a note" }) }
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
+  end
+
+  # The digests speak for what someone did; an edit is not an arrival.
+  def test_an_edit_into_range_alerts_nobody
+    @project.update!(add_automatically: true)
+    obs = act { new_observation(name: names(:peltigera)) }
+
+    assert_no_difference("ProjectAlert.count") do
+      act { obs.update!(name: @target, text_name: @target.text_name) }
+    end
   end
 
   # Excluding is how a project says it looked at one and left it out.
