@@ -524,6 +524,57 @@ module Projects
       assert_nil(existing.remote_project_name)
     end
 
+    # Clearing the iNaturalist project of a project that constrains
+    # nothing leaves no search, so importing goes off with it rather
+    # than the save being refused for having no source (Joe, on PR
+    # 5877).
+    def test_update_clears_the_inat_project_of_an_importing_row
+      assert_empty(@project.target_names)
+      assert_empty(@project.target_locations)
+      existing = create_project_site(remote_project_id: "303327",
+                                     remote_project_name: "2026 NAMA Yoop")
+      existing.record_candidate_count(16)
+
+      assert(existing.importing?, "The count should turn it on")
+
+      make_admin("dick")
+      patch(:update,
+            params: { project_id: @project.id, id: existing.id,
+                      project_external_site: { remote_project_id: "" } })
+
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
+      existing.reload
+
+      assert_nil(existing.remote_project_id)
+      assert_not(existing.importing?,
+                 "Nothing to search is nothing to import")
+      assert_nil(existing.candidate_count)
+    end
+
+    # A search with nothing to narrow it has no number to ask for and
+    # nothing to import, so the panel offers neither.
+    def test_an_unbounded_search_offers_no_actions
+      assert_empty(@project.target_names)
+      assert_empty(@project.target_locations)
+      create_project_site
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates",
+                    text: /#{:project_sites_unbounded.l}/)
+      assert_select(
+        "#project_site_candidates form[action=?]",
+        refresh_count_project_updates_path(project_id: @project.id),
+        count: 0
+      )
+      assert_select("#project_site_candidates a",
+                    { text: :project_import_start.l, count: 0 })
+      assert_select("#project_site_candidates a",
+                    { text: :project_auto_import_turn_on.l, count: 0 })
+    end
+
     def test_a_row_of_another_project_is_not_found
       other = ProjectExternalSite.create!(project: projects(:bolete_project),
                                           external_site: @inat)

@@ -67,12 +67,20 @@ module Views::Controllers::Projects
     # unable to import has nothing to turn on.
     def render_auto_import_state
       return if @project_site.nil?
-      return unless importing? || auto_importing?
+      return unless auto_importing? || offer_turning_on?
 
       div(class: "mt-3") do
         p { auto_import_sentence }
         render_auto_import_toggle
       end
+    end
+
+    # A search with nothing to narrow it has nothing to import
+    # unattended, whatever the row's stored flag says. One already
+    # importing unattended keeps the switch either way, since that is
+    # what turns it off.
+    def offer_turning_on?
+      importing? && @candidates.configured
     end
 
     def auto_import_sentence
@@ -117,8 +125,13 @@ module Views::Controllers::Projects
 
     # Outside the settings form: each of the two buttons is a form
     # itself, and a form nested in another breaks the outer one.
+    #
+    # A search with nothing to narrow it offers none of them: there is
+    # no number to ask for and nothing an import should bring in. The
+    # panel says so above, and the settings form is how to answer it.
     def render_actions
       return if @project_site.nil? || auto_importing?
+      return unless @candidates.configured
 
       div(class: "d-flex align-items-center flex-wrap mt-3") do
         render_import_button

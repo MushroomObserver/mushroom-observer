@@ -64,7 +64,13 @@ class ProjectExternalSite < AbstractModel
   # A changed source shape describes a different search, so the number
   # stored under the old one is not an answer to the new question.
   # Whoever saves the row queues a fresh count.
-  before_update :forget_candidate_count, if: :search_shape_changed?
+  #
+  # Before validation, not before the write: clearing the iNaturalist
+  # project leaves a project with no constraints nothing to search, so
+  # importing has to go off in time for `importing_needs_a_source` to
+  # read it.
+  before_validation :forget_candidate_count, if: :search_shape_changed?,
+                                             on: :update
 
   scope :importing, -> { where(importing: true) }
   # iNaturalist's switch is this row's, set from the iNaturalist
