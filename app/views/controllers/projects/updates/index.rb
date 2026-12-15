@@ -85,7 +85,7 @@ module Views::Controllers::Projects::Updates
     # says nothing. The review queue holds members too, which Add
     # All has nothing to say about.
     def render_add_all_button
-      return if @candidate_count.zero?
+      return if add_all_count.zero?
 
       Button(
         type: :post,
@@ -96,6 +96,15 @@ module Views::Controllers::Projects::Updates
         ),
         confirm: :project_updates_confirm_add_all.t
       )
+    end
+
+    # What Add All would act on: the excluded list puts them all
+    # back, while the review queue lists members Add All leaves
+    # alone alongside the candidates it adds.
+    def add_all_count
+      return @current_count if @show_excluded
+
+      @candidate_count
     end
 
     # Clears what is left to look at, which is the other half of

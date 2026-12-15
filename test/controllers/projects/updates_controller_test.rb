@@ -257,6 +257,27 @@ module Projects
                     count: 0)
     end
 
+    # Add All puts the excluded ones back, so the excluded list
+    # offers it whether or not anything is waiting to be added.
+    def test_add_all_is_offered_on_the_excluded_list
+      @project.exclude_observation(@matching_obs)
+
+      get(:index, params: { project_id: @project.id, show_excluded: "1" })
+
+      assert_equal(0, Observation.project_new_candidates(@project).count)
+      assert_select("form[action^=?]",
+                    add_all_project_updates_path(project_id: @project.id))
+    end
+
+    # An empty excluded list has nothing to put back.
+    def test_add_all_is_not_offered_on_an_empty_excluded_list
+      get(:index, params: { project_id: @project.id, show_excluded: "1" })
+
+      assert_select("form[action^=?]",
+                    add_all_project_updates_path(project_id: @project.id),
+                    count: 0)
+    end
+
     # --- the iNat candidate count (#5729) ----------------------------
 
     # A project MO may not import for has no count to show, and the
