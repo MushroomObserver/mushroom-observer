@@ -2832,7 +2832,7 @@
   project_sites_candidates: "[count] observations on iNat match this project's saved settings and are not yet imported."
   project_sites_unbounded: Too many observations to import. Give an iNat project or add project constraints.
   project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
-  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
+  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search:"
   project_sites_count_checked: "Count last confirmed with iNat [time]."
   project_sites_count_never_checked: Count not yet confirmed with iNat.
   project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"

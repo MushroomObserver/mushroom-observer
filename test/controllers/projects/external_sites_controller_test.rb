@@ -325,12 +325,15 @@ module Projects
           targets: project.target_names.map(&:text_name).join("; ")
         )
       )
-      assert_select(
-        "#project_site_candidates p",
-        text: :project_sites_unresolved_locations.l(
-          targets: project.target_locations.map(&:name).join("; ")
+      assert_select("#project_site_candidates p",
+                    text: /#{:project_sites_unresolved_locations.l}/)
+      # Each one links to what MO holds for it (Joe, on PR 5877).
+      project.target_locations.each do |location|
+        assert_select(
+          "#project_site_candidates a.location_link_#{location.id}",
+          text: location.display_name(users(:dick))
         )
-      )
+      end
     end
 
     # The page reports the saved lookups and starts none: a site admin

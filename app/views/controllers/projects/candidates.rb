@@ -23,8 +23,7 @@ module Views::Controllers::Projects
         render_progress
         render_unresolved(:project_sites_unresolved_names,
                           @candidates.unresolved_names)
-        render_unresolved(:project_sites_unresolved_locations,
-                          @candidates.unresolved_locations)
+        render_unresolved_locations
         render_actions
         render_imports_disabled
         render_auto_import_state
@@ -219,6 +218,41 @@ module Views::Controllers::Projects
       return if targets.blank?
 
       p(class: "mt-2") { tag.t(targets: targets.join("; ")) }
+    end
+
+    # Each location links to what MO holds for it, so a project admin
+    # can read the target iNaturalist did not know.
+    def render_unresolved_locations
+      names = @candidates.unresolved_locations
+      return if names.blank?
+
+      p(class: "mt-2") do
+        plain(:project_sites_unresolved_locations.l)
+        whitespace
+        render_unresolved_location_links(names)
+      end
+    end
+
+    def render_unresolved_location_links(names)
+      names.each_with_index do |name, index|
+        plain("; ") if index.positive?
+        render_unresolved_location(name)
+      end
+    end
+
+    # The mapper reports a target location by its name, which is what
+    # the project's own targets answer for.
+    def render_unresolved_location(name)
+      location = target_locations_by_name[name]
+      return plain(name) unless location
+
+      Link(type: :object, object: location,
+           name: location.display_name(current_user))
+    end
+
+    def target_locations_by_name
+      @target_locations_by_name ||=
+        @project_site.project.target_locations.index_by(&:name)
     end
   end
 end
