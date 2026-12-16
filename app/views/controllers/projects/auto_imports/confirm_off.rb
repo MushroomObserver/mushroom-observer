@@ -49,11 +49,11 @@ module Views::Controllers::Projects::AutoImports
       end
     end
 
-    # `confirm: nil` and `icon: nil`: this modal is the confirmation,
+    # `confirm: false` and `icon: nil`: this modal is the confirmation,
     # and a second one opens behind it.
     def render_turn_off(name, **params)
       Button(type: :delete, name: name, variant: :primary,
-             icon: nil, confirm: nil, class: "ml-2",
+             icon: nil, confirm: false, class: "ml-2",
              target: project_auto_import_path(
                project_id: @project_site.project_id, **params
              ))

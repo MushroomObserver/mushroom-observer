@@ -6,7 +6,7 @@
 # btn frame. Pass `variant: :strip` for a bare icon, `variant: :outline`
 # for the outline style.
 #
-# `confirm: nil` turns the confirmation off: what a button inside a
+# `confirm: false` turns the confirmation off: what a button inside a
 # modal that is the confirmation wants, since a second confirmation
 # opens a modal behind the one already on screen.
 #
@@ -31,17 +31,13 @@
 #
 # @example labelled, inside a modal that already asks
 #   Button(type: :delete, target: path, name: "Turn off",
-#                                 icon: nil, confirm: nil,
+#                                 icon: nil, confirm: false,
 #                                 variant: :primary)
 class Components::Button::Delete < Components::Button::CRUDBase
   PAINTED_VARIANTS = [:primary, :danger, :warning, :success, :info].freeze
 
   def initialize(target:, name: nil, icon: :delete, **html_attrs)
-    confirm = if html_attrs.key?(:confirm)
-                html_attrs.delete(:confirm)
-              else
-                :are_you_sure.l
-              end
+    confirm = confirm_text(html_attrs.delete(:confirm))
     html_class = [html_attrs.delete(:class),
                   danger_class(html_attrs[:variant])].compact.join(" ")
     super(target: target,
@@ -55,6 +51,13 @@ class Components::Button::Delete < Components::Button::CRUDBase
   end
 
   private
+
+  # Callers forward an optional confirm as nil, so only false turns it off.
+  def confirm_text(confirm)
+    return :are_you_sure.l if confirm.nil?
+
+    confirm || nil
+  end
 
   def danger_class(variant)
     "text-danger" unless PAINTED_VARIANTS.include?(variant)
