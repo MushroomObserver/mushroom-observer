@@ -93,3 +93,5 @@ inat_import_audit*.csv
 # MushroomObserver/icon-library repo (requires its own access) --
 # never checked into this public repo.
 /vendor/assets/images/icons/
+/public/image_manifest.csv*
+__pycache__/
