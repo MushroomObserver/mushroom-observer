@@ -138,7 +138,7 @@ gem("mimemagic")
 # An interface between Ruby and ImageMagick/Vips, used to resize/reorient
 # uploaded images
 gem("image_processing")
-gem("mini_magick", "~> 5.0")
+gem("mini_magick", "~> 5.4")
 # Reads and writes EXIF/GPS data; "vendors" a recent exiftool so we don't
 # depend on a system install
 gem("mini_exiftool_vendored")
