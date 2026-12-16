@@ -168,6 +168,7 @@ class Fetcher:
                 with http_get(url) as response:
                     return response.read()
             except urllib.error.HTTPError as error:
+                error.close()
                 if error.code == 404:
                     return None
                 if error.code not in (429, 500, 502, 503, 504):

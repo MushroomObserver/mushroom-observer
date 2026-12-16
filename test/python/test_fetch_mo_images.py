@@ -17,6 +17,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..",
                                 "public"))
@@ -54,7 +55,8 @@ class Server:
         self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0),
                                                      handler)
         self.url = "http://127.0.0.1:%d" % self.httpd.server_port
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        threading.Thread(target=self.httpd.serve_forever, args=(0.05,),
+                         daemon=True).start()
 
     def close(self):
         self.httpd.shutdown()
@@ -63,6 +65,9 @@ class Server:
 
 class FetchTest(unittest.TestCase):
     def setUp(self):
+        patcher = unittest.mock.patch.object(fetcher, "log")
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.root = os.path.join(self.tmp.name, "server")
         self.out = os.path.join(self.tmp.name, "out")
