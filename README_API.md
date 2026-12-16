@@ -78,6 +78,9 @@ community vote is above 2.0, under any license. `--max-rank`,
 `--min-obs-vote` and `--licenses` change the selection. It downloads
 each image once, at 10 images a second, writes the selected rows to
 `mo_images/manifest.csv`, and resumes where it stopped when run again.
+A rerun into the same output directory has to use the same `--size`, and
+with `--shards` the same selection and manifest; otherwise the fetcher
+stops and asks for a new `--out`.
 
 `--size` is the longest side in pixels: 320 (the default), 640, 960 or
 1280. A 320 set is roughly a tenth of the bytes of a 1280 set. Without

@@ -207,6 +207,40 @@ class FetchTest(unittest.TestCase):
 
         self.assertEqual(1, len(self.server.requests))
 
+    def test_rerun_with_another_size_stops(self):
+        self.write_manifest([{}])
+        self.serve(1, 320, jpeg(320, 160))
+        self.run_fetcher()
+
+        with self.assertRaises(SystemExit) as caught:
+            self.run_fetcher("--size", "640")
+
+        self.assertIn("size", str(caught.exception))
+        self.assertEqual(1, len(self.server.requests))
+
+    def test_directory_rerun_with_another_selection_resumes(self):
+        self.write_manifest([{"image_id": "1"},
+                             {"image_id": "2", "license": "CC0"}])
+        self.serve(1, 320, jpeg(320, 160))
+        self.serve(2, 320, jpeg(320, 160))
+        self.run_fetcher("--licenses", "CC-BY-SA 3.0")
+
+        rows = self.run_fetcher()
+
+        self.assertEqual(["1", "2"], [row["image_id"] for row in rows])
+        self.assertEqual(2, len(self.server.requests))
+
+    def test_shard_rerun_with_another_manifest_stops(self):
+        self.write_manifest([{}])
+        self.serve(1, 320, jpeg(320, 160))
+        self.run_fetcher("--shards")
+        self.write_manifest([{"name": "Amanita persicina"}])
+
+        with self.assertRaises(SystemExit) as caught:
+            self.run_fetcher("--shards")
+
+        self.assertIn("manifest_sha256", str(caught.exception))
+
     @unittest.mock.patch.object(fetcher.time, "sleep")
     def test_waits_through_refusals(self, sleep):
         self.write_manifest([{}])

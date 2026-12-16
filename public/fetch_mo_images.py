@@ -18,7 +18,9 @@ downloads each image once. Writes to --out:
 
 An image on two Observations appears once per Observation. Split
 training and test data by group_id: Observations sharing an image have
-the same group_id. Rerunning resumes: finished files are kept.
+the same group_id. Rerunning resumes: finished files are kept. A rerun
+into the same --out must use the same --size (and with --shards, the
+same selection and manifest); otherwise it stops and says so.
 
 Python 3.8+, standard library only. See README_API.md in the Mushroom
 Observer repository for the column definitions.
@@ -330,6 +332,8 @@ def run(args):
         reader = csv.DictReader(file)
         fieldnames = reader.fieldnames + EXTRA_COLUMNS
         rows = select_rows(reader, args)
+        manifest_path = file.name
+    check_settings(args.out, run_settings(args, manifest_path))
     if args.shards:
         fieldnames.append("shard")
         writer = ShardWriter(args.out, args.shard_bytes)
@@ -357,6 +361,35 @@ def run(args):
     writer.close()
     write_manifest(out_manifest, fieldnames, rows)
     log("Done: %d rows, manifest at %s" % (len(rows), out_manifest))
+
+
+def run_settings(args, manifest_path):
+    """What an earlier run into the same --out has to have matched for its
+    files to be reused. Finished shards cannot be edited, so with --shards
+    the selection and the manifest's contents must match as well."""
+    settings = {"size": args.size, "base_url": args.base_url,
+                "shards": args.shards}
+    if args.shards:
+        settings.update({"max_rank": args.max_rank,
+                         "min_obs_vote": args.min_obs_vote,
+                         "licenses": args.licenses,
+                         "manifest_sha256": sha256_file(manifest_path)})
+    return settings
+
+
+def check_settings(out_dir, settings):
+    path = os.path.join(out_dir, "fetch_settings.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as file:
+            previous = json.load(file)
+        changed = sorted(key for key in set(settings) | set(previous)
+                         if settings.get(key) != previous.get(key))
+        if changed:
+            sys.exit("%s was fetched with different settings (%s). Use a "
+                     "new --out, or delete %s to start over."
+                     % (out_dir, ", ".join(changed), out_dir))
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(settings, file, indent=2, sort_keys=True)
 
 
 def store(row, result, writer):
