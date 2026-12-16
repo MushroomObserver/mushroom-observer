@@ -41,11 +41,16 @@ class Server:
 
     def __init__(self, root):
         self.requests = []
+        self.failures = 0  # answer this many requests with a 503 first
         server = self
 
         class Handler(http.server.SimpleHTTPRequestHandler):
             def do_GET(self):
                 server.requests.append(self.path)
+                if server.failures:
+                    server.failures -= 1
+                    self.send_error(503)
+                    return
                 super().do_GET()
 
             def log_message(self, *args):
@@ -201,6 +206,26 @@ class FetchTest(unittest.TestCase):
         self.run_fetcher("--shards")
 
         self.assertEqual(1, len(self.server.requests))
+
+    @unittest.mock.patch.object(fetcher.time, "sleep")
+    def test_waits_through_refusals(self, sleep):
+        self.write_manifest([{}])
+        self.serve(1, 320, jpeg(320, 160))
+        self.server.failures = 8
+
+        rows = self.run_fetcher()
+
+        self.assertNotEqual("", rows[0]["sha256"])
+        self.assertEqual([1, 2, 4, 8, 16, 32, 60, 60],
+                         [call.args[0] for call in sleep.call_args_list])
+
+    @unittest.mock.patch.object(fetcher.time, "sleep")
+    def test_gives_up_after_max_attempts(self, _sleep):
+        self.write_manifest([{}])
+        self.server.failures = fetcher.MAX_ATTEMPTS
+
+        with self.assertRaises(RuntimeError):
+            self.run_fetcher()
 
     def test_jpeg_size_rejects_other_bytes(self):
         self.assertEqual((None, None), fetcher.jpeg_size(b"GIF89a"))

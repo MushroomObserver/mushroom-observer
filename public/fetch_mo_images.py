@@ -44,7 +44,10 @@ SIZES = [320, 640, 960, 1280]
 EXTRA_COLUMNS = ["url", "delivered_size", "delivered_width",
                  "delivered_height", "sha256"]
 CHECKPOINT_EVERY = 500
-MAX_ATTEMPTS = 5
+# Twelve attempts, waits capped at a minute: about seven minutes in all,
+# long enough to outlast a full bulk connection limit on the server.
+MAX_ATTEMPTS = 12
+MAX_WAIT = 60
 
 # Narrowest first; matches Name.ranks in the Mushroom Observer code.
 RANKS = [
@@ -173,9 +176,9 @@ class Fetcher:
                     return None
                 if error.code not in (429, 500, 502, 503, 504):
                     raise
-                wait = retry_after(error) or 2 ** attempt
+                wait = retry_after(error) or backoff(attempt)
             except (urllib.error.URLError, OSError):
-                wait = 2 ** attempt
+                wait = backoff(attempt)
             log("Retrying %s in %ss" % (url, wait))
             time.sleep(wait)
         raise RuntimeError("Giving up on %s" % url)
@@ -190,6 +193,10 @@ class Fetcher:
 def http_get(url):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     return urllib.request.urlopen(request, timeout=60)
+
+
+def backoff(attempt):
+    return min(MAX_WAIT, 2 ** attempt)
 
 
 def retry_after(error):
