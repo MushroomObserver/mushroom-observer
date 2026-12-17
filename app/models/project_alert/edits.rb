@@ -30,7 +30,9 @@ class ProjectAlert
 
     # Where an observation is, as far as these edits care. `accuracy`
     # is in meters, nil when unknown; `location_id` is MO's Location,
-    # which a reflection's comparison leaves out.
+    # which a reflection's comparison leaves out. A nil Place is a
+    # hidden one whose point MO has no record of: there is nothing to
+    # measure a move or a change of precision against.
     Place = Data.define(:lat, :lng, :accuracy, :hidden, :location_id) do
       def initialize(lat:, lng:, hidden:, accuracy: nil, location_id: nil)
         super
@@ -60,7 +62,8 @@ class ProjectAlert
     # shows for it is randomized, so a move or a change of accuracy
     # alongside says nothing.
     def self.location(before, after)
-      return [{ "kind" => HIDDEN }] if after.hidden && !before.hidden
+      return [{ "kind" => HIDDEN }] if newly_hidden?(before, after)
+      return [] unless before && after
 
       [(MOVED if moved?(before, after)),
        (PRECISE if more_precise?(before, after))].
@@ -84,15 +87,19 @@ class ProjectAlert
     # Where a reflection is, as iNaturalist shows it to anyone. One
     # imported before MO kept the public point falls back to MO's
     # coordinates, so a point it always had does not read as one
-    # appearing.
+    # appearing. A hidden one cannot: MO holds the private point, not
+    # the randomized one iNaturalist shows.
     def self.public_place(obs)
-      lat, lng = if obs.inat_public_lat.nil?
-                   [obs.lat, obs.lng]
-                 else
-                   [obs.inat_public_lat, obs.inat_public_lng]
-                 end
-      Place.new(lat: lat, lng: lng, accuracy: obs.inat_public_accuracy,
-                hidden: obs.gps_hidden)
+      hidden = obs.gps_hidden
+      return public_point_of(obs, hidden) if obs.inat_public_lat
+      return nil if hidden
+
+      Place.new(lat: obs.lat, lng: obs.lng, hidden: hidden)
+    end
+
+    def self.public_point_of(obs, hidden)
+      Place.new(lat: obs.inat_public_lat, lng: obs.inat_public_lng,
+                accuracy: obs.inat_public_accuracy, hidden: hidden)
     end
 
     def self.phrase(edit)
@@ -119,6 +126,12 @@ class ProjectAlert
                 location_id: old.call("location_id"))
     end
 
+    def self.newly_hidden?(before, after)
+      hidden?(after) && !hidden?(before)
+    end
+
+    def self.hidden?(place) = place.nil? || place.hidden
+
     def self.moved?(before, after)
       return true if other_location?(before, after)
       return false unless before.point? && after.point?
@@ -143,7 +156,9 @@ class ProjectAlert
                          after.lat.to_f, after.lng.to_f).to_meters
     end
 
-    private_class_method :note_fields, :place_of, :place_before, :moved?,
-                         :other_location?, :more_precise?, :meters
+    private_class_method :public_point_of, :note_fields, :place_of,
+                         :place_before, :newly_hidden?, :hidden?, :moved?,
+                         :other_location?,
+                         :more_precise?, :meters
   end
 end

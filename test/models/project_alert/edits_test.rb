@@ -85,6 +85,19 @@ class ProjectAlert::EditsTest < UnitTestCase
                  Edits.public_place(obs))
   end
 
+  def test_a_hidden_reflection_with_no_public_point_has_nothing_to_compare
+    obs = Observation.new(lat: 42.0, lng: -72.0, gps_hidden: true)
+    unknown = Edits.public_place(obs)
+
+    assert_nil(unknown)
+
+    randomized = place(42.2, -72.2, accuracy: 30_000, hidden: true)
+
+    assert_empty(location(unknown, randomized))
+    assert_equal([{ "kind" => Edits::HIDDEN }],
+                 location(place(42.0, -72.0, accuracy: 10), unknown))
+  end
+
   def test_an_update_reports_its_notes_fields_and_location
     obs = observations(:coprinus_comatus_obs)
     obs.update!(notes: obs.notes.merge(Other: "described again",
