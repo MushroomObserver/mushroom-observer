@@ -10,6 +10,42 @@ class Inat
       assert(SequenceFieldDetector.sequence_field?(field))
     end
 
+    def test_sequence_field_rejects_placeholder_in_dna_datatype
+      field = { datatype: "dna", name: "DNA Barcode ITS", value: "N/A" }
+
+      assert_not(SequenceFieldDetector.sequence_field?(field),
+                 "A placeholder in a dna field should not be a sequence")
+    end
+
+    def test_sequence_field_detects_fasta_in_dna_datatype
+      field = { datatype: "dna", name: "DNA Barcode ITS",
+                value: ">OMDL02087 ITS\nacgtacgtac\ngtacgtacgt" }
+
+      assert(SequenceFieldDetector.sequence_field?(field),
+             "A FASTA value in a dna field should be a sequence")
+    end
+
+    def test_sequence_field_detects_dna_datatype_with_a_bad_character
+      field = { datatype: "dna", name: "ITS", value: "ACGTACGTACGT/ACGT" }
+
+      assert(SequenceFieldDetector.sequence_field?(field),
+             "Bases with a stray character should still be a sequence")
+    end
+
+    def test_sequence_field_counts_two_base_codes_in_dna_datatype
+      field = { datatype: "dna", name: "ITS", value: "ACGRYSWKMT" }
+
+      assert(SequenceFieldDetector.sequence_field?(field),
+             "Codes for two possible bases should count as bases")
+    end
+
+    def test_sequence_field_rejects_run_of_n_in_dna_datatype
+      field = { datatype: "dna", name: "ITS", value: "N" * 20 }
+
+      assert_not(SequenceFieldDetector.sequence_field?(field),
+                 "A run of unknown bases should not be a sequence")
+    end
+
     def test_sequence_field_detects_dna_in_name_with_valid_bases
       field = {
         datatype: "text",
@@ -78,11 +114,12 @@ class Inat
       assert_equal("TGCATGCATGCA", result[1][:bases])
     end
 
-    def test_extract_sequences_skips_blank_values
+    def test_extract_sequences_skips_blank_and_placeholder_values
       fields = [
         { datatype: "dna", name: "ITS", value: "ACGTACGTACGT" },
         { datatype: "dna", name: "LSU", value: "" },
-        { datatype: "dna", name: "SSU", value: nil }
+        { datatype: "dna", name: "SSU", value: nil },
+        { datatype: "dna", name: "DNA Barcode ITS", value: "N/A" }
       ]
 
       result = SequenceFieldDetector.extract_sequences(fields)
