@@ -15,7 +15,8 @@
 # `Views::FullPageBase::Icons#add_edit_icons`.
 #
 # `Location` has a stricter destroy gate (model `destroyable?` + the
-# viewer owns the record or is in admin mode); `Observation` adds a
+# viewer owns the record or is in admin mode), `Sequence` a wider one
+# (`Sequence#can_destroy?`); `Observation` adds a
 # read-only status icon beside edit/delete for a reflection; other
 # models follow the edit-permission shape.
 module Views::Layouts
@@ -78,6 +79,7 @@ module Views::Layouts
 
     def can_destroy_object?
       return can_destroy_location? if @object.is_a?(::Location)
+      return can_destroy_sequence? if @object.is_a?(::Sequence)
 
       can_edit_object?
     end
@@ -86,6 +88,10 @@ module Views::Layouts
       return false unless @object.destroyable?
 
       in_admin_mode? || @object.user == @user
+    end
+
+    def can_destroy_sequence?
+      in_admin_mode? || @object.can_destroy?(@user)
     end
   end
 end
