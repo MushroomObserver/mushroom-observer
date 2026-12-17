@@ -76,6 +76,22 @@ class Inat::AlertScannerTest < UnitTestCase
                                 use_constraints: true, **args)
   end
 
+  def identified_at(time)
+    observation("identifications" =>
+                  [identification.merge("created_at" => time.iso8601)])
+  end
+
+  # An observation the project was told about when MO imported it.
+  def held_observation
+    held = observations(:coprinus_comatus_obs)
+    ExternalLink.create!(user: @recipient, target: held,
+                         external_site: @site, external_id: "12345")
+    ProjectAlert.record_local(project: @project, observation: held,
+                              target: held, proposal: { name: "Coprinus" },
+                              target_name: @coprinus.text_name)
+    held
+  end
+
   def scan
     Inat::AlertScanner.new(site: @site).scan
   end
@@ -206,18 +222,35 @@ class Inat::AlertScannerTest < UnitTestCase
   # about it.
   def test_an_observation_mo_already_holds_alerts_as_activity
     alerting_row
-    held = observations(:coprinus_comatus_obs)
-    ExternalLink.create!(user: @recipient, target: held,
-                         external_site: @site, external_id: "12345")
-    ProjectAlert.record_local(project: @project, observation: held,
-                              target: held, proposal: { name: "Coprinus" },
-                              target_name: @coprinus.text_name)
+    held_observation
     stub_observations([observation])
 
     alert = scan.values.first.first
 
     assert_equal(ProjectAlert::OTHER_ACTIVITY, alert.kind)
     assert_equal(@coprinus.text_name, alert.target_name)
+  end
+
+  # An edit that is not an identification -- a data field filled in --
+  # brings the observation back into the poll. Its newest
+  # identification was made before the project was told, so it is not
+  # what changed (#5878).
+  def test_an_identification_older_than_the_last_alert_is_not_activity
+    alerting_row
+    held = held_observation
+    stub_observations([identified_at(2.days.ago)])
+
+    assert_empty(scan)
+    assert_equal(1, ProjectAlert.where(project: @project).count,
+                 "only the row saying the project holds #{held.id}")
+  end
+
+  def test_an_identification_made_since_the_last_alert_is_activity
+    alerting_row
+    held_observation
+    stub_observations([identified_at(1.minute.from_now)])
+
+    assert_equal(ProjectAlert::OTHER_ACTIVITY, scan.values.first.first.kind)
   end
 
   # The row is what says a project has been told, so a later edit to

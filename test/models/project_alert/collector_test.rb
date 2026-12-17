@@ -311,6 +311,73 @@ class ProjectAlert::CollectorTest < UnitTestCase
     assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
   end
 
+  # A data field filled in or the location changing on an observation
+  # the project was told about is activity on it (#5878), all in one
+  # row.
+  def test_an_edit_to_a_reported_observation_is_activity
+    obs = act { new_observation }
+
+    assert_difference("ProjectAlert.count", 1) do
+      act do
+        obs.update!(notes: { DNA_Barcode_ITS: "ACGT" })
+        obs.update!(lat: 34.18, lng: -118.31)
+      end
+    end
+
+    alert = ProjectAlert.where(observation: obs).order(:id).last
+
+    assert_nil(alert.target)
+    assert_equal(ProjectAlert::OTHER_ACTIVITY, alert.kind)
+    assert_equal(@target.text_name, alert.target_name)
+    assert_equal(
+      [:email_project_alert_what_field_filled.l(field: "DNA Barcode ITS"),
+       :email_project_alert_what_location_precise.l].join("; "),
+      alert.activity_phrase
+    )
+  end
+
+  def test_an_edit_to_an_unreported_observation_alerts_nobody
+    obs = observations(:minimal_unknown_obs)
+
+    assert_no_difference("ProjectAlert.count") do
+      act { obs.update!(notes: { DNA_Barcode_ITS: "ACGT" }) }
+    end
+  end
+
+  # An observation of the project's is its business, the way a comment
+  # on one is.
+  def test_an_edit_to_a_project_observation_is_activity
+    obs = new_observation
+    @project.add_observation(obs)
+
+    assert_difference("ProjectAlert.count", 1) do
+      act { obs.update!(notes: { DNA_Barcode_ITS: "ACGT" }) }
+    end
+  end
+
+  # Filling in what the first save left out, in the action that creates
+  # the observation, is not an edit to anything a project knew.
+  def test_saves_in_the_creating_action_are_not_edits
+    obs = act do
+      new_observation.tap { |o| o.update!(notes: { DNA_Barcode_ITS: "A" }) }
+    end
+
+    alert = ProjectAlert.find_by(observation: obs)
+
+    assert(alert.new_observation?)
+    assert_nil(alert.edits)
+  end
+
+  # A merge renames where an observation is rather than moving it.
+  def test_a_location_merge_alerts_nobody
+    obs = act { new_observation }
+    survivor = locations(:albion)
+
+    assert_no_difference("ProjectAlert.count") do
+      act { survivor.merge(users(:rolf), obs.location) }
+    end
+  end
+
   # An import flushes hundreds of observations at once, so the cost of
   # asking which projects alert belongs to the flush, not to each
   # observation in it.

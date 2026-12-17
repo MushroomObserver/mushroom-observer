@@ -53,9 +53,13 @@ class Inat
     # coordinators asked to hear about -- a temporary code applied to
     # an observation it holds, which they confirm by hand -- and a new
     # observation still needs a watched name, which
-    # `alertable_identification` answers.
-    def activity_identification(candidate)
-      candidate.current_identifications.max_by { |ident| ident[:id].to_i }
+    # `alertable_identification` answers. Only one made `since` the
+    # project was last told: any edit brings an observation back into
+    # the poll, and an older identification is not what changed.
+    def activity_identification(candidate, since: nil)
+      candidate.current_identifications.
+        select { |ident| made_since?(ident, since) }.
+        max_by { |ident| ident[:id].to_i }
     end
 
     # The watched name the identification matched, which is what the
@@ -78,6 +82,12 @@ class Inat
     end
 
     private
+
+    # An identification iNat gives no date for is taken as new.
+    def made_since?(identification, since)
+      made = identification[:created_at]
+      since.nil? || made.nil? || made > since
+    end
 
     def target_taxa
       @target_taxa ||= mapper.target_taxa
