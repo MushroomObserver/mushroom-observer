@@ -57,6 +57,15 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       where(conditions)
     }
 
+    # Observations missing every one of the given fields; the inverse of
+    # has_notes_fields for a single field.
+    scope :lacks_notes_fields, lambda { |fields|
+      return if (fields = [fields].flatten).empty?
+
+      missing = fields.map { |field| notes_field_presence_condition(field).not }
+      where(Observation[:notes].eq(nil).or(missing.reduce(:and)))
+    }
+
     # FOR FUTURE REFERENCE
     # The "advanced search" scope for "content". Unexpectedly, merge/or is
     # faster than concatting the Obs and Comment columns together.

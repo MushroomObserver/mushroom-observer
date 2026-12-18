@@ -2809,6 +2809,33 @@
   add_dispatch_already_in: "Observation #[id] is already in [name]."
 
   # Project Aliases
+  project_analytics: Analytics
+  project_analytics_overview: Overview
+  project_analytics_observations: Observations
+  project_analytics_occurrences: Occurrences (an Observation in no Occurrence counts as one)
+  project_analytics_excluded: Excluded Observations
+  project_analytics_slips: Field Slips
+  project_analytics_on_slip: On a field slip
+  project_analytics_occurrence_without_slip: Several Observations in an Occurrence with no field slip
+  project_analytics_no_occurrence: A single Observation with no field slip
+  project_analytics_slips_without_read: Field slips whose photos have no stored read
+  project_analytics_slips_blank_collector: Field slips whose stored read has an empty Collector box
+  project_analytics_key_data: Key data, for Occurrences on a field slip
+  project_analytics_slip_fields: Other slip fields, for Occurrences on a field slip
+  project_analytics_field: Field
+  project_analytics_filled: Filled
+  project_analytics_empty: Empty
+  project_analytics_collector: Collector
+  project_analytics_specific_site: Specific site
+  project_analytics_specific_site_help: GPS, a Location naming a county, or a Location smaller than [area] km².
+  project_analytics_gps: GPS
+  project_analytics_unspecific_locations: "Locations of the Occurrences with no specific site:"
+  project_analytics_specimens: Sequences and Fungarium Records
+  project_analytics_sequences: DNA Sequences
+  project_analytics_fungarium_records: Fungarium Records
+  project_analytics_with: With
+  project_analytics_without: Without
+  project_analytics_count: Count
   project_aliases_help: Short names members can use in place of a **user** or a **location** when filling in field slips.
   project_alias_created: Project Alias was successfully created.
   project_alias_destroyed: Project Alias was successfully deleted.
@@ -3876,6 +3903,7 @@
   observation_term_has_public_lat_lng: Are the [:observation.ti]'s [:latitude.ti] and [:longitude.ti] fields filled in, and public?
   observation_term_has_field: Has a given notes template field filled in.
   observation_term_has_notes_fields: "[:observation_term_has_field]"
+  observation_term_lacks_notes_fields: Lacks all of the given notes template fields.
   observation_term_has_comments: "[:query_term_has_comments]"
   observation_term_is_collection_location: Mushroom was growing at the location. ("[:form_observations_is_collection_location]" is checked.)
 
@@ -4656,6 +4684,7 @@
   query_has_notes: with notes
   query_has_occurrence: with occurrence
   query_has_notes_fields: with notes fields
+  query_lacks_notes_fields: without notes fields
   query_has_observations: with observations
   query_has_public_lat_lng: public geolocation
   query_has_sequences: with sequences

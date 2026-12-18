@@ -2047,6 +2047,23 @@ class ObservationTest < UnitTestCase
     assert_not_includes(Observation.has_notes_fields("Wet_fresh"), obs)
   end
 
+  def test_scope_lacks_notes_fields
+    with_both = Observation.create!(notes: { Substrate: "wood", Habit: "x" },
+                                    user: rolf)
+    with_one = Observation.create!(notes: { Habit: "x" }, user: rolf)
+    without = Observation.create!(user: rolf)
+
+    lacking = Observation.lacks_notes_fields("Substrate")
+    assert_not_includes(lacking, with_both)
+    assert_includes(lacking, with_one)
+    assert_includes(lacking, without)
+
+    lacking_both = Observation.lacks_notes_fields(%w[Substrate Habit])
+    assert_not_includes(lacking_both, with_one)
+    assert_includes(lacking_both, without)
+    assert_nil(Observation.lacks_notes_fields([]).to_sql[/LIKE/])
+  end
+
   def test_scope_has_sequences
     assert_includes(Observation.has_sequences,
                     observations(:genbanked_obs))

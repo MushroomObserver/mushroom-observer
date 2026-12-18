@@ -164,6 +164,13 @@ class Query::ObservationsTest < UnitTestCase
                  :Observation, notes_has: "Growing")
   end
 
+  def test_observation_lacks_notes_fields
+    assert_query(
+      Observation.lacks_notes_fields(%w[substrate cap]).order_by_default,
+      :Observation, lacks_notes_fields: %w[substrate cap]
+    )
+  end
+
   def test_observation_has_notes_fields
     # the single version
     assert_query(

@@ -66,6 +66,7 @@ class Query::Observations < Query
   query_attr(:has_notes, :boolean)
   query_attr(:notes_has, :string)
   query_attr(:has_notes_fields, [:string])
+  query_attr(:lacks_notes_fields, [:string])
   query_attr(:pattern, :string)
   query_attr(:has_comments, :boolean)
   query_attr(:comments_has, :string)
