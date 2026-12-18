@@ -56,7 +56,7 @@ module Views::Controllers::Projects::AutoImports
     # and a second one opens behind it.
     def render_turn_off(name, variant: :default, **params)
       Button(type: :delete, name: name, variant: variant,
-             icon: nil, confirm: false,
+             icon: nil, confirm: false, danger: false,
              target: project_auto_import_path(
                project_id: @project_site.project_id, **params
              ))
