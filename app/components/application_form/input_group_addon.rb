@@ -11,8 +11,9 @@ class Components::ApplicationForm < Superform::Rails::Form
   #   :button          text content for the addon (String)
   #   :button_href     anchor URL — switches the addon to `<a>`
   #   :button_class    overrides the default `btn btn-default`
-  #   :button_type     `:submit` for a button that submits the form;
-  #                    omitted gives a plain `<button type="button">`
+  #   :button_type     a `Components::Button` type, e.g. `:submit`
+  #                    for `Button::Submit`; omitted gives a plain
+  #                    `<button type="button">`
   #   :button_data     Hash of `data-*` attributes
   #   :button_target   `target=` attribute (e.g. `_blank`)
   #   :button_rel      `rel=`    attribute (e.g. `noopener noreferrer`)

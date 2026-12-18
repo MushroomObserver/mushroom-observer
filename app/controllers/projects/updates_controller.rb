@@ -226,12 +226,17 @@ module Projects
       @project.bulk_add_observations(scope.pluck(:id))
     end
 
+    # The excluded list shows neither count.
     def unreviewed_count
+      return 0 if show_excluded?
+
       @unreviewed_count ||=
         Observation.project_unreviewed(@project).count
     end
 
     def candidate_count
+      return 0 if show_excluded?
+
       @candidate_count ||=
         Observation.project_new_candidates(@project).count
     end
@@ -242,9 +247,8 @@ module Projects
       ids = observations.map(&:id)
       return [] if ids.empty?
 
-      @project.project_observations.
-        where(observation_id: ids, unreviewed: true).
-        pluck(:observation_id)
+      Observation.project_unreviewed(@project).where(id: ids).
+        reorder(nil).pluck(:id)
     end
 
     def add_candidate_members(obs)
