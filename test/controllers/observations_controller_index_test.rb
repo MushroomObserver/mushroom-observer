@@ -929,6 +929,7 @@ class ObservationsControllerIndexTest < FunctionalTestCase
         look_alikes: names(:fungi).id,
         related_taxa: names(:fungi).id,
         within_locations: locations(:burbank).id,
+        occurrence_at_locations: locations(:burbank).id,
         herbaria: herbaria(:nybg_herbarium).id,
         herbarium_records: herbarium_records(
           :coprinus_comatus_nybg_spec

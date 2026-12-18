@@ -53,7 +53,6 @@ class Query::Observations < Query
 
   query_attr(:is_collection_location, :boolean)
   query_attr(:has_public_lat_lng, :boolean)
-  query_attr(:has_lat_lng, :boolean)
   query_attr(:in_box, { north: :float, south: :float,
                         east: :float, west: :float })
   query_attr(:location_undefined, { boolean: [true] })
@@ -68,12 +67,17 @@ class Query::Observations < Query
   query_attr(:notes_has, :string)
   query_attr(:has_notes_fields, [:string])
   query_attr(:lacks_notes_fields, [:string])
+  query_attr(:occurrence_has_lat_lng, :boolean)
+  query_attr(:occurrence_has_collector, :boolean)
+  query_attr(:occurrence_has_herbarium_records, :boolean)
+  query_attr(:occurrence_has_sequences, :boolean)
+  query_attr(:occurrence_has_notes_fields, [:string])
+  query_attr(:occurrence_lacks_notes_fields, [:string])
+  query_attr(:occurrence_at_locations, [Location])
   query_attr(:pattern, :string)
   query_attr(:has_comments, :boolean)
   query_attr(:comments_has, :string)
   query_attr(:has_sequences, :boolean)
-  query_attr(:has_herbarium_records, :boolean)
-  query_attr(:has_collector, :boolean)
   query_attr(:has_field_slips, :boolean)
   query_attr(:has_collection_numbers, :boolean)
   # query_attr(:has_specimen, :boolean) # content filter

@@ -83,10 +83,11 @@ module Views::Controllers::Projects::Analytics
 
     def key_data_rows
       [filled_row(:project_analytics_collector, @analytics.collector_count,
-                  :has_collector),
+                  :occurrence_has_collector),
        row(:project_analytics_specific_site, [@analytics.specific_site_count],
            [unspecific_count, unspecific_path]),
-       filled_row(:project_analytics_gps, @analytics.gps_count, :has_lat_lng)]
+       filled_row(:project_analytics_gps, @analytics.gps_count,
+                  :occurrence_has_lat_lng)]
     end
 
     # A slip row whose filled and empty counts are one filter, true and false.
@@ -98,8 +99,9 @@ module Views::Controllers::Projects::Analytics
     def unspecific_count = slip_total - @analytics.specific_site_count
 
     def unspecific_path
-      slip_obs_path(has_lat_lng: false,
-                    locations: { lookup: @analytics.unspecific_location_ids })
+      slip_obs_path(occurrence_has_lat_lng: false,
+                    occurrence_at_locations:
+                      @analytics.unspecific_location_ids)
     end
 
     def slip_total = @analytics.slip_units.size
@@ -108,10 +110,12 @@ module Views::Controllers::Projects::Analytics
       total = slip_total
       @analytics.slip_field_counts.map do |key, filled|
         field = key.to_s
-        Row.new(label: field.tr("_", " "),
-                cells: [[filled, slip_obs_path(has_notes_fields: field)],
-                        [total - filled,
-                         slip_obs_path(lacks_notes_fields: field)]])
+        Row.new(
+          label: field.tr("_", " "),
+          cells: [[filled, slip_obs_path(occurrence_has_notes_fields: field)],
+                  [total - filled,
+                   slip_obs_path(occurrence_lacks_notes_fields: field)]]
+        )
       end
     end
 
@@ -120,11 +124,12 @@ module Views::Controllers::Projects::Analytics
       sequences = @analytics.sequence_count
       records = @analytics.fungarium_record_count
       [row(:project_analytics_sequences,
-           [sequences, obs_path(has_sequences: true)],
-           [total - sequences, obs_path(has_sequences: false)]),
+           [sequences, obs_path(occurrence_has_sequences: true)],
+           [total - sequences, obs_path(occurrence_has_sequences: false)]),
        row(:project_analytics_fungarium_records,
-           [records, obs_path(has_herbarium_records: true)],
-           [total - records, obs_path(has_herbarium_records: false)])]
+           [records, obs_path(occurrence_has_herbarium_records: true)],
+           [total - records,
+            obs_path(occurrence_has_herbarium_records: false)])]
     end
 
     def row(tag, *cells) = Row.new(label: tag.l, cells:)

@@ -164,13 +164,27 @@ class Query::ObservationsTest < UnitTestCase
                  :Observation, notes_has: "Growing")
   end
 
-  def test_observation_has_collector_lat_lng_and_herbarium_records
-    assert_query(Observation.has_collector.order_by_default,
-                 :Observation, has_collector: true)
-    assert_query(Observation.has_lat_lng(false).order_by_default,
-                 :Observation, has_lat_lng: false)
-    assert_query(Observation.has_herbarium_records.order_by_default,
-                 :Observation, has_herbarium_records: true)
+  def test_observation_occurrence_filters
+    assert_query(Observation.occurrence_has_collector.order_by_default,
+                 :Observation, occurrence_has_collector: true)
+    assert_query(Observation.occurrence_has_lat_lng(false).order_by_default,
+                 :Observation, occurrence_has_lat_lng: false)
+    assert_query(
+      Observation.occurrence_has_herbarium_records.order_by_default,
+      :Observation, occurrence_has_herbarium_records: true
+    )
+    assert_query(Observation.occurrence_has_sequences.order_by_default,
+                 :Observation, occurrence_has_sequences: true)
+    assert_query(
+      Observation.occurrence_lacks_notes_fields(%w[substrate]).
+        order_by_default,
+      :Observation, occurrence_lacks_notes_fields: %w[substrate]
+    )
+    assert_query(
+      Observation.occurrence_at_locations([locations(:burbank).id]).
+        order_by_default,
+      :Observation, occurrence_at_locations: [locations(:burbank).id]
+    )
   end
 
   def test_observation_lacks_notes_fields

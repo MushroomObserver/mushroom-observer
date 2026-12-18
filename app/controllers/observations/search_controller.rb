@@ -50,14 +50,11 @@ module Observations
       :lichen,
       :within_locations,
       :has_public_lat_lng,
-      :has_lat_lng,
       :is_collection_location,
       :region,
       :in_box,
       :has_specimen,
       :has_sequences,
-      :has_herbarium_records,
-      :has_collector,
       :has_images,
       :has_field_slips,
       :has_occurrence,
@@ -123,8 +120,7 @@ module Observations
         },
         location: {
           shown: [:within_locations],
-          collapsed: [[:has_public_lat_lng, :is_collection_location],
-                      :has_lat_lng, :region]
+          collapsed: [[:has_public_lat_lng, :is_collection_location], :region]
         }
       },
       {
@@ -132,7 +128,6 @@ module Observations
         detail: {
           shown: [],
           collapsed: [[:has_specimen, :has_sequences],
-                      [:has_herbarium_records, :has_collector],
                       [:has_images, :has_field_slips],
                       [:has_occurrence, :has_collection_numbers],
                       [:has_notes, :has_notes_fields],

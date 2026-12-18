@@ -2047,34 +2047,67 @@ class ObservationTest < UnitTestCase
     assert_not_includes(Observation.has_notes_fields("Wet_fresh"), obs)
   end
 
-  def test_scope_has_collector
-    named = Observation.create!(user: rolf, collector: "Rolf")
-    as_user = Observation.create!(user: rolf, collector_user_id: mary.id)
-    blank = Observation.create!(user: rolf)
-    blank.update_columns(collector: "", collector_user_id: nil)
-
-    assert_includes(Observation.has_collector, named)
-    assert_includes(Observation.has_collector(true), as_user)
-    assert_not_includes(Observation.has_collector, blank)
-    assert_includes(Observation.has_collector(false), blank)
-    assert_not_includes(Observation.has_collector(false), named)
+  # Two Observations in one Occurrence and one in none; only `first`
+  # carries a value, so the Occurrence matches as a whole.
+  def occurrence_scope_fixtures
+    first = Observation.create!(user: rolf)
+    second = Observation.create!(user: rolf)
+    lone = Observation.create!(user: rolf)
+    occurrence = Occurrence.create!(user: rolf, primary_observation: first)
+    [first, second].each do |obs|
+      obs.update_columns(occurrence_id: occurrence.id)
+    end
+    Observation.where(id: [first, second, lone]).
+      update_all(collector: "", collector_user_id: nil, lat: nil)
+    [first, second, lone]
   end
 
-  def test_scope_has_lat_lng_counts_hidden_coordinates
-    hidden = Observation.create!(user: rolf, lat: 45, lng: -120,
-                                 gps_hidden: true)
-    none = Observation.create!(user: rolf)
+  def assert_occurrence_scope(scope, *, first:, second:, lone:)
+    matches = Observation.send(scope, *)
+    others = Observation.where.not(id: matches.select(:id))
 
-    assert_includes(Observation.has_lat_lng, hidden)
-    assert_not_includes(Observation.has_lat_lng, none)
-    assert_includes(Observation.has_lat_lng(false), none)
+    [first, second].each { |obs| assert_includes(matches, obs) }
+    assert_includes(others, lone)
+    assert_not_includes(matches, lone)
   end
 
-  def test_scope_has_herbarium_records
-    with = herbarium_records(:interesting_unknown).observations.first
+  def test_occurrence_scopes_match_the_whole_group
+    first, second, lone = occurrence_scope_fixtures
+    first.update_columns(lat: 45, lng: -120, gps_hidden: true,
+                         collector_user_id: mary.id,
+                         notes: { Substrate: "wood" })
+    first.sequences.create!(user: rolf, locus: "ITS", bases: "ACGT")
+    ObservationHerbariumRecord.create!(
+      observation: first,
+      herbarium_record: herbarium_records(:interesting_unknown)
+    )
 
-    assert_includes(Observation.has_herbarium_records, with)
-    assert_not_includes(Observation.has_herbarium_records(false), with)
+    [:occurrence_has_lat_lng, :occurrence_has_collector,
+     :occurrence_has_sequences, :occurrence_has_herbarium_records].
+      each do |scope|
+      assert_occurrence_scope(scope, first:, second:, lone:)
+      assert_includes(Observation.send(scope, false), lone)
+      assert_not_includes(Observation.send(scope, false), second)
+    end
+    assert_occurrence_scope(:occurrence_has_notes_fields, "Substrate",
+                            first:, second:, lone:)
+    lacking = Observation.occurrence_lacks_notes_fields("Substrate")
+    assert_includes(lacking, lone)
+    assert_not_includes(lacking, second)
+  end
+
+  def test_occurrence_at_locations_needs_every_member_there
+    first, second, lone = occurrence_scope_fixtures
+    here = locations(:burbank)
+    Observation.where(id: [first, lone]).update_all(location_id: here.id)
+    second.update_columns(location_id: locations(:albion).id)
+
+    at_here = Observation.occurrence_at_locations([here.id])
+    assert_includes(at_here, lone)
+    assert_not_includes(at_here, first)
+
+    second.update_columns(location_id: here.id)
+    assert_includes(Observation.occurrence_at_locations([here.id]), first)
   end
 
   def test_scope_lacks_notes_fields

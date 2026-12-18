@@ -3900,9 +3900,6 @@
   observation_term_has_notes_fields: "[:observation_term_has_field]"
   observation_term_lacks_notes_fields: Lacks all of the given notes template fields.
   observation_term_has_comments: "[:query_term_has_comments]"
-  observation_term_has_lat_lng: Has [:latitude.ti] and [:longitude.ti], whether public or hidden?
-  observation_term_has_herbarium_records: Has a fungarium record?
-  observation_term_has_collector: Names a collector?
   observation_term_is_collection_location: Mushroom was growing at the location. ("[:form_observations_is_collection_location]" is checked.)
 
   # We're borrowing these for the help popups on the search forms, thus the
@@ -4683,11 +4680,15 @@
   query_has_occurrence: with occurrence
   query_has_notes_fields: with notes fields
   query_lacks_notes_fields: without notes fields
+  query_occurrence_has_lat_lng: geolocation, public or hidden, on any duplicate
+  query_occurrence_has_collector: collector, on any duplicate
+  query_occurrence_has_herbarium_records: fungarium records, on any duplicate
+  query_occurrence_has_sequences: sequences, on any duplicate
+  query_occurrence_has_notes_fields: notes fields, on any duplicate
+  query_occurrence_lacks_notes_fields: without notes fields, on every duplicate
+  query_occurrence_at_locations: every duplicate at locations
   query_has_observations: with observations
   query_has_public_lat_lng: public geolocation
-  query_has_lat_lng: geolocation, public or hidden
-  query_has_herbarium_records: with fungarium records
-  query_has_collector: with collector
   query_has_sequences: with sequences
   query_has_species_lists: with observation lists
   query_has_specimen: with specimen

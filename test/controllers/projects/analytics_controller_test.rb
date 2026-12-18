@@ -25,7 +25,7 @@ module Projects
                     text: :project_analytics_collector.l)
       assert_select(".table-analytics_specimens a[href=?]",
                     observations_path(project: project.id,
-                                      has_sequences: false))
+                                      occurrence_has_sequences: false))
       assert_select(".table-analytics_slip_fields", count: 0)
     end
 
@@ -41,20 +41,22 @@ module Projects
       assert_select(".table-analytics_slip_fields a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true,
-                                      has_notes_fields: "Substrate"))
+                                      occurrence_has_notes_fields:
+                                        "Substrate"))
       assert_select(".table-analytics_key_data a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true,
-                                      has_collector: false))
+                                      occurrence_has_collector: false))
       assert_select(
         ".table-analytics_key_data a[href=?]",
         observations_path(project: project.id, has_field_slips: true,
-                          has_lat_lng: false,
-                          locations: { lookup: [locations(:burbank).id] })
+                          occurrence_has_lat_lng: false,
+                          occurrence_at_locations: [locations(:burbank).id])
       )
       assert_select(".table-analytics_specimens a[href=?]",
                     observations_path(project: project.id,
-                                      has_herbarium_records: false))
+                                      occurrence_has_herbarium_records:
+                                        false))
     end
 
     def test_index_without_a_slip_prefix_shows_no_slip_sections

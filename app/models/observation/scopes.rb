@@ -66,6 +66,52 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       where(Observation[:notes].eq(nil).or(missing.reduce(:and)))
     }
 
+    # The occurrence_ filters test each group of duplicates as a whole,
+    # as the index shows it: an Occurrence matches when any member does,
+    # and its "false" side is the Occurrences where no member does. An
+    # Observation in no Occurrence is a group by itself.
+    scope :occurrence_has_lat_lng, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.where.not(lat: nil), bool)
+    }
+
+    scope :occurrence_has_collector, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.with_collector, bool)
+    }
+
+    scope :occurrence_has_herbarium_records, lambda { |bool = true|
+      occurrence_condition(
+        Observation.unscoped.joins(:observation_herbarium_records), bool
+      )
+    }
+
+    scope :occurrence_has_sequences, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.joins(:sequences), bool)
+    }
+
+    scope :occurrence_has_notes_fields, lambda { |fields|
+      occurrence_condition(Observation.unscoped.has_notes_fields(fields), true)
+    }
+
+    scope :occurrence_lacks_notes_fields, lambda { |fields|
+      occurrence_condition(Observation.unscoped.has_notes_fields(fields),
+                           false)
+    }
+
+    # Groups whose every member is at one of the given Locations.
+    scope :occurrence_at_locations, lambda { |locations|
+      ids = ::Lookup::Locations.new(locations).ids
+      elsewhere = Observation.unscoped.
+                  where(location_id: nil).or(Observation.unscoped.
+                  where.not(location_id: ids))
+      occurrence_condition(elsewhere, false)
+    }
+
+    scope :with_collector, lambda {
+      where(Observation[:collector].not_eq(nil).
+            and(Observation[:collector].not_eq("")).
+            or(Observation[:collector_user_id].not_eq(nil)))
+    }
+
     # FOR FUTURE REFERENCE
     # The "advanced search" scope for "content". Unexpectedly, merge/or is
     # faster than concatting the Obs and Comment columns together.
@@ -323,20 +369,6 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       else
         where(gps_hidden: true).or(where(lat: nil))
       end
-    }
-
-    # Hidden coordinates count: this says whether there are any, not what
-    # they are.
-    scope :has_lat_lng, lambda { |bool = true|
-      presence_condition(Observation[:lat], bool:)
-    }
-
-    # A collector named in the collector field or as a collector user.
-    scope :has_collector, lambda { |bool = true|
-      named = Observation[:collector].not_eq(nil).
-              and(Observation[:collector].not_eq("")).
-              or(Observation[:collector_user_id].not_eq(nil))
-      bool.to_s.to_boolean ? where(named) : where.not(named)
     }
 
     scope :has_location, lambda { |bool = true|
@@ -613,10 +645,6 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
           )
         )
       end
-    }
-
-    scope :has_herbarium_records, lambda { |bool = true|
-      joined_relation_condition(:observation_herbarium_records, bool:)
     }
 
     scope :has_sequences, lambda { |bool = true|
@@ -936,6 +964,21 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       return [name.text_name, name.rank] if name
 
       [val, Name.guess_rank(val) || "Genus"]
+    end
+
+    def occurrence_condition(members, bool)
+      condition = occurrence_member_condition(members)
+      bool.to_s.to_boolean ? where(condition) : where.not(condition)
+    end
+
+    # The occurrence_id test is guarded so a NULL cannot make the negation
+    # drop an Observation in no Occurrence.
+    def occurrence_member_condition(members)
+      in_occurrence = members.where.not(occurrence_id: nil).
+                      select(:occurrence_id)
+      Observation[:id].in(members.select(:id).arel).
+        or(Observation[:occurrence_id].not_eq(nil).
+           and(Observation[:occurrence_id].in(in_occurrence.arel)))
     end
 
     # Notes are YAML, which writes a field name bare even when it holds
