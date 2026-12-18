@@ -109,10 +109,11 @@ class ProjectAlert
 
     # A project that takes in what matches it without being asked
     # does that here, so an Observation joins as soon as the
-    # action that made it finishes (#5853).
+    # action that made it finishes (#5853). Only arrivals count: a
+    # Comment or Naming on an older Observation is activity for the
+    # digests, not a reason to take it in.
     def add_to_automatic_projects
-      Project::AutoAdder.add(@touched.values.map(&:first) +
-                             @considered.values)
+      Project::AutoAdder.add(@considered.values)
     end
 
     private

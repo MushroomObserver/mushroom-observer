@@ -399,6 +399,21 @@ class ProjectAlert::CollectorTest < UnitTestCase
     end
   end
 
+  # A Comment on an Observation made before the project asked is
+  # activity, not an arrival.
+  def test_a_comment_on_an_older_observation_does_not_take_it_in
+    obs = new_observation
+    @project.update!(add_automatically: true)
+
+    act do
+      Comment.create!(target: obs, user: users(:rolf),
+                      summary: "Older one", comment: "Still here")
+    end
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
+  end
+
   # Excluding is how a project says it looked at one and left it out.
   def test_an_excluded_observation_is_not_taken_back_in
     @project.update!(add_automatically: true)

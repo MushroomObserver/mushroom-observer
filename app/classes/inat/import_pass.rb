@@ -125,6 +125,7 @@ class Inat
     end
 
     def ready?(source, search)
+      return false if walking?(source)
       return false unless configured?(source)
       return false unless targets_checked?(source, search)
       return false unless targets_resolved?(source, search)
@@ -140,14 +141,38 @@ class Inat
     # Asking stores the number, and a row storing one past the cap
     # drops the switch itself, so what is left to do here is say so.
     def under_the_cap?(source)
-      count = Inat::CandidateCount.ask(project_site: source)
+      total = Inat::CandidateCount.answer(project_site: source)
+      return false unless answered?(source, total)
       return true if source.reload.auto_import?
 
       @warnings << "Automatic iNat import for project " \
-                   "#{source.project_id} is off: #{count.total} " \
+                   "#{source.project_id} is off: #{total} " \
                    "waiting would carry it past " \
                    "#{Inat::Constants::IMPORT_CAP} imports."
       false
+    end
+
+    # The last stored number says nothing about what the search
+    # covers today, so a pass iNaturalist gave no count holds.
+    def answered?(source, total)
+      return true if total
+
+      @notes << "Project #{source.project_id} waits: iNaturalist " \
+                "gave no count this pass."
+      false
+    end
+
+    # The project's one automatic import record, still Importing: a
+    # whole-search walk's continuation jobs hold it, and starting a
+    # batch would reset its counters and walk from a cursor those
+    # jobs have moved past. A walk that died is marked Done by
+    # InatImportRecoveryJob, which frees the project again.
+    def walking?(source)
+      return false unless record_for(source)&.Importing?
+
+      @notes << "Project #{source.project_id} waits on the automatic " \
+                "import already running."
+      true
     end
 
     def configured?(source)

@@ -272,6 +272,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # action that made it finishes (#5721).
   after_create_commit lambda { |obs|
     ProjectAlert::Collector.touch(obs, obs)
+    ProjectAlert::Collector.consider_for_adding(obs)
   }
 
   # What decides whether a project matches an Observation: its name,

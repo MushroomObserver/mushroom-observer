@@ -202,6 +202,38 @@ class InatImportPassTest < UnitTestCase
     assert_match(/past/i, pass.warnings.join)
   end
 
+  # A refusal leaves the last stored number in place, and that number
+  # says nothing about what the search covers today.
+  def test_no_count_from_inaturalist_holds_the_import
+    source = auto_source
+    source.update_columns(candidate_count: 16,
+                          candidate_count_checked_at: 1.day.ago)
+    stub_request(:get, inat_api_matcher("observations")).
+      to_return(status: 503, body: "")
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert(source.reload.auto_import?,
+           "No answer is not a reason to hand the switch back")
+    assert_match(/gave no count/, pass.notes.join)
+  end
+
+  # A whole-search walk's continuation jobs hold the record until the
+  # last one finishes; a batch started beside them would reset its
+  # counters and walk from a cursor they have moved past.
+  def test_a_walk_still_running_holds_the_next_batch
+    source = auto_source
+    InatImport.create!(project_id: source.project_id, user: @project.user,
+                       import_others: true, state: "Importing",
+                       walk_cursor: 4242)
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_match(/already running/, pass.notes.join)
+  end
+
   # The number a run asks for is the one the panel then shows.
   def test_a_run_stores_the_count_it_asked_for
     source = auto_source

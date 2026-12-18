@@ -58,12 +58,25 @@ module Projects
       ).unreviewed)
     end
 
+    # The queue lists members and candidates alike, so clearing it
+    # settles both: candidates join already reviewed.
     def test_marking_all_reviewed_clears_the_queue
       unreviewed_member
+      candidate = Observation.create!(
+        name: names(:coprinus_comatus), user: users(:rolf),
+        location: locations(:burbank), when: Time.zone.now
+      )
+      assert_includes(Observation.project_new_candidates(@project),
+                      candidate)
+
       post(:review_all, params: { project_id: @project.id })
 
       assert_flash_success
-      assert_empty(Observation.project_unreviewed(@project))
+      assert_empty(Observation.project_review_queue(@project))
+      row = ProjectObservation.find_by(project: @project,
+                                       observation: candidate)
+      assert_not_nil(row, "The candidate should have joined")
+      assert_not(row.unreviewed, "What a coordinator settled is reviewed")
     end
 
     # Add All speaks for what is waiting to join, not for what

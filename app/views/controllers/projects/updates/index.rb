@@ -107,10 +107,10 @@ module Views::Controllers::Projects::Updates
       @candidate_count
     end
 
-    # Clears what is left to look at, which is the other half of
-    # what the page lists (#5853).
+    # Clears everything the review queue lists (#5853).
     def render_review_all_button
-      return if @show_excluded || @unreviewed_count.zero?
+      return if @show_excluded
+      return if (@unreviewed_count + @candidate_count).zero?
 
       Button(
         type: :post,

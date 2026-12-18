@@ -68,12 +68,12 @@ module Projects
       render_footer_update(obs)
     end
 
-    # Clears what is left to look at, the way Add All clears what
-    # is left to add.
+    # Clears the review queue: members are marked reviewed, and the
+    # candidates listed beside them are added, already reviewed.
     def review_all
       count = @project.mark_reviewed(
         Observation.project_unreviewed(@project).pluck(:id)
-      )
+      ) + bulk_add_candidates(Observation.project_new_candidates(@project))
       flash_notice(:project_updates_reviewed_all.t(count: count))
       redirect_to(project_updates_path(project_id: @project.id,
                                        **filter_query_params))

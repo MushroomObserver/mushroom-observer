@@ -50,6 +50,14 @@ class Inat
       new(project_site).refresh
     end
 
+    # Asks iNat and stores what it answers, returning the number iNat
+    # gave this time, or nil when it gave none. What gates an import
+    # reads this, since a refusal leaves the last stored number in
+    # place.
+    def self.answer(project_site:)
+      new(project_site).answer
+    end
+
     def initialize(project_site)
       @project_site = project_site
       @search = Inat::ProjectSearch.new(project_site)
@@ -71,8 +79,16 @@ class Inat
     end
 
     def refresh
-      store(count) if @project_site.configured?
+      answer
       candidates
+    end
+
+    def answer
+      return nil unless @project_site.configured?
+
+      total = count
+      store(total)
+      total
     end
 
     private
