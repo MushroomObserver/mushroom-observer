@@ -187,7 +187,7 @@ module Views::Controllers::Projects
       return if @candidates.incomplete? || !@candidates.configured
 
       Link(type: :external, content: :project_updates_inat_search.l,
-           path: ::Inat::ProjectSearch.new(@project_site).url)
+           path: ::Inat::ProjectSearch.new(@project_site).web_url)
     end
 
     def candidates_text

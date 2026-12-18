@@ -42,6 +42,17 @@ class Inat
       "#{SITE}/observations?#{params.to_query}"
     end
 
+    # The search as iNat's website shows it, narrowed like the count to
+    # what MO does not hold yet. The website reads a taxon list only
+    # from plural `taxon_ids` and shows a blank page for a list in
+    # `taxon_id`, and it hides unverifiable observations unless told
+    # otherwise, which the API does not.
+    def web_url
+      args = params.merge(BASE_FILTER_PARAMS, verifiable: "any")
+      args[:taxon_ids] = args.delete(:taxon_id)
+      "#{SITE}/observations?#{args.to_query}"
+    end
+
     # Target names iNat does not know are left out of the search rather
     # than guessed at, so a project none of whose names resolve searches
     # for every fungus in its area and dates. That is a count worth
