@@ -114,9 +114,12 @@ module Views::Controllers::Projects
       end
     end
 
+    # Fetched on every open: a copy left on the page from an earlier
+    # open would show a stale count.
     def render_toggle(name, target, modal_id)
       Button(type: :modal, name: name, target: target,
-             modal_id: modal_id)
+             modal_id: modal_id,
+             data: { modal_toggle_always_fresh_value: true })
     end
 
     # What a project admin turning it off has to decide about.
