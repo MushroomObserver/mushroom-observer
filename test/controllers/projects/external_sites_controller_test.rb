@@ -431,6 +431,57 @@ module Projects
                            args: [project_site])
     end
 
+    # The page drawn right after a save can miss the broadcast of the
+    # count the save queued, so while it is pending the region asks for
+    # itself again once the page has loaded.
+    def test_a_pending_count_fetches_the_region_after_the_page_loads
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop")
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(
+        "turbo-frame#project_site_candidates[src=?]",
+        candidates_project_external_sites_path(project_id: @project.id)
+      )
+      assert_select("#project_site_candidates p",
+                    text: :project_auto_import_counting.t.as_displayed)
+    end
+
+    def test_an_answered_count_draws_the_region_in_place
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop").
+        record_candidate_count(48)
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("div#project_site_candidates")
+      assert_select("turbo-frame#project_site_candidates", count: 0)
+    end
+
+    # What the frame gets back: the region as stored now, with no src,
+    # so it does not ask again.
+    def test_the_region_alone_shows_the_stored_count
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop").
+        record_candidate_count(1547)
+      make_admin("dick")
+      get(:candidates, params: { project_id: @project.id })
+
+      assert_response(:success)
+      assert_select("turbo-frame#project_site_candidates:not([src])")
+      assert_select("#project_site_candidates p",
+                    text: :project_sites_candidates.t(count: 1547).as_displayed)
+    end
+
+    def test_the_region_alone_is_for_project_admins
+      create_project_site(remote_project_id: "303327")
+      login("katrina")
+      get(:candidates, params: { project_id: @project.id })
+
+      assert_redirected_to(project_path(@project.id))
+    end
+
     def test_create_rejects_a_value_naming_no_inat_project
       stub_project_lookup("projects/nope", [])
       stub_project_lookup("projects?q=nope&per_page=10", [])

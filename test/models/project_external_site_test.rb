@@ -28,6 +28,24 @@ class ProjectExternalSiteTest < UnitTestCase
     assert(duplicate.errors[:external_site_id].any?)
   end
 
+  # A row just saved with no count yet is waiting on the count its
+  # save queued; one answered, or saved a while ago, is not.
+  def test_a_count_is_pending_just_after_a_save
+    row = new_site(remote_project_id: "169620")
+    assert_not(row.candidate_count_pending?, "An unsaved row has no job")
+
+    row.save!
+    assert(row.candidate_count_pending?)
+
+    row.record_candidate_count(12)
+    assert_not(row.candidate_count_pending?)
+
+    row.update_columns(candidate_count: nil, candidate_count_checked_at: nil,
+                       updated_at: 2.minutes.ago)
+    assert_not(row.candidate_count_pending?,
+               "A count that did not land stops being pending")
+  end
+
   def test_same_site_for_another_project
     new_site(remote_project_id: "169620").save!
     other = ProjectExternalSite.new(project: projects(:bolete_project),

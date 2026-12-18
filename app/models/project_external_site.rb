@@ -92,6 +92,17 @@ class ProjectExternalSite < AbstractModel
     project.alerting? || importing?
   end
 
+  # Saved a moment ago and not answered yet: the count the save queued
+  # is still asking iNat. A count that does not land stops counting as
+  # pending once the window passes, so the page goes back to saying
+  # the number is unconfirmed.
+  COUNT_PENDING_FOR = 1.minute
+
+  def candidate_count_pending?
+    persisted? && candidate_count_checked_at.nil? &&
+      updated_at.present? && updated_at > COUNT_PENDING_FOR.ago
+  end
+
   # iNat serves a project's page by id as well as by slug, so the id MO
   # stores is enough to link to it.
   def remote_url

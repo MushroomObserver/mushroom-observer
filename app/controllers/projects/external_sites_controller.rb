@@ -7,6 +7,8 @@
 #  create::  first save, which is what brings the row into being
 #  update::  later saves
 #  look_up:: looks up the project's targets on iNat
+#  candidates:: the count region alone, for a page drawn while a count
+#               was pending
 #
 #  Site admins only, which is how the issue's rollout gate is expressed:
 #  a site admin creating the row is the approval, so there is no
@@ -41,6 +43,17 @@ module Projects
 
       @site.assign_attributes(site_params)
       save_site
+    end
+
+    # The count region alone, as stored now, for a page drawn while a
+    # count was still pending.
+    def candidates
+      return unless find_project!
+
+      render(Views::Controllers::Projects::Candidates.new(
+               candidates: candidates_for_region,
+               project_site: project_sites[inat_site.id], frame: :answer
+             ), layout: false)
     end
 
     # Looks up the project's targets on iNat, so an admin can see
@@ -103,7 +116,8 @@ module Projects
     def render_index_view(status: :ok, **render_opts)
       render(Views::Controllers::Projects::ExternalSites::Index.new(
                project: @project, project_sites: project_sites,
-               sites: sites, candidates: candidates, user: @user
+               sites: sites, candidates: candidates_for_region,
+               user: @user
              ),
              status: status, **render_opts)
     end
@@ -149,7 +163,7 @@ module Projects
     # What the saved configuration would bring in, as stored when
     # iNat last answered. The page asks iNat nothing and starts no
     # lookups.
-    def candidates
+    def candidates_for_region
       Inat::CandidateCount.for(project_site: project_sites[inat_site.id])
     end
 
