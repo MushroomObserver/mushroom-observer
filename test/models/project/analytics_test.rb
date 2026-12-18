@@ -32,14 +32,14 @@ class Project::AnalyticsTest < UnitTestCase
     assert_equal(1, @analytics.collector_count)
     assert_equal(1, @analytics.gps_count)
     assert_equal(1, @analytics.specific_site_count)
-    assert_equal({ @vague => 1 }, @analytics.unspecific_locations)
+    assert_equal([@vague.id], @analytics.unspecific_location_ids)
   end
 
   def test_a_small_location_is_specific
     @vague.update_column(:box_area, 10)
 
     assert_equal(2, @analytics.specific_site_count)
-    assert_empty(@analytics.unspecific_locations)
+    assert_empty(@analytics.unspecific_location_ids)
   end
 
   def test_a_collector_user_counts_as_a_collector

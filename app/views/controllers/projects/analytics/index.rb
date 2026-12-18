@@ -30,8 +30,6 @@ module Views::Controllers::Projects::Analytics
       render_table(:project_analytics_key_data, key_data_rows,
                    headers: [:project_analytics_filled,
                              :project_analytics_empty])
-      render_site_help
-      render_unspecific_locations
       render_table(:project_analytics_slip_fields, slip_field_rows,
                    headers: [:project_analytics_filled,
                              :project_analytics_empty])
@@ -66,33 +64,6 @@ module Views::Controllers::Projects::Analytics
       Link(type: :get, name: count.to_s, target: path)
     end
 
-    def render_site_help
-      p(class: "help-note") do
-        plain(:project_analytics_specific_site_help.l(
-                area: Project::Analytics::SPECIFIC_AREA
-              ))
-      end
-    end
-
-    def render_unspecific_locations
-      locations = @analytics.unspecific_locations
-      return if locations.empty?
-
-      p(class: "mt-3") { plain(:project_analytics_unspecific_locations.l) }
-      ul(id: "unspecific_locations") do
-        locations.each do |location, count|
-          li { render_unspecific_location(location, count) }
-        end
-      end
-    end
-
-    def render_unspecific_location(location, count)
-      Link(type: :get, name: location.display_name,
-           target: obs_path(has_field_slips: true, has_public_lat_lng: false,
-                            locations: { lookup: [location.id] }))
-      plain(": #{count}")
-    end
-
     def overview_rows
       [row(:project_analytics_observations,
            [@analytics.observation_count, obs_path]),
@@ -111,16 +82,30 @@ module Views::Controllers::Projects::Analytics
     end
 
     def key_data_rows
-      total = @analytics.slip_units.size
-      [[:project_analytics_collector, @analytics.collector_count],
-       [:project_analytics_specific_site, @analytics.specific_site_count],
-       [:project_analytics_gps, @analytics.gps_count]].map do |tag, filled|
-        row(tag, [filled], [total - filled])
-      end
+      [filled_row(:project_analytics_collector, @analytics.collector_count,
+                  :has_collector),
+       row(:project_analytics_specific_site, [@analytics.specific_site_count],
+           [unspecific_count, unspecific_path]),
+       filled_row(:project_analytics_gps, @analytics.gps_count, :has_lat_lng)]
     end
 
+    # A slip row whose filled and empty counts are one filter, true and false.
+    def filled_row(tag, filled, filter)
+      row(tag, [filled, slip_obs_path(filter => true)],
+          [slip_total - filled, slip_obs_path(filter => false)])
+    end
+
+    def unspecific_count = slip_total - @analytics.specific_site_count
+
+    def unspecific_path
+      slip_obs_path(has_lat_lng: false,
+                    locations: { lookup: @analytics.unspecific_location_ids })
+    end
+
+    def slip_total = @analytics.slip_units.size
+
     def slip_field_rows
-      total = @analytics.slip_units.size
+      total = slip_total
       @analytics.slip_field_counts.map do |key, filled|
         field = key.to_s
         Row.new(label: field.tr("_", " "),
@@ -137,8 +122,9 @@ module Views::Controllers::Projects::Analytics
       [row(:project_analytics_sequences,
            [sequences, obs_path(has_sequences: true)],
            [total - sequences, obs_path(has_sequences: false)]),
-       row(:project_analytics_fungarium_records, [records],
-           [total - records])]
+       row(:project_analytics_fungarium_records,
+           [records, obs_path(has_herbarium_records: true)],
+           [total - records, obs_path(has_herbarium_records: false)])]
     end
 
     def row(tag, *cells) = Row.new(label: tag.l, cells:)

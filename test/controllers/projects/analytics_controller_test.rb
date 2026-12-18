@@ -29,7 +29,7 @@ module Projects
       assert_select(".table-analytics_slip_fields", count: 0)
     end
 
-    def test_index_links_slip_fields_and_vague_locations
+    def test_index_links_slip_fields_and_key_data
       project = projects(:open_membership_project)
       slip_obs = observations(:owner_accepts_general_questions)
       slip_obs.update_columns(notes: { Substrate: "wood" }, lat: nil,
@@ -42,12 +42,19 @@ module Projects
                     observations_path(project: project.id,
                                       has_field_slips: true,
                                       has_notes_fields: "Substrate"))
+      assert_select(".table-analytics_key_data a[href=?]",
+                    observations_path(project: project.id,
+                                      has_field_slips: true,
+                                      has_collector: false))
       assert_select(
-        "#unspecific_locations a[href=?]",
+        ".table-analytics_key_data a[href=?]",
         observations_path(project: project.id, has_field_slips: true,
-                          has_public_lat_lng: false,
+                          has_lat_lng: false,
                           locations: { lookup: [locations(:burbank).id] })
       )
+      assert_select(".table-analytics_specimens a[href=?]",
+                    observations_path(project: project.id,
+                                      has_herbarium_records: false))
     end
 
     def test_index_without_a_slip_prefix_shows_no_slip_sections

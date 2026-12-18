@@ -54,13 +54,11 @@ class Project::Analytics
     count_slip_units { |obs| specific_site?(obs) }
   end
 
-  # {Location => count} for slip units with no specific site, largest
-  # first: the Locations to fix.
-  def unspecific_locations
-    counts = unspecific_location_counts
-    locations = Location.where(id: counts.keys).index_by(&:id)
-    counts.sort_by { |_, n| -n }.
-      filter_map { |id, n| [locations[id], n] if locations[id] }.to_h
+  # Locations of the slip units with no specific site.
+  def unspecific_location_ids
+    slip_units.
+      reject { |unit| unit.observations.any? { |obs| specific_site?(obs) } }.
+      flat_map { |unit| unit.observations.map(&:location_id) }.uniq.compact
   end
 
   # {notes key => slip units with it filled}, for every key any slip
@@ -92,12 +90,6 @@ class Project::Analytics
   def unit_slips
     @unit_slips ||= Occurrence.where(id: rows.filter_map(&:occurrence_id).uniq).
                     pluck(:id, :field_slip_id).to_h
-  end
-
-  def unspecific_location_counts
-    slip_units.
-      reject { |unit| unit.observations.any? { |obs| specific_site?(obs) } }.
-      flat_map { |unit| unit.observations.map(&:location_id).uniq }.tally
   end
 
   def unit_keys(unit)

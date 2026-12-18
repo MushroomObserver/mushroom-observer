@@ -164,6 +164,15 @@ class Query::ObservationsTest < UnitTestCase
                  :Observation, notes_has: "Growing")
   end
 
+  def test_observation_has_collector_lat_lng_and_herbarium_records
+    assert_query(Observation.has_collector.order_by_default,
+                 :Observation, has_collector: true)
+    assert_query(Observation.has_lat_lng(false).order_by_default,
+                 :Observation, has_lat_lng: false)
+    assert_query(Observation.has_herbarium_records.order_by_default,
+                 :Observation, has_herbarium_records: true)
+  end
+
   def test_observation_lacks_notes_fields
     assert_query(
       Observation.lacks_notes_fields(%w[substrate cap]).order_by_default,

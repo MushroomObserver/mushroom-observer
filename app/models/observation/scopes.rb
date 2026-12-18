@@ -325,6 +325,20 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       end
     }
 
+    # Hidden coordinates count: this says whether there are any, not what
+    # they are.
+    scope :has_lat_lng, lambda { |bool = true|
+      presence_condition(Observation[:lat], bool:)
+    }
+
+    # A collector named in the collector field or as a collector user.
+    scope :has_collector, lambda { |bool = true|
+      named = Observation[:collector].not_eq(nil).
+              and(Observation[:collector].not_eq("")).
+              or(Observation[:collector_user_id].not_eq(nil))
+      bool.to_s.to_boolean ? where(named) : where.not(named)
+    }
+
     scope :has_location, lambda { |bool = true|
       presence_condition(Observation[:location_id], bool:)
     }
@@ -599,6 +613,10 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
           )
         )
       end
+    }
+
+    scope :has_herbarium_records, lambda { |bool = true|
+      joined_relation_condition(:observation_herbarium_records, bool:)
     }
 
     scope :has_sequences, lambda { |bool = true|

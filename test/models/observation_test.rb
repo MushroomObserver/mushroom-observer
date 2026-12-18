@@ -2047,6 +2047,36 @@ class ObservationTest < UnitTestCase
     assert_not_includes(Observation.has_notes_fields("Wet_fresh"), obs)
   end
 
+  def test_scope_has_collector
+    named = Observation.create!(user: rolf, collector: "Rolf")
+    as_user = Observation.create!(user: rolf, collector_user_id: mary.id)
+    blank = Observation.create!(user: rolf)
+    blank.update_columns(collector: "", collector_user_id: nil)
+
+    assert_includes(Observation.has_collector, named)
+    assert_includes(Observation.has_collector(true), as_user)
+    assert_not_includes(Observation.has_collector, blank)
+    assert_includes(Observation.has_collector(false), blank)
+    assert_not_includes(Observation.has_collector(false), named)
+  end
+
+  def test_scope_has_lat_lng_counts_hidden_coordinates
+    hidden = Observation.create!(user: rolf, lat: 45, lng: -120,
+                                 gps_hidden: true)
+    none = Observation.create!(user: rolf)
+
+    assert_includes(Observation.has_lat_lng, hidden)
+    assert_not_includes(Observation.has_lat_lng, none)
+    assert_includes(Observation.has_lat_lng(false), none)
+  end
+
+  def test_scope_has_herbarium_records
+    with = herbarium_records(:interesting_unknown).observations.first
+
+    assert_includes(Observation.has_herbarium_records, with)
+    assert_not_includes(Observation.has_herbarium_records(false), with)
+  end
+
   def test_scope_lacks_notes_fields
     with_both = Observation.create!(notes: { Substrate: "wood", Habit: "x" },
                                     user: rolf)
