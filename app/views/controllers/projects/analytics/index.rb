@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# The Project Analytics tab: tables of Occurrence counts, each count
-# linking to the Observation index filtered to the Observations behind
-# it, where a filter can express it.
+# The Project Analytics tab: tables of counts, each linking to the
+# Observation index filtered to the Observations behind it, where a
+# filter can express it.
 module Views::Controllers::Projects::Analytics
   class Index < Views::FullPageBase
     prop :project, ::Project
@@ -17,10 +17,10 @@ module Views::Controllers::Projects::Analytics
       add_project_banner(@project)
 
       render_table(:project_analytics_overview, overview_rows)
-      render_slip_sections if @analytics.slip_units.any?
       render_table(:project_analytics_specimens, specimen_rows,
                    headers: [:project_analytics_with,
                              :project_analytics_without])
+      render_slip_sections if @project.field_slip_prefix.present?
     end
 
     private
@@ -96,25 +96,18 @@ module Views::Controllers::Projects::Analytics
     def overview_rows
       [row(:project_analytics_observations,
            [@analytics.observation_count, obs_path]),
-       row(:project_analytics_occurrences, [@analytics.unit_count]),
+       row(:project_analytics_duplicates,
+           [@analytics.duplicate_count, obs_path(has_occurrence: true)]),
        row(:project_analytics_excluded,
            [@analytics.excluded_count,
             observations_path(project_excluded: @project.id)])]
     end
 
     def slip_rows
-      [row(:project_analytics_on_slip,
+      [row(:project_analytics_slips_recorded,
            [@analytics.slip_units.size, obs_path(has_field_slips: true)]),
-       row(:project_analytics_occurrence_without_slip,
-           [@analytics.occurrence_without_slip_count,
-            obs_path(has_occurrence: true, has_field_slips: false)]),
-       row(:project_analytics_no_occurrence,
-           [@analytics.no_occurrence_count,
-            obs_path(has_occurrence: false, has_field_slips: false)]),
-       row(:project_analytics_slips_without_read,
-           [@analytics.slips_without_read_count]),
-       row(:project_analytics_slips_blank_collector,
-           [@analytics.slips_with_blank_collector_count])]
+       row(:project_analytics_without_slips,
+           [@analytics.without_slip_count, obs_path(has_field_slips: false)])]
     end
 
     def key_data_rows
@@ -138,7 +131,7 @@ module Views::Controllers::Projects::Analytics
     end
 
     def specimen_rows
-      total = @analytics.unit_count
+      total = @analytics.observation_count
       sequences = @analytics.sequence_count
       records = @analytics.fungarium_record_count
       [row(:project_analytics_sequences,

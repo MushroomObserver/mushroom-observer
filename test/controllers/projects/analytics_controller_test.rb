@@ -16,7 +16,8 @@ module Projects
                     project_analytics_path(project_id: project.id))
       assert_select(".table-analytics_overview a[href=?]",
                     observations_path(project: project.id),
-                    text: project.observations.count.to_s)
+                    text: Project::Analytics.new(project).
+                          observation_count.to_s)
       assert_select(".table-analytics_slips a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true))
@@ -49,13 +50,14 @@ module Projects
       )
     end
 
-    def test_index_without_slips_shows_no_slip_sections
-      project = projects(:bolete_project)
+    def test_index_without_a_slip_prefix_shows_no_slip_sections
+      project = projects(:lone_wolf_project)
       login
       get(:index, params: { project_id: project.id })
 
       assert_response(:success)
       assert_select(".table-analytics_overview")
+      assert_select(".table-analytics_specimens")
       assert_select(".table-analytics_slips", count: 0)
       assert_select(".table-analytics_key_data", count: 0)
     end

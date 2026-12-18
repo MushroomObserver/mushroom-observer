@@ -2812,16 +2812,13 @@
   project_analytics: Analytics
   project_analytics_overview: Overview
   project_analytics_observations: Observations
-  project_analytics_occurrences: Occurrences (an Observation in no Occurrence counts as one)
+  project_analytics_duplicates: Duplicate Observations
   project_analytics_excluded: Excluded Observations
   project_analytics_slips: Field Slips
-  project_analytics_on_slip: On a field slip
-  project_analytics_occurrence_without_slip: Several Observations in an Occurrence with no field slip
-  project_analytics_no_occurrence: A single Observation with no field slip
-  project_analytics_slips_without_read: Field slips whose photos have no stored read
-  project_analytics_slips_blank_collector: Field slips whose stored read has an empty Collector box
-  project_analytics_key_data: Key data, for Occurrences on a field slip
-  project_analytics_slip_fields: Other slip fields, for Occurrences on a field slip
+  project_analytics_slips_recorded: Field Slips Recorded
+  project_analytics_without_slips: Observations without Field Slips
+  project_analytics_key_data: Key data, for Observations with Field Slips
+  project_analytics_slip_fields: Other slip fields, for Observations with Field Slips
   project_analytics_field: Field
   project_analytics_filled: Filled
   project_analytics_empty: Empty
@@ -2829,7 +2826,7 @@
   project_analytics_specific_site: Specific site
   project_analytics_specific_site_help: GPS, a Location naming a county, or a Location smaller than [area] km².
   project_analytics_gps: GPS
-  project_analytics_unspecific_locations: "Locations of the Occurrences with no specific site:"
+  project_analytics_unspecific_locations: "Locations of the Observations with no specific site:"
   project_analytics_specimens: Sequences and Fungarium Records
   project_analytics_sequences: DNA Sequences
   project_analytics_fungarium_records: Fungarium Records
