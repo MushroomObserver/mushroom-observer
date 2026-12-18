@@ -6,9 +6,11 @@ class Tab::Project::Updates < Tab::Base
     @project = project
   end
 
+  # Both kinds of row the page lists: what is waiting to be added,
+  # and what arrived unattended and has had nobody look at it
+  # (#5853).
   def title
-    "#{@project.new_candidate_observations_count} " \
-      "#{:project_updates_title.l}"
+    "#{@project.review_queue_observations_count} #{:project_updates_title.l}"
   end
 
   def path

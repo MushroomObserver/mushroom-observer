@@ -30,10 +30,14 @@ class InatTargetLookupJob < ApplicationJob
                      duration: 1.hour, on_conflict: :discard)
 
   # Queues the job when the project has iNat alerts or imports on.
+  # A configured row wants its targets looked up: the count rests
+  # on them, and the count is what decides whether it imports, so
+  # importing cannot be the gate (#5853). Saving a source and
+  # pressing Count Imports are the two ways in.
   def self.look_up_later(project)
     site = project.project_external_sites.
            find_by(external_site: ExternalSite.inaturalist)
-    return unless site&.acting?
+    return unless site&.configured?
 
     perform_later(project)
   end
@@ -89,7 +93,7 @@ class InatTargetLookupJob < ApplicationJob
       Views::Controllers::Projects::Candidates::REGION_ID,
       Views::Controllers::Projects::Candidates.new(
         candidates: Inat::CandidateCount.for(project_site: site),
-        import_limit: site.import_limit
+        project_site: site
       )
     )
     Turbo::StreamsChannel.broadcast_remove_to(
@@ -103,7 +107,7 @@ class InatTargetLookupJob < ApplicationJob
     site = ExternalSite.inaturalist
     @project.project_external_sites.find_by(external_site: site) ||
       @project.project_external_sites.new(
-        external_site: site, use_constraints: @project.constraints?
+        external_site: site
       )
   end
 

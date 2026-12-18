@@ -20,7 +20,7 @@ class Inat
 
     def params
       params = {}
-      params.merge!(@mapper.params) if @project_site.use_constraints?
+      params.merge!(@mapper.params)
       if @project_site.remote_project_id.present?
         params[:project_id] = @project_site.remote_project_id
       end
@@ -48,7 +48,6 @@ class Inat
     # reading and an import worth refusing, which is why this is asked
     # separately from the params.
     def targets_resolved?
-      return true unless @project_site.use_constraints?
       return true unless @project_site.project.target_names_present?
 
       @mapper.target_taxon_ids.any?
@@ -63,11 +62,11 @@ class Inat
     # The targets this search follows, which are none when it does not
     # follow the project's constraints.
     def targets_to_look_up
-      @project_site.use_constraints? ? @mapper.target_count : 0
+      @mapper.target_count
     end
 
     def targets_looked_up
-      @project_site.use_constraints? ? @mapper.looked_up_count : 0
+      @mapper.looked_up_count
     end
 
     def unresolved_names

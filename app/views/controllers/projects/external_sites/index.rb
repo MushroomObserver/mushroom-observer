@@ -52,22 +52,16 @@ module Views::Controllers::Projects::ExternalSites
         return p { :project_sites_imports_not_implemented.t(site: site.name) }
       end
 
-      render(Form.new(project_site, project: @project,
-                                    candidates: @candidates))
-      render_look_up_button
+      render(Form.new(project_site, project: @project))
+      render_candidates_region(project_site)
     end
 
-    # Below the settings form, not in it:
-    # (The button is a form; a form nested in another breaks the outer one.)
-    def render_look_up_button
-      return unless @candidates.incomplete?
-
-      div(class: "mt-3", id: InatTargetLookupJob::LOOK_UP_BUTTON_ID) do
-        Button(type: :post, name: :project_sites_look_up_targets.l,
-               target: look_up_project_external_sites_path(
-                 project_id: @project.id
-               ))
-      end
+    # The count, and the buttons that answer to it, in one region a
+    # landing count replaces whole.
+    def render_candidates_region(project_site)
+      render(Views::Controllers::Projects::Candidates.new(
+               candidates: @candidates, project_site: project_site
+             ))
     end
   end
 end

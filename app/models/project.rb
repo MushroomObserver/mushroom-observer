@@ -115,6 +115,10 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
       where.not(alert_recipient_ids: [nil, [], ""])
   }
 
+  # Projects that take in matching observations without being asked,
+  # which project admins set on the Review tab (#5853).
+  scope :adding_automatically, -> { where(add_automatically: true) }
+
   # What the project already holds from an external site (#5416): how
   # many of its observations carry a link to that site, and how many
   # of those MO imported from there rather than someone linking by
@@ -525,8 +529,11 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
   # Add observation (and its owner's images) to this project if not
   # already done so. If the observation was excluded, remove it from the
   # excluded list. Saves it.
-  def add_observation(obs)
-    bulk_add_observations([obs.id])
+  # `unreviewed:` says a coordinator has yet to look at this: true for
+  # anything automatic, false for a person adding an observation or a
+  # field slip code attaching one (#5853).
+  def add_observation(obs, unreviewed: false)
+    bulk_add_observations([obs.id], unreviewed: unreviewed)
   end
 
   # Bulk variant of add_observation, in set-based SQL. Idempotent, and
@@ -536,7 +543,7 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
   # form and DetectFieldSlipQRJob), so the pluck is only a shortcut: the
   # unique indexes make insert_all skip the other writer's row, via
   # MySQL's ON DUPLICATE KEY (`unique_by:` is unsupported there).
-  def bulk_add_observations(obs_ids)
+  def bulk_add_observations(obs_ids, unreviewed: false)
     obs_ids = Array(obs_ids).map(&:to_i).uniq
     return 0 if obs_ids.empty?
 
@@ -545,7 +552,7 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
                   pluck(:observation_id)
     return 0 if new_obs_ids.empty?
 
-    insert_project_observations(new_obs_ids)
+    insert_project_observations(new_obs_ids, unreviewed: unreviewed)
     insert_project_images(owner_image_ids(new_obs_ids))
     observations.reset
     invalidate_visible_observations_cache!
@@ -553,8 +560,10 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
     new_obs_ids.size
   end
 
-  def insert_project_observations(obs_ids)
-    rows = obs_ids.map { |obs_id| { project_id: id, observation_id: obs_id } }
+  def insert_project_observations(obs_ids, unreviewed: false)
+    rows = obs_ids.map do |obs_id|
+      { project_id: id, observation_id: obs_id, unreviewed: unreviewed }
+    end
     ProjectObservation.insert_all(rows)
   end
 
@@ -600,6 +609,21 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
 
   # Exclude observation from this project's Updates tab candidate list.
   # If currently in the project, remove it first.
+  # A coordinator has looked at what arrived unattended, so it
+  # leaves the review queue (#5853).
+  def mark_observation_reviewed(obs)
+    mark_reviewed([obs.id])
+  end
+
+  # Returns how many rows this settled.
+  def mark_reviewed(obs_ids)
+    ids = Array(obs_ids).map(&:to_i).uniq
+    return 0 if ids.empty?
+
+    project_observations.where(observation_id: ids, unreviewed: true).
+      update_all(unreviewed: false)
+  end
+
   def exclude_observation(obs)
     remove_observation(obs)
     return if excluded_observations.include?(obs)
@@ -797,6 +821,16 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
   end
 
   delegate :count, to: :new_candidate_observations,
+                   prefix: true, allow_nil: false
+
+  # What the review page lists: candidates waiting to be added,
+  # and members nobody has looked at (#5853). The number on the
+  # tab counts both.
+  def review_queue_observations
+    Observation.project_review_queue(self)
+  end
+
+  delegate :count, to: :review_queue_observations,
                    prefix: true, allow_nil: false
 
   def self.find_by_title_with_wildcards(str)

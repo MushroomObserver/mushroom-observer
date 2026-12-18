@@ -23,8 +23,7 @@ module Projects
     # anyone opens its External Sites page.
     def test_create_queues_inat_lookups
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, use_constraints: true,
-                                  importing: true,
+      ProjectExternalSite.create!(project: project, importing: true,
                                   external_site: external_sites(:inaturalist))
       login("rolf")
 

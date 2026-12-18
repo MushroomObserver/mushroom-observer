@@ -73,7 +73,7 @@ class Inat::AlertScannerTest < UnitTestCase
   def alerting_row(recipients: [@recipient], **args)
     @project.update!(alert_recipient_ids: recipients.map(&:id))
     ProjectExternalSite.create!(project: @project, external_site: @site,
-                                use_constraints: true, **args)
+                                **args)
   end
 
   def identified_at(time)

@@ -279,6 +279,22 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # action that made it finishes (#5721).
   after_create_commit lambda { |obs|
     ProjectAlert::Collector.touch(obs, obs, created: true)
+    ProjectAlert::Collector.consider_for_adding(obs)
+  }
+
+  # What decides whether a project matches an Observation: its name,
+  # its date, and where it is. See Observation::Scopes'
+  # project_candidates.
+  MATCHING_ATTRIBUTES = %w[name_id when location_id lat lng].freeze
+
+  # An edit that brings an Observation into what a project matches
+  # offers it the same way a new one does, to a project adding
+  # automatically. The digests hear nothing: an edit is not an
+  # arrival (#5853).
+  after_update_commit lambda { |obs|
+    next unless obs.saved_changes.keys.intersect?(MATCHING_ATTRIBUTES)
+
+    ProjectAlert::Collector.consider_for_adding(obs)
   }
 
   # Automatically (but silently) log destruction.

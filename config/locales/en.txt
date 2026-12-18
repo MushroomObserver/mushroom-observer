@@ -2824,36 +2824,53 @@
   project_sites_title: External Sites
   project_sites_tab: External Sites
   project_sites_holdings: "[linked] of this project's [observations] observations are linked to [site], [imported] of them imported by Mushroom Observer."
+  project_sites_imports_disabled: "Imports disabled since the count would exceed [cap] imports for this project"
   project_sites_imports_not_implemented: "[site] imports not yet implemented."
   project_sites_remote_project: iNat project
   project_sites_remote_project_help: An iNat project url, name, or id. Give its name, the number in its address, the address of its page, or the address of an observation search naming it. Mushroom Observer stores the id, and refuses a value naming more than one project.
   project_sites_clear_remote_project: Clear this project
   project_sites_candidates: "[count] observations on iNat match this project's saved settings and are not yet imported."
-  project_sites_unbounded: Too many observations to import. Give an iNat project, or follow this project's constraints.
-  project_sites_over_limit: "That is more than this project's import limit of [limit]."
+  project_sites_unbounded: Too many observations to import. Give an iNat project or add project constraints.
   project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
-  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
+  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search:"
   project_sites_count_checked: "Count last confirmed with iNat [time]."
   project_sites_count_never_checked: Count not yet confirmed with iNat.
   project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"
   project_sites_look_up_targets: Look up targets on iNat
   project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
-  project_sites_no_constraints: No project constraints. Add target names, locations, or dates to enable.
-  project_sites_use_constraints: Follow this project's constraints
-  project_sites_use_constraints_help: A project's constraints are its target names, its target locations, the area of its location, and its dates. Whichever of those the project sets are applied; a project that sets none constrains nothing.
-  project_sites_importing: Enable imports
-  project_sites_importing_help: Observations matching the settings above may be imported into this project. A project admin brings them in from the project's Update page.
-  project_sites_auto_import: Import automatically
-  project_sites_auto_import_help: Mushroom Observer checks these settings every few minutes and imports what it finds, with nobody starting it. Leave this off to import by hand first and see what arrives.
-  project_sites_import_limit: Import limit
-  project_sites_import_limit_help: The most observations Mushroom Observer will ever import into this project.
+  project_site_over_import_cap: "Enabling imports would bring this project to [total] observations from iNaturalist, past the [cap] Mushroom Observer will import into one project. Narrow this project's constraints, or point it at a smaller iNaturalist project, first."
+  project_review_add_automatically: Automatically add matching MO observations
+  project_review_add_automatically_help: An MO observation matching this project joins it automatically as soon as it is posted. It arrives unreviewed.
   project_site_updated: External site settings saved.
   project_site_duplicate_site: This project already has settings for that site.
   project_site_needs_a_source: Give an iNaturalist project or use this project's constraints before turning importing on.
-  project_site_auto_needs_importing: Enable imports before turning automatic importing on.
+  project_site_auto_needs_importing: Automatic importing needs a known count under the import limit.
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
-  project_import_start: "iNat Update"
+  project_import_start: "iNat Import"
+  project_auto_import_on_title: Turn automatic importing on
+  project_auto_import_off_title: Turn automatic importing off
+  project_auto_import_turn_on: Turn automatic importing on
+  project_auto_import_turn_off: Turn automatic importing off
+  project_auto_import_counting: Asking iNaturalist how many are waiting...
+  project_auto_import_warning: Mushroom Observer will automatically import the iNaturalist observations matching this project every few minutes. They arrive unreviewed.
+  project_auto_import_arriving: "[count] observations come in on the first run."
+  project_auto_import_later_runs: "The other [count] follow on later runs, a few minutes apart."
+  project_auto_import_explanation: Each run asks how many are waiting first, and stops importing for this project if the number would carry it past the import limit.
+  project_auto_import_over_cap: "That would bring this project to [total] imported observations, past the limit of [cap]. Narrow what this project covers, or import by hand."
+  project_auto_import_turned_on: Automatic importing is on. The first import has started.
+  project_auto_import_turned_off: Automatic importing is off.
+  project_auto_import_stopping: The import stops after the observation it is on.
+  project_auto_import_off_explanation: Mushroom Observer stops importing the iNaturalist observations matching this project. What it has already imported stays.
+  project_auto_import_running: "An import is running now and has brought in [count] so far."
+  project_auto_import_off_and_stop: Turn it off and stop the import
+  project_auto_import_off_and_finish: Turn it off and let the import finish
+  project_auto_import_off_confirm: Turn off
+  project_auto_import_on_confirm: Turn on
+  project_auto_import_on_state: Automatic importing is on.
+  project_auto_import_on_state_running: "Automatic importing is on. An import is running now, [count] brought in so far."
+  project_auto_import_off_state: Automatic importing is off.
+  project_sites_no_inat_row: This project has no iNaturalist settings yet.
   project_site_inat_project_unknown: "'[project]' does not name an iNat project."
   project_site_inat_project_ambiguous: "'[project]' names more than one iNat project. Use its id or the address of its page instead."
 
@@ -2878,14 +2895,18 @@
   project_locations_not_targets: Locations not marked as targets
 
   # Project Updates Tab
-  project_updates_title: Update
-  project_updates_count: "[count] matching observations"
+  project_updates_title: Unreviewed
+  project_updates_count: "[count] observations to be reviewed"
   project_updates_excluded_count: "[count] excluded observations"
   project_updates_show_excluded: Show Excluded
   project_updates_add_all: Add All
+  project_updates_review_all: Mark All Reviewed
+  project_updates_reviewed: Reviewed
+  project_updates_confirm_review_all: Mark every observation on this list as looked at?
+  project_updates_reviewed_all: "[count] observations marked as looked at."
   project_updates_confirm_add_all: Add all matching observations to this project?
   project_updates_added_all: "Added [count] observations to this project."
-  project_updates_refresh_count: Refresh Count
+  project_updates_refresh_count: Count Imports
   project_updates_count_refreshing: Asking iNat for the count. The number updates when it answers.
   project_updates_inat_search: See them on iNaturalist
 

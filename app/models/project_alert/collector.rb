@@ -45,6 +45,7 @@ class ProjectAlert
       begin
         result = yield
         mail ? current.deliver : current.record_all
+        current.add_to_automatic_projects
         result
       ensure
         Thread.current[KEY] = nil
@@ -68,8 +69,20 @@ class ProjectAlert
       current&.touch_edits(observation, edits)
     end
 
+    # An edit can move an Observation into what a project matches,
+    # which for a project adding automatically is the same arrival as
+    # a new Observation. It says nothing to the digests, which speak
+    # for what someone did rather than for what a record now reads
+    # (#5853).
+    def self.consider_for_adding(observation)
+      return if ProjectAlert.suppressed?
+
+      current&.consider_for_adding(observation)
+    end
+
     def initialize
       @touched = {}
+      @considered = {}
       @namings = Hash.new { |hash, key| hash[key] = [] }
       @provisional = {}
       @edits = Hash.new { |hash, key| hash[key] = [] }
@@ -89,6 +102,14 @@ class ProjectAlert
                                                              target)]
     end
 
+    # For the adding half of the flush only: see
+    # `self.consider_for_adding`.
+    def consider_for_adding(observation)
+      return unless observation
+
+      @considered[observation.id] = observation
+    end
+
     # An observation touched only by edits has no target: no record
     # arrived to name as the reason.
     def touch_edits(observation, edits)
@@ -105,6 +126,15 @@ class ProjectAlert
 
     def deliver
       ProjectAlert.deliver_digests(record_all)
+    end
+
+    # A project that takes in what matches it without being asked
+    # does that here, so an Observation joins as soon as the
+    # action that made it finishes (#5853). Only arrivals count: a
+    # Comment or Naming on an older Observation is activity for the
+    # digests, not a reason to take it in.
+    def add_to_automatic_projects
+      Project::AutoAdder.add(@considered.values)
     end
 
     private
