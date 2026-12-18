@@ -2,33 +2,78 @@
 
 # Renders one field-slip's details: project line, observation details
 # (date / collector / location / notes / id / id_by / other_codes),
-# creator line, and a `Components::Grid::Box` grid of every
-# observation attached via the field-slip's occurrence. Used by the
-# field-slip `Show` action template and by the index page's
-# `ObjectRow` (one entry per slip).
+# creator line, and a single observation box for the occurrence's
+# primary observation -- the box's "See matching observations" link
+# covers the rest of the occurrence's members. Two columns via
+# :opposed_columns -- details on the left, the observation box on the
+# right.
 #
-# The `:prepend` slot is the index-page's per-row heading (an `<h4>`
-# with `#{:field_slip_code.l}: <CODE>`); `Show` passes nothing.
+# Used by the field-slip `Show` action template and by the index
+# page's `ObjectRow` (one entry per slip). The `:prepend` slot is the
+# index-page's per-row heading (an `<h4>` with
+# `#{:field_slip_code.l}: <CODE>`); `Show` passes nothing.
 module Views::Controllers::FieldSlips
   class FieldSlipPanel < Views::Base
     prop :field_slip, ::FieldSlip
     prop :prepend, _Nilable(String), default: nil
+    # `Show` renders this standalone and wants the details column
+    # padded; `Index` renders it inside a ListGroup whose item
+    # padding already does that. The observation column is unpadded
+    # either way.
+    prop :content_padded, _Boolean, default: false
+    # `Show` wants the page's `Views::Layouts::ObjectFooter` inside
+    # the details column; `Index` renders one panel per slip and has
+    # no per-row footer.
+    prop :render_footer, _Boolean, default: false
 
     def view_template
       div(id: "field_slip_#{@field_slip.id}") do
-        div(class: "mb-4") do
-          trusted_html(@prepend) if @prepend
-          render_project_line
-          br
-          render_observation_details if observation
-          br
-          render_creator_line if @field_slip.user
+        Row do
+          render_details_column
+          render_observation_column
         end
-        render_observations_section
       end
     end
 
     private
+
+    # `left_column_class_for`/`right_column_class_for` live on
+    # `Views::FullPageBase::LayoutClasses`, mixed into full-page
+    # views only -- this is a sub-view (`Views::Base`), so it reads
+    # the named pair straight from the shared constant instead.
+    def opposed_column_classes
+      Views::FullPageBase::LayoutClasses::COLUMN_PAIRS[:opposed_columns].call
+    end
+
+    def render_details_column
+      Column(class: opposed_column_classes.first) do
+        if @content_padded
+          ContentPadded { render_details_with_footer }
+        else
+          render_details_with_footer
+        end
+      end
+    end
+
+    def render_details_with_footer
+      render_details
+      render_object_footer if @render_footer
+    end
+
+    def render_object_footer
+      render(Views::Layouts::ObjectFooter.new(
+               user: current_user, obj: @field_slip, no_wrap: true
+             ))
+    end
+
+    def render_details
+      trusted_html(@prepend) if @prepend
+      ul(class: "list-unstyled") do
+        li { render_project_line }
+        render_observation_details if observation
+        li { render_creator_line } if @field_slip.user
+      end
+    end
 
     def observation
       @field_slip.observation
@@ -46,8 +91,10 @@ module Views::Controllers::FieldSlips
     def render_observation_details
       obs = observation
       render_observation_top_lines(obs)
-      strong { trusted_html(append_colon(:notes.ti)) }
-      render_notes_block
+      li do
+        strong { trusted_html(append_colon(:notes.ti)) }
+        render_notes_block
+      end
       render_observation_id_lines(obs)
     end
 
@@ -78,15 +125,16 @@ module Views::Controllers::FieldSlips
       labeled(:field_slip_other_codes.t) { trusted_html(obs.other_codes.tl) }
     end
 
-    # Emits `<strong>Label: </strong>` + the block's content + `<br>`.
+    # Emits `<li><strong>Label: </strong>` + the block's content.
     # A Symbol is title-cased (most of these tags are lowercase prose:
     # `date`, `location`, `collector`). Already-cased tags -- `ID By`,
     # `Other Codes` -- must come in pre-resolved as Strings, because
     # `.ti` would flatten them to "ID by" / "Other codes".
     def labeled(key)
-      strong { trusted_html(append_colon(key.is_a?(Symbol) ? key.ti : key)) }
-      yield
-      br
+      li do
+        strong { trusted_html(append_colon(key.is_a?(Symbol) ? key.ti : key)) }
+        yield
+      end
     end
 
     def render_location_link(obs)
@@ -95,13 +143,14 @@ module Views::Controllers::FieldSlips
     end
 
     def render_notes_block
-      div(class: "ml-3 mb-2") do
+      ul(class: "list-unstyled ml-3 mb-2") do
         @field_slip.notes_fields.each do |field|
           next if field.value.blank?
 
-          strong { trusted_html(append_colon(field.label)) }
-          trusted_html(field.value.tl)
-          br
+          li do
+            strong { trusted_html(append_colon(field.label)) }
+            trusted_html(field.value.tl)
+          end
         end
       end
     end
@@ -110,33 +159,28 @@ module Views::Controllers::FieldSlips
       usr = @field_slip.user
       strong { trusted_html(append_colon(:field_slip_creator.t)) }
       Link(type: :user, user: usr, name: usr.legal_name)
-      br
     end
 
-    # Reads `@field_slip.observations` without running a query —
-    # the controller eager-loads `occurrence: { observations: [...]}`
-    # at lookup time, so this hits the cached collection. New
-    # callers of `FieldSlipPanel` must preserve that contract.
-    def render_observations_section
-      all_obs = @field_slip.observations.to_a
-      strong { trusted_html(append_colon(:observations.ti)) }
-      if all_obs.any?
-        render_observations_grid(all_obs)
-      else
-        whitespace
-        plain(:field_slip_no_observation.t)
+    def render_observation_column
+      Column(class: opposed_column_classes.last) do
+        render_observation_box
       end
     end
 
-    def render_observations_grid(all_obs)
-      Row(element: :ul, class: "list-unstyled mt-3",
-          data: { controller: "grid-table",
-                  action: "resize@window->grid-table#rearrange" }) do
-        all_obs.each do |obs_item|
-          render(Components::Grid::Box.new(
-                   user: current_user, object: obs_item
-                 ))
-        end
+    # Reads `@field_slip.occurrence.primary_observation` without
+    # running a query -- the controller eager-loads
+    # `occurrence: [:primary_observation, ...]` at lookup time, so
+    # this hits the cached association. New callers of
+    # `FieldSlipPanel` must preserve that contract.
+    def render_observation_box
+      primary = @field_slip.occurrence&.primary_observation
+      return plain(:field_slip_no_observation.t) unless primary
+
+      Row(element: :ul, class: "list-unstyled") do
+        render(Components::Grid::Box.new(
+                 user: current_user, object: primary,
+                 columns: Components::Column.classes_for(xs: 12)
+               ))
       end
     end
   end

@@ -91,14 +91,16 @@ class FieldSlip < AbstractModel
 
   # Eager-load trees for `FieldSlipPanel` / `Components::Grid::Box`.
   # Reuses `Observation.grid_box_includes` so the obs subtree
-  # matches observations#index and collection_numbers#show.
+  # matches observations#index and collection_numbers#show. Both
+  # styles walk `occurrence.primary_observation` -- the panel's box
+  # is just that one observation, not the whole member list.
   def self.show_includes_tree
-    [{ occurrence: { observations: Observation.grid_box_includes } }]
+    [{ occurrence: [:primary_observation,
+                    { observations: Observation.grid_box_includes }] }]
   end
 
-  # Index style: the page renders one panel per slip and also
-  # walks `occurrence.primary_observation`; the panel's `:project`
-  # and `:user` lines need those preloaded too.
+  # Index style: the page renders one panel per slip; the panel's
+  # `:project` and `:user` lines need those preloaded too.
   def self.index_includes_tree
     [{ occurrence: [:primary_observation,
                     { observations: Observation.grid_box_includes }] },
