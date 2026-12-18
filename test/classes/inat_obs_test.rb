@@ -585,6 +585,13 @@ class InatObsTest < UnitTestCase
     assert_empty(mock_observation("evernia").sequences)
   end
 
+  def test_sequences_ignore_placeholder_in_dna_field
+    placeholder = { datatype: "dna", name: "DNA Barcode ITS", value: "N/A" }
+
+    assert_empty(inat_obs_with_fields([placeholder]).sequences,
+                 "A placeholder in a dna field should not be a sequence")
+  end
+
   def test_taxon_importable
     assert(mock_observation("somion_unicolor").taxon_importable?,
            "iNat Fungi observations should be importable")

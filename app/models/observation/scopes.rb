@@ -47,7 +47,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
           ->(phrase) { search_columns(Observation[:notes], phrase) }
 
     scope :has_notes_field,
-          ->(field) { where(Observation[:notes].matches("%:#{field}:%")) }
+          ->(field) { where(notes_field_presence_condition(field)) }
     scope :has_notes_fields, lambda { |fields|
       return if (fields = [fields].flatten).empty?
 
@@ -911,14 +911,10 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       [val, Name.guess_rank(val) || "Genus"]
     end
 
+    # Notes are YAML, which writes a field name bare even when it holds
+    # a quote or a backslash, so the name needs escaping only for LIKE.
     def notes_field_presence_condition(field)
-      field = field.dup
-      pat = if field.gsub!(/(["\\])/) { '\\\1' }
-              "\":#{field}:\""
-            else
-              ":#{field}:"
-            end
-      Observation[:notes].matches("%#{pat}%")
+      Observation[:notes].matches("%:#{sanitize_sql_like(field.to_s)}:%")
     end
 
     def confidence_single_value(value)

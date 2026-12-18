@@ -263,6 +263,13 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   after_update :notify_users_after_change
   after_update :update_occurrence_specimen_cache
   after_update :cleanup_abandoned_occurrence
+  # And about a data field filled in or the location changing (#5878).
+  after_update lambda { |obs|
+    next unless ProjectAlert::Collector.current
+
+    ProjectAlert::Collector.touch_edits(obs,
+                                        ProjectAlert::Edits.of_update(obs))
+  }
   before_destroy :destroy_orphaned_collection_numbers
   before_destroy :notify_species_lists
   after_destroy :destroy_dependents
@@ -271,7 +278,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
   after_create_commit lambda { |obs|
-    ProjectAlert::Collector.touch(obs, obs)
+    ProjectAlert::Collector.touch(obs, obs, created: true)
     ProjectAlert::Collector.consider_for_adding(obs)
   }
 

@@ -54,10 +54,19 @@ class ProjectAlert
 
     # Outside an action -- a console, a test, a callback MO does not
     # wrap -- there is nobody to flush, so the change raises nothing.
-    def self.touch(observation, target, provisional: false)
+    def self.touch(observation, target, provisional: false, created: false)
       return if ProjectAlert.suppressed?
 
-      current&.touch(observation, target, provisional: provisional)
+      current&.touch(observation, target, provisional:, created:)
+    end
+
+    # What else changed on an observation: data fields and location
+    # (`ProjectAlert::Edits`). Reported only to a project that already
+    # knows the observation, as activity on it.
+    def self.touch_edits(observation, edits)
+      return if edits.blank? || ProjectAlert.suppressed?
+
+      current&.touch_edits(observation, edits)
     end
 
     # An edit can move an Observation into what a project matches,
@@ -76,15 +85,18 @@ class ProjectAlert
       @considered = {}
       @namings = Hash.new { |hash, key| hash[key] = [] }
       @provisional = {}
+      @edits = Hash.new { |hash, key| hash[key] = [] }
+      @created = Set.new
     end
 
     # `provisional` says the name arriving is a code waiting to be
     # confirmed, which only the resync knows: the flag lives on
     # iNaturalist, not on the MO Name.
-    def touch(observation, target, provisional: false)
+    def touch(observation, target, provisional: false, created: false)
       return unless observation
 
       @namings[observation.id] << target if target.is_a?(Naming)
+      @created << observation.id if created
       @provisional[observation.id] ||= provisional
       @touched[observation.id] = [observation, better_target(observation,
                                                              target)]
@@ -96,6 +108,15 @@ class ProjectAlert
       return unless observation
 
       @considered[observation.id] = observation
+    end
+
+    # An observation touched only by edits has no target: no record
+    # arrived to name as the reason.
+    def touch_edits(observation, edits)
+      return unless observation
+
+      @edits[observation.id] |= edits
+      @touched[observation.id] ||= [observation, nil]
     end
 
     # The rows this action calls for, written.
@@ -118,10 +139,19 @@ class ProjectAlert
 
     private
 
+    # An observation is often saved again in the action that creates
+    # it, filling in what the first save left out. None of that is an
+    # edit to anything a project knew.
+    def edits_for(observation)
+      return [] if @created.include?(observation.id)
+
+      @edits[observation.id]
+    end
+
     # Keeps the most particular target an action offers.
     def better_target(observation, target)
       held = @touched[observation.id]&.last
-      return target unless held
+      return target unless held && target
 
       [held, target].min_by { |record| TARGET_RANK[record.class.name] || 9 }
     end
@@ -152,8 +182,8 @@ class ProjectAlert
       return nil if left_out?(project, observation)
 
       told = ProjectAlert.last_alert_for(project, observation)
-      return comment_alert(project, observation, target, told) if
-        target.is_a?(Comment)
+      return activity_only(project, observation, target, told) if
+        target.nil? || target.is_a?(Comment)
 
       name_alert(project, observation, target, told)
     end
@@ -177,13 +207,14 @@ class ProjectAlert
 
       ProjectAlert.record_local(project: project, observation: observation,
                                 target: target, target_name: name.text_name,
-                                proposal: { name: name.text_name })
+                                proposal: { name: name.text_name,
+                                            edits: edits_for(observation) })
     end
 
-    # A comment is nothing new: an observation becomes the project's
-    # business by being added to it or reported to it, not by being
-    # talked about.
-    def comment_alert(project, observation, target, told)
+    # A comment or an edit is nothing new: an observation becomes the
+    # project's business by being added to it or reported to it, not by
+    # being talked about or tidied up.
+    def activity_only(project, observation, target, told)
       return activity(project, observation, target, told.target_name) if told
       return nil unless project.observations.exists?(observation.id)
 
@@ -197,7 +228,8 @@ class ProjectAlert
         project: project, observation: observation, target: target,
         target_name: target_name,
         proposal: { name: observation.name&.text_name.to_s,
-                    provisional: @provisional[observation.id] || false }
+                    provisional: @provisional[observation.id] || false,
+                    edits: edits_for(observation) }
       )
     end
 

@@ -2030,6 +2030,23 @@ class ObservationTest < UnitTestCase
                         observations(:minimal_unknown_obs))
   end
 
+  def test_scope_has_notes_fields_finds_quotes_and_backslashes
+    quoted = %(Wet_"fresh"_weight)
+    slashed = 'a\b'
+    notes = { quoted.to_sym => "3 g", slashed.to_sym => "z" }
+    obs = Observation.create!(notes: notes, user: rolf)
+
+    assert_includes(Observation.has_notes_fields(quoted), obs)
+    assert_includes(Observation.has_notes_fields([slashed]), obs)
+    assert_includes(Observation.has_notes_field(quoted), obs)
+  end
+
+  def test_scope_has_notes_fields_matches_underscores_literally
+    obs = Observation.create!(notes: { WetXfresh: "3 g" }, user: rolf)
+
+    assert_not_includes(Observation.has_notes_fields("Wet_fresh"), obs)
+  end
+
   def test_scope_has_sequences
     assert_includes(Observation.has_sequences,
                     observations(:genbanked_obs))

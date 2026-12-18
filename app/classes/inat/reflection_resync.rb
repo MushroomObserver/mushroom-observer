@@ -73,17 +73,44 @@ class Inat
       inat_obs = Inat::Obs.new(JSON.generate(raw))
       name_before = reflection.name_id
       reconciled_before = reconciled_at(reflection)
+      edit_state_before = edit_state(reflection)
       # Quiet: what the sync brings in happened on iNaturalist, which
-      # reported it to a watching project there. The one exception is
-      # the name moving, raised below.
+      # reported it to a watching project there. The exceptions are
+      # the name moving and the edits, raised below.
       result = ProjectAlert.suppress do
         apply(reflection, inat_obs)
       end
       report_name_move(reflection, inat_obs, name_before, reconciled_before)
+      report_edits(reflection, edit_state_before, reconciled_before)
       result
     end
 
     private
+
+    # What a project is told changed besides the name, read off the
+    # reflection: the observation fields its snapshot lists, and the
+    # location as iNaturalist shows it to anyone. A placeholder's
+    # snapshot leaves the fields out, so it has none to compare.
+    def edit_state(obs)
+      edits = ProjectAlert::Edits
+      fields = obs.placeholder? ? nil : edits.snapshot_fields(obs.notes)
+      { fields: fields, place: edits.public_place(obs) }
+    end
+
+    # The poll sees none of this: an observation whose fields or
+    # location changed carries no new identification. Like a name
+    # move, nothing is said before MO knew the observation.
+    def report_edits(obs, before, reconciled_before)
+      return if reconciled_before.nil?
+
+      after = edit_state(obs)
+      edits = ProjectAlert::Edits.location(before[:place], after[:place])
+      if before[:fields] && after[:fields]
+        edits = ProjectAlert::Edits.fields(before[:fields], after[:fields]) +
+                edits
+      end
+      ProjectAlert::Collector.touch_edits(obs, edits)
+    end
 
     # A project told about an observation hears when the name moves
     # off the one it was told. That move takes the observation out

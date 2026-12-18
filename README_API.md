@@ -56,6 +56,73 @@ of unnecessary traffic, and probably save you a lot of work!
 * <https://mushroomobserver.org/locations.csv>
 * <https://mushroomobserver.org/location_descriptions.csv>
 
+Images for machine learning
+---------------------------
+
+For bulk image downloads, use the image manifest and fetcher rather than
+the API or the image pages:
+
+* <https://mushroomobserver.org/image_manifest.csv> -- rebuilt nightly
+* <https://mushroomobserver.org/fetch_mo_images.py> -- Python 3.8+,
+  standard library only
+
+```sh
+python3 fetch_mo_images.py                        # 320px images
+python3 fetch_mo_images.py --size 1280 --shards   # 1280px, tar shards
+python3 fetch_mo_images.py --help
+```
+
+By default the fetcher keeps Observations named to Group rank or below
+(species, varieties, forms, "Pluteus cervinus group" and the like) whose
+community vote is above 2.0, under any license. `--max-rank`,
+`--min-obs-vote` and `--licenses` change the selection. It downloads
+each image once, at 10 images a second, writes the selected rows to
+`mo_images/manifest.csv`, and resumes where it stopped when run again.
+A rerun into the same output directory has to use the same `--size`, and
+with `--shards` the same selection and manifest; otherwise the fetcher
+stops and asks for a new `--out`.
+
+`--size` is the longest side in pixels: 320 (the default), 640, 960 or
+1280. A 320 set is roughly a tenth of the bytes of a 1280 set. Without
+`--shards`, images land in `mo_images/images/`; with it, in tar files of
+about 1 GB holding `<image_id>_<observation_id>.jpg` and a `.json` with
+that row's columns, the layout `webdataset` and similar loaders read.
+
+The manifest has one row per (image, Observation) pair:
+
+| Column | Meaning |
+| --- | --- |
+| `image_id`, `observation_id` | the pair |
+| `group_id` | see "Splitting" below |
+| `name_id`, `name`, `rank` | the Observation's consensus name; a deprecated name is replaced by its preferred synonym |
+| `obs_vote_cache` | the community's confidence in that name, -3 to 3 |
+| `image_vote_cache` | the image's quality vote, 0 to 4; **blank for most images**, since few are voted on |
+| `license` | e.g. `CC-BY-SA 3.0`, `CC-BY-NC 4.0`, `CC0` |
+| `copyright_holder` | for attribution |
+| `width`, `height` | the original's size; blank for a few old images |
+
+The fetcher adds `url`, `delivered_size` (smaller than `--size` if that
+size is missing on the server), `delivered_width`, `delivered_height` and
+`sha256` of the file it wrote.
+
+**Licenses.** About a quarter of the images are non-commercial (`-NC`),
+and a few hundred forbid derivatives (`-ND`). Filter on `license` if
+your use is commercial or produces derived images. Every license
+requires attribution to `copyright_holder`.
+
+**Splitting.** Split training and test data by `group_id`, not by image
+or Observation. Photos of one Observation are often near-duplicates, so
+splitting by image inflates accuracy. A few hundred images also belong
+to more than one Observation, appearing once per Observation:
+Observations connected through a shared image get the same `group_id`
+(the lowest `observation_id` among them), which keeps the image on one
+side of the split.
+
+**Shared images** often show more than one species, which is why they
+are on more than one Observation. Each of their rows carries that
+Observation's name, so the same picture appears under different labels.
+Drop rows whose `image_id` repeats if that matters for your model.
+
 Overview
 --------
 
