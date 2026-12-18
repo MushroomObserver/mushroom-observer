@@ -42,11 +42,9 @@ class Inat
       "#{SITE}/observations?#{params.to_query}"
     end
 
-    # The search as iNat's website shows it, narrowed like the count to
-    # what MO does not hold yet. The website reads a taxon list only
-    # from plural `taxon_ids` and shows a blank page for a list in
-    # `taxon_id`, and it hides unverifiable observations unless told
-    # otherwise, which the API does not.
+    # Convert iNat API URL to iNat website URL. The website requires
+    # taxon_ids rather than taxon_id and the website hides unverifiable
+    # observations by default.
     def web_url
       args = params.merge(BASE_FILTER_PARAMS, verifiable: "any")
       args[:taxon_ids] = args.delete(:taxon_id)
