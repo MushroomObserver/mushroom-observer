@@ -271,10 +271,15 @@ class FieldSlipsController < ApplicationController
     Observation.collector_attrs(field_slip_collector)[:collector]
   end
 
+  # Candidates exclude the field slip's current observations (shown
+  # already, in the other grid) and any observation that belongs to a
+  # different occurrence -- selecting one would silently steal it from
+  # that occurrence (see FieldSlipsController::ObservationHandling).
   def recent_edit_observations
     current_ids = @field_slip.observation_ids
     ObservationView.where(user: @user).
       where.not(observation_id: current_ids).
+      joins(:observation).where(observations: { occurrence_id: nil }).
       order(last_view: :desc).limit(4).
       includes(observation: [:name, :user, :location,
                              :thumb_image,
@@ -284,6 +289,7 @@ class FieldSlipsController < ApplicationController
 
   def recent_observations_for_field_slip
     ObservationView.where(user: @user).
+      joins(:observation).where(observations: { occurrence_id: nil }).
       order(last_view: :desc).limit(4).
       includes(observation: [:name, :user, :location,
                              :thumb_image,
