@@ -301,8 +301,11 @@ module Projects
       end
 
       assert_response(:success)
-      assert_flash_success
-      assert_select("turbo-stream[action=update][target$=_flash]")
+      assert_no_flash
+      assert_select(
+        "turbo-stream[action=update][target=?]",
+        Views::Controllers::Projects::Candidates::STATUS_ID
+      )
       assert_not_requested(:get, inat_api_matcher("observations"))
     end
 
@@ -317,7 +320,7 @@ module Projects
                              as: :turbo_stream)
       end
 
-      assert_flash_success
+      assert_response(:success)
     end
 
     def test_refresh_count_with_every_target_looked_up_asks_for_no_lookups
@@ -335,6 +338,7 @@ module Projects
 
       post(:refresh_count, params: { project_id: @project.id })
 
+      assert_flash_success
       assert_redirected_to(
         project_updates_path(project_id: @project.id, show_excluded: false)
       )

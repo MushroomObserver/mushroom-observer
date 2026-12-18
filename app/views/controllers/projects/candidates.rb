@@ -13,6 +13,9 @@ module Views::Controllers::Projects
   class Candidates < Views::Base
     # What InatCandidateCountJob replaces when iNat answers.
     REGION_ID = "project_site_candidates"
+    # Where Refresh Count says it is asking. Inside the region, so the
+    # count landing replaces the message along with everything else.
+    STATUS_ID = "project_site_candidates_status"
 
     prop :candidates, ::Inat::CandidateCount::Candidates
     prop :project_site, _Nilable(::ProjectExternalSite), default: nil
@@ -20,6 +23,7 @@ module Views::Controllers::Projects
     def view_template
       div(id: REGION_ID) do
         render_count
+        div(id: STATUS_ID)
         render_progress
         render_unresolved(:project_sites_unresolved_names,
                           @candidates.unresolved_names)

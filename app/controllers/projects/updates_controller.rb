@@ -34,10 +34,12 @@ module Projects
 
       look_up_targets_first(site)
       InatCandidateCountJob.count_later(site)
-      flash_notice(:project_updates_count_refreshing.t)
       respond_to do |format|
-        format.turbo_stream { render(turbo_stream: turbo_stream_flash_update) }
-        format.html { redirect_to(updates_path) }
+        format.turbo_stream { render(turbo_stream: count_status_update) }
+        format.html do
+          flash_notice(:project_updates_count_refreshing.t)
+          redirect_to(updates_path)
+        end
       end
     end
 
@@ -113,6 +115,16 @@ module Projects
 
     def updates_path
       project_updates_path(project_id: @project.id, **filter_query_params)
+    end
+
+    # Not a flash: nothing would take a flash down when the count
+    # lands, and this goes with the region the count replaces.
+    def count_status_update
+      turbo_stream.update(
+        Views::Controllers::Projects::Candidates::STATUS_ID,
+        view_context.tag.p(:project_updates_count_refreshing.t,
+                           class: "mt-2 text-muted")
+      )
     end
 
     # The iNat row the count counts. Not narrowed to importing rows:
