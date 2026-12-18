@@ -257,9 +257,27 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
     (-?\d+(?:.\d+)?) \s* (m\.?|ft\.?|['‘’′]*)
   \s*$/x
 
+  # A comma between two digits is a decimal separator ("46,2345").
+  # A comma followed by a space separates degrees from minutes ("46, 14").
+  DECIMAL_COMMA = /(?<=\d),(?=\d)/
+  PLAIN_DECIMAL = /\A\s*-?\d+(?:\.\d+)?\s*\z/
+
+  COORDINATE_PARSERS = {
+    north: [:parse_latitude, :runtime_lat_long_error],
+    south: [:parse_latitude, :runtime_lat_long_error],
+    east: [:parse_longitude, :runtime_lat_long_error],
+    west: [:parse_longitude, :runtime_lat_long_error],
+    high: [:parse_altitude, :runtime_altitude_error],
+    low: [:parse_altitude, :runtime_altitude_error]
+  }.freeze
+
+  def self.decimal_point(value)
+    value.to_s.gsub(DECIMAL_COMMA, ".")
+  end
+
   # Shared logic between latitude and longitude
   def self.parse_lxxxitude(value, direction1, direction2, max_degrees)
-    match = value.to_s.match(LXXXITUDE_REGEX)
+    match = decimal_point(value).match(LXXXITUDE_REGEX)
     return unless match
     return unless lxxxitude_direction_valid?(match[4], direction1, direction2)
 
@@ -297,13 +315,38 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
   # Returns nil if invalid.
   def self.parse_altitude(alt)
     result = nil
-    match = alt.to_s.match(ALTITUDE_REGEX)
-    if match && alt.to_s.match(/ft|'/)
+    alt = decimal_point(alt)
+    match = alt.match(ALTITUDE_REGEX)
+    if match && alt.match(/ft|'/)
       result = (match[1].to_f * 0.3048).round
     elsif match
       result = match[1].to_f.round
     end
     result
+  end
+
+  def north=(val)
+    write_coordinate(:north, val, :parse_latitude)
+  end
+
+  def south=(val)
+    write_coordinate(:south, val, :parse_latitude)
+  end
+
+  def east=(val)
+    write_coordinate(:east, val, :parse_longitude)
+  end
+
+  def west=(val)
+    write_coordinate(:west, val, :parse_longitude)
+  end
+
+  def high=(val)
+    write_coordinate(:high, val, :parse_altitude)
+  end
+
+  def low=(val)
+    write_coordinate(:low, val, :parse_altitude)
   end
 
   # Useful if invalid lat/longs cause crash, e.g., in mapping code.
@@ -1008,6 +1051,7 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
 
   validate :check_requirements
   def check_requirements
+    validate_coordinate_text
     check_hidden
     validate_latitude
     validate_longitude
@@ -1024,6 +1068,34 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
     self.south = south.floor(1)
     self.east = east.ceil(1)
     self.west = west.floor(1)
+  end
+
+  # A plain decimal keeps its full precision; the parsers round to 4
+  # places, and many stored boxes have more. A string no parser accepts
+  # is stored as typed so validation can reject it; the decimal column
+  # alone would read it as its leading number ("46;2" as 46).
+  def write_coordinate(attr, val, parser)
+    self[attr] = coordinate_value(val, parser)
+  end
+
+  def coordinate_value(val, parser)
+    return val unless val.is_a?(String)
+
+    decimal = Location.decimal_point(val)
+    return decimal if decimal.match?(PLAIN_DECIMAL)
+
+    Location.send(parser, val) || val
+  end
+
+  # Runs before check_hidden, which overwrites the text the user typed.
+  def validate_coordinate_text
+    COORDINATE_PARSERS.each do |attr, (_parser, error)|
+      raw = read_attribute_before_type_cast(attr)
+      next unless raw.is_a?(String) && raw.present?
+      next if raw.match?(PLAIN_DECIMAL)
+
+      errors.add(attr, error)
+    end
   end
 
   def validate_latitude
