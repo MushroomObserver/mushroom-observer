@@ -86,16 +86,18 @@ class ImageManifestTest < UnitTestCase
     )
   end
 
+  # A fresh checkout has no tmp/ until some other test makes one, so
+  # writing there depends on test order.
   def test_write_file_replaces_the_file
-    path = Rails.root.join("tmp/image_manifest_test.csv").to_s
-    File.write(path, "stale")
-    ImageManifest.new.write_file(path)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "image_manifest.csv")
+      File.write(path, "stale")
+      ImageManifest.new.write_file(path)
 
-    assert_equal(ImageManifest::HEADERS.join(","),
-                 File.foreach(path).first.chomp)
-    assert_not(File.exist?("#{path}.tmp"))
-  ensure
-    FileUtils.rm_f(path)
+      assert_equal(ImageManifest::HEADERS.join(","),
+                   File.foreach(path).first.chomp)
+      assert_not(File.exist?("#{path}.tmp"))
+    end
   end
 
   private
