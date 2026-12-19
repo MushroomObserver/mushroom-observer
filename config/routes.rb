@@ -716,6 +716,8 @@ MushroomObserver::Application.routes.draw do
                             controller: "projects/field_slips"
     resources :locations, only: [:index],
                           controller: "projects/locations"
+    resources :analytics, only: [:index],
+                          controller: "projects/analytics"
     resources :members, only: [:new, :create, :edit, :update, :index],
                         controller: "projects/members",
                         param: :candidate do

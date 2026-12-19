@@ -99,6 +99,16 @@ module Tab::Project
       )
     end
 
+    def test_analytics
+      tab = Tab::Project::Analytics.new(project: @project)
+
+      assert_equal(:project_analytics.l, tab.title)
+      assert_equal(routes.project_analytics_path(project_id: @project.id),
+                   tab.path)
+      assert_equal("analytics", tab.alt_title)
+      assert_equal("analytics_link", link_class(tab))
+    end
+
     def test_locations
       tab = Tab::Project::Locations.new(project: @project)
 
