@@ -1014,13 +1014,15 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
     end
 
     # YAML stores an empty value as `:key: ''` and a nil one as `:key:`
-    # at the end of its line. `matches(...).not`, since does_not_match
-    # runs its pattern through the column's YAML serializer.
+    # ending its line, with or without a trailing space depending on the
+    # libyaml version.
     def notes_field_filled_condition(field)
-      key = ":#{sanitize_sql_like(field.to_s)}:"
-      notes_field_presence_condition(field).
-        and(Observation[:notes].matches("%#{key} ''%").not).
-        and(Observation[:notes].matches("%#{key}\n%").not)
+      empty = ":#{Regexp.escape(field.to_s)}: *(''|\"\")? *(\n|$)"
+      notes_field_presence_condition(field).and(
+        Arel::Nodes::NamedFunction.new(
+          "REGEXP_LIKE", [Observation[:notes], Arel::Nodes.build_quoted(empty)]
+        ).not
+      )
     end
 
     def confidence_single_value(value)
