@@ -269,14 +269,24 @@ table.ips-lined {
   }
 }
 
-// Project Analytics: the table hugs its counts, and each row's bar sits
-// in a last column on a track of the same width in every table, so the
-// bars share one scale. The track is see-through: only the counts show.
+// Project Analytics: every table has the same fixed columns, so each
+// row's bar starts at the same place and the bars share one scale. The
+// columns and the bars shrink with the screen rather than scroll. The
+// track is see-through: only the counts show.
 .table.analytics-table {
-  width: auto;
+  table-layout: fixed;
 
   .analytics-label {
-    min-width: 14rem;
+    width: min(14rem, 36%);
+    overflow-wrap: anywhere;
+  }
+
+  .analytics-count {
+    width: min(6rem, 16%);
+  }
+
+  .analytics-counts {
+    width: min(12rem, 32%);
   }
 
   .analytics-bar-cell {
@@ -286,8 +296,7 @@ table.ips-lined {
 }
 
 .progress.analytics-bar {
-  width: 30rem;
-  max-width: 40vw;
+  max-width: 30rem;
   height: 1rem;
   margin-bottom: 0;
   background-color: transparent;

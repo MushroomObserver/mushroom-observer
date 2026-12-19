@@ -33,35 +33,33 @@ module Views::Controllers::Projects::Analytics
       return if @project.field_slip_prefix.blank?
 
       render_table(:project_analytics_field_slip_data, field_slip_rows,
-                   headers: FILLED_EMPTY)
+                   headers: FILLED_EMPTY, label: :project_analytics_field)
     end
 
     private
 
-    def render_table(title, rows, headers: [:project_analytics_count])
+    def render_table(title, rows, headers: [:project_analytics_count],
+                     label: nil)
       return if rows.empty?
 
       h4(class: "mt-4") { plain(title.l) }
       Table(rows, variant: :striped, class: "analytics-table",
                   identifier: title.to_s.delete_prefix("project_")) do |t|
-        t.column(first_header(headers), class: "analytics-label") do |row|
-          plain(row.label)
-        end
+        t.column(label&.l, class: "analytics-label") { |row| plain(row.label) }
         add_count_columns(t, headers)
         t.column(nil, class: "analytics-bar-cell") { |row| render_bar(row) }
       end
     end
 
+    # One count column is as wide as two, so every table's bars start
+    # at the same place.
     def add_count_columns(table, headers)
+      width = headers.one? ? "analytics-counts" : "analytics-count"
       headers.each_with_index do |header, idx|
-        table.column(header.l, align: :right) do |row|
+        table.column(header.l, align: :right, class: width) do |row|
           render_count(*row.cells[idx])
         end
       end
-    end
-
-    def first_header(headers)
-      headers == [:project_analytics_count] ? "" : :project_analytics_field.l
     end
 
     def render_count(count, path = nil)
@@ -138,9 +136,9 @@ module Views::Controllers::Projects::Analytics
     def collector_row
       filled = @analytics.collector_count
       row(:project_analytics_collector,
-          [filled, slip_obs_path(occurrence_has_collector: true)],
+          [filled, slip_obs_path(occurrence_has_slip_collector: true)],
           [slip_total - filled,
-           slip_obs_path(occurrence_has_collector: false)])
+           slip_obs_path(occurrence_has_slip_collector: false)])
     end
 
     def slip_field_rows

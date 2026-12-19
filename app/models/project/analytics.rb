@@ -20,13 +20,11 @@ class Project::Analytics
     def on_slip? = field_slip_id.present?
   end
 
-  ObsRow = Struct.new(:id, :occurrence_id, :lat, :location_id, :collector,
-                      :collector_user_id, :thumb_image_id, :notes) do
+  ObsRow = Struct.new(:id, :occurrence_id, :lat, :location_id,
+                      :thumb_image_id, :notes) do
     def gps? = lat.present?
 
     def image? = thumb_image_id.present?
-
-    def collector? = collector.present? || collector_user_id.present?
   end
 
   attr_reader :project
@@ -46,7 +44,13 @@ class Project::Analytics
 
   def slip_units = @slip_units ||= units.select(&:on_slip?)
 
-  def collector_count = count_slip_units(&:collector?)
+  # Slip units a Field Slip read shows a collector on. An unread slip
+  # says nothing either way, so it counts as empty.
+  def collector_count
+    read = Observation.where(id: obs_ids).with_slip_read("Collector").
+           pluck(:id).to_set
+    count_slip_units { |obs| read.include?(obs.id) }
+  end
 
   def image_count = units.count { |unit| unit.observations.any?(&:image?) }
 
@@ -82,8 +86,8 @@ class Project::Analytics
 
   def rows
     @rows ||= project.observations.
-              pluck(:id, :occurrence_id, :lat, :location_id, :collector,
-                    :collector_user_id, :thumb_image_id, :notes).
+              pluck(:id, :occurrence_id, :lat, :location_id,
+                    :thumb_image_id, :notes).
               map { |values| ObsRow.new(*values) }
   end
 

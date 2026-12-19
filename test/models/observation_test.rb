@@ -2074,8 +2074,12 @@ class ObservationTest < UnitTestCase
   def test_occurrence_scopes_match_the_whole_group
     first, second, lone = occurrence_scope_fixtures
     first.update_columns(lat: 45, lng: -120, gps_hidden: true,
-                         collector_user_id: mary.id,
                          notes: { Substrate: "wood" })
+    slip_photo = images(:commercial_inquiry_image)
+    first.images << slip_photo
+    FieldSlipExtract.create!(image: slip_photo, user: rolf, provider: "gemini",
+                             model: "m", status: "complete",
+                             data: { "fields" => { "Collector" => "Rolf" } })
     first.sequences.create!(user: rolf, locus: "ITS", bases: "ACGT")
     ObservationHerbariumRecord.create!(
       observation: first,
@@ -2085,7 +2089,8 @@ class ObservationTest < UnitTestCase
     first.update_columns(thumb_image_id: images(:in_situ_image).id)
     Observation.where(id: [second, lone]).update_all(thumb_image_id: nil)
 
-    [:occurrence_has_lat_lng, :occurrence_has_collector, :occurrence_has_images,
+    [:occurrence_has_lat_lng, :occurrence_has_slip_collector,
+     :occurrence_has_images,
      :occurrence_has_sequences, :occurrence_has_herbarium_records].
       each do |scope|
       assert_occurrence_scope(scope, first:, second:, lone:)

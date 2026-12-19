@@ -4,7 +4,8 @@ require("test_helper")
 
 class Project::AnalyticsTest < UnitTestCase
   # Four units in an otherwise empty Project:
-  #   minimal_unknown_obs      on field_slip_one, collector, a vague site
+  #   minimal_unknown_obs      on field_slip_one, a slip read showing a
+  #                            collector, a vague site
   #   slip_two + slip_two_gps  on field_slip_two, a county site and GPS
   #   pair_one + pair_two      an Occurrence with no slip, a vague site,
   #                            an image on pair_two
@@ -48,11 +49,16 @@ class Project::AnalyticsTest < UnitTestCase
     assert_empty(@analytics.unspecific_location_ids)
   end
 
-  def test_a_collector_user_counts_as_a_collector
-    observations(:owner_accepts_general_questions).
-      update_columns(collector_user_id: users(:mary).id)
+  # A collector on the Observation is not evidence that the slip shows
+  # one: only a read of the slip is.
+  def test_collector_needs_a_slip_read_showing_one
+    slip_obs = observations(:owner_accepts_general_questions)
+    slip_obs.update_columns(collector: "Mary",
+                            collector_user_id: users(:mary).id)
+    read_slip(slip_obs, :disconnected_coprinus_comatus_image,
+              collector: nil)
 
-    assert_equal(2, @analytics.collector_count)
+    assert_equal(1, @analytics.collector_count)
   end
 
   def test_slip_fields_skip_general_notes_and_form_artifacts
@@ -79,13 +85,15 @@ class Project::AnalyticsTest < UnitTestCase
     county = locations(:albion)
     county.update_columns(name: "Albion, Mendocino Co., California, USA")
 
-    add(:minimal_unknown_obs, collector: "Rolf", lat: nil,
+    add(:minimal_unknown_obs, lat: nil,
                               location_id: @vague.id,
                               notes: { Substrate: "wood",
                                        Other: "general",
                                        Field_Slip_ID: "_name X_",
                                        Field_Slip_ID_By_id: "1" })
-    add(:owner_accepts_general_questions, collector: nil, lat: nil,
+    read_slip(observations(:minimal_unknown_obs), :commercial_inquiry_image,
+              collector: "Rolf")
+    add(:owner_accepts_general_questions, lat: nil,
                                           location_id: county.id, notes: {})
     add(:coprinus_comatus_obs,
         collector: nil, lat: 34.1, lng: -118.3, location_id: @vague.id,
@@ -121,6 +129,14 @@ class Project::AnalyticsTest < UnitTestCase
       observation: loner,
       herbarium_record: herbarium_records(:interesting_unknown)
     )
+  end
+
+  def read_slip(obs, image, collector:)
+    image = images(image)
+    obs.images << image
+    FieldSlipExtract.create!(image:, user: users(:rolf), provider: "gemini",
+                             model: "m", status: "complete",
+                             data: { "fields" => { "Collector" => collector } })
   end
 
   def vague_site = { lat: nil, location_id: @vague.id }

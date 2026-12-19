@@ -79,8 +79,11 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
                            bool)
     }
 
-    scope :occurrence_has_collector, lambda { |bool = true|
-      occurrence_condition(Observation.unscoped.with_collector, bool)
+    # A machine read of a Field Slip photo shows a collector, which an
+    # unread slip does not, whatever collector the Observation carries.
+    scope :occurrence_has_slip_collector, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.with_slip_read("Collector"),
+                           bool)
     }
 
     scope :occurrence_has_herbarium_records, lambda { |bool = true|
@@ -111,10 +114,18 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       occurrence_condition(elsewhere, false)
     }
 
-    scope :with_collector, lambda {
-      where(Observation[:collector].not_eq(nil).
-            and(Observation[:collector].not_eq("")).
-            or(Observation[:collector_user_id].not_eq(nil)))
+    # Observations with a photo whose completed Field Slip read has the
+    # given slip field filled in.
+    scope :with_slip_read, lambda { |slip_field|
+      path = Arel::Nodes.build_quoted("$.fields.#{slip_field.to_json}")
+      value = Arel::Nodes::NamedFunction.new(
+        "JSON_UNQUOTE",
+        [Arel::Nodes::NamedFunction.new("JSON_EXTRACT",
+                                        [FieldSlipExtract[:data], path])]
+      )
+      joins(images: :field_slip_extracts).
+        where(FieldSlipExtract[:status].eq("complete")).
+        where(value.not_in(["", "null"])).distinct
     }
 
     # FOR FUTURE REFERENCE

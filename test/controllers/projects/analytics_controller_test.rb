@@ -24,7 +24,9 @@ module Projects
       assert_select(".table-analytics_attached_records a[href=?]",
                     observations_path(project: project.id,
                                       occurrence_has_sequences: false))
-      assert_select(".table-analytics_location_data")
+      assert_select(".table-analytics_location_data th:first-child", text: "")
+      assert_select(".table-analytics_field_slip_data th:first-child",
+                    text: :project_analytics_field.l)
       assert_select(".table-analytics_field_slip_data td",
                     text: :project_analytics_collector.l)
       assert_bars
@@ -47,7 +49,7 @@ module Projects
       assert_select(".table-analytics_field_slip_data a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true,
-                                      occurrence_has_collector: false))
+                                      occurrence_has_slip_collector: false))
       assert_select(
         ".table-analytics_location_data a[href=?]",
         observations_path(project: project.id,
@@ -88,6 +90,8 @@ module Projects
     def assert_bars
       assert_select(".table-analytics_overview tr", 4)
       assert_select(".table-analytics_overview .analytics-bar", 2)
+      assert_select(".table-analytics_overview th.analytics-counts")
+      assert_select(".table-analytics_attached_records th.analytics-count", 2)
       assert_select(".table-analytics_overview " \
                     ".progress-bar-success[style='width: 100.0%']")
       assert_select(".table-analytics_attached_records .analytics-bar") do

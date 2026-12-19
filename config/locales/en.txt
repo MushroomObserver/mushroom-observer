@@ -4680,7 +4680,7 @@
   query_has_notes_fields: with notes fields
   query_lacks_notes_fields: without notes fields
   query_occurrence_has_lat_lng: geolocation, public or hidden, on any duplicate
-  query_occurrence_has_collector: collector, on any duplicate
+  query_occurrence_has_slip_collector: collector read from a field slip, on any duplicate
   query_occurrence_has_images: images, on any duplicate
   query_occurrence_has_herbarium_records: fungarium records, on any duplicate
   query_occurrence_has_sequences: sequences, on any duplicate

@@ -165,8 +165,8 @@ class Query::ObservationsTest < UnitTestCase
   end
 
   def test_observation_occurrence_filters
-    assert_query(Observation.occurrence_has_collector.order_by_default,
-                 :Observation, occurrence_has_collector: true)
+    assert_query(Observation.occurrence_has_slip_collector.order_by_default,
+                 :Observation, occurrence_has_slip_collector: true)
     assert_query(Observation.occurrence_has_lat_lng(false).order_by_default,
                  :Observation, occurrence_has_lat_lng: false)
     assert_query(Observation.occurrence_has_images(false).order_by_default,
