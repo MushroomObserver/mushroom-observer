@@ -29,6 +29,7 @@
 #  accession_url       url of a search for accession
 #  blast_url           url of NCBI page to create a BLAST report
 #  blastable?          Can we easily create a blast_url for the Sequence?
+#  can_destroy?        May this user destroy the Sequence?
 #  deposit?            Does sequence have a deposit (both Archive && Accession)
 #  format_name         name for orphaned objects
 #  locus_width         Default # of chars (including diaresis) to truncate locus
@@ -205,6 +206,15 @@ class Sequence < AbstractModel
     "#{WebSequenceArchive.search_prefix(archive)}#{accession}"
   end
 
+  # Wider than `can_edit?`: an observer can remove a sequence someone
+  # else put on their Observation (a contaminant, a sample mix-up),
+  # but can't rewrite another user's sequence.
+  def can_destroy?(user)
+    return false unless user
+
+    user_id == user.id || observation&.user_id == user.id
+  end
+
   ##############################################################################
   #
   #  :section: Logging
@@ -230,8 +240,10 @@ class Sequence < AbstractModel
     end
   end
 
+  # `current_user` is whoever destroyed it, who may be the observer
+  # rather than the sequence's creator.
   def log_destroy_sequence
-    observation.log(:log_sequence_destroyed, user: user,
+    observation.log(:log_sequence_destroyed, user: current_user || user,
                                              name: log_name, touch: true)
   end
 

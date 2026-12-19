@@ -223,4 +223,10 @@ module Components::InlineCRUDLinks::TargetHandlers
   def can_destroy_via_admin?
     @target.is_admin?(@user) || in_admin_mode?
   end
+
+  # Sequence destroy is wider than edit: the Observation's owner may
+  # remove a sequence another user added.
+  def can_destroy_via_target?
+    @target.can_destroy?(@user) || in_admin_mode?
+  end
 end

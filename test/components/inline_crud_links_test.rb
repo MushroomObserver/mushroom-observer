@@ -67,6 +67,20 @@ class InlineCRUDLinksTest < ComponentTestCase
     assert_html(html, "button.destroy_sequence_link_#{seq.id}")
   end
 
+  # The Observation's owner may destroy, but not edit, a sequence
+  # another user added.
+  def test_sequence_destroy_without_edit_for_observation_owner
+    seq = Sequence.create!(
+      observation: observations(:locally_sequenced_obs),
+      user: users(:rolf), locus: "ITS", bases: "ACGTTGCAACGTTGCA"
+    )
+
+    html = render_links(target: seq, user: seq.observation.user)
+
+    assert_html(html, "button.destroy_sequence_link_#{seq.id}")
+    assert_no_html(html, "a[data-modal='modal_sequence_#{seq.id}']")
+  end
+
   def test_external_link_real_destroy
     link = external_links(:coprinus_comatus_obs_inaturalist_link)
 
