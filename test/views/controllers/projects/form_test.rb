@@ -139,7 +139,7 @@ module Views::Controllers::Projects
                          })
 
       assert_html(html,
-                  "input[type='file'][name='project[upload][image]']")
+                  "input[type='file'][name='project[image][upload]']")
     end
 
     private

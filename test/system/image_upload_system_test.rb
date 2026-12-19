@@ -3,62 +3,51 @@
 require("application_system_test_case")
 
 class ImageUploadSystemTest < ApplicationSystemTestCase
-  def test_create_glossary_term_with_image_upload
+  # Images only attach to an already-saved term (GlossaryTerms::
+  # ImagesController), so this uploads from the Edit page's gallery,
+  # via the glossary-term-images Stimulus controller's manual fetch --
+  # not a page submission. Every copyright/license field is set away
+  # from the uploader's defaults, so a value that silently fell back
+  # to those defaults would fail the final assertions.
+  def test_edit_glossary_term_image_upload_overrides_defaults
     setup_image_dirs
 
-    user = users("rolf")
+    user = users(:rolf)
+    other_license = licenses(:ccnc30)
+    assert_not_equal(user.license, other_license)
+    term = glossary_terms(:no_images_glossary_term)
+    assert_empty(term.images)
+
     login!(user)
+    visit(edit_glossary_term_path(term))
+    assert_selector("body.glossary_terms__edit")
 
-    visit(new_glossary_term_path)
-    assert_selector("body.glossary_terms__new")
-
-    # Fill in glossary term fields. None of these have JS listening
-    # on keystrokes, so set the value directly instead of typing it
-    # -- typed keystrokes can drop characters under worker contention.
-    unique_name = "Fungal Cap #{Time.now.to_i}"
-    set_field_value("glossary_term_name", unique_name)
-    assert_field("glossary_term_name", with: unique_name)
-    set_field_value("glossary_term_description", "The top part of a mushroom")
-    assert_field("glossary_term_description",
-                 with: "The top part of a mushroom")
-
-    # Attach image file (file input is inside styled button, not visible)
+    # Selecting a file stages it and reveals the copyright/license
+    # fields -- it doesn't upload until the Upload button is pressed.
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("glossary_term_upload_image", image_path, visible: :all)
+    attach_file("image_upload", image_path, visible: :all)
 
-    # Fill in copyright fields
-    set_field_value("glossary_term_upload_copyright_holder", user.name)
-    assert_field("glossary_term_upload_copyright_holder", with: user.name)
-    select(Time.zone.now.year.to_s, from: "glossary_term_upload_copyright_year")
+    assert_selector("#image_copyright_holder", wait: 5)
+    set_field_value("image_copyright_holder", "Someone Else")
+    select("2020", from: "image_copyright_year")
+    select(other_license.display_name, from: "image_license_id")
+    click_button(:glossary_term_images_upload.l)
 
-    # License is pre-selected with user's default (since we fixed
-    # the value/display swap)
+    # The gallery starts empty (no_images_glossary_term); its
+    # turbo-stream replace, once the upload lands, adds the one
+    # per-image thumb-select radio. ButtonStyleRadio visually hides
+    # the native input behind its styled button, hence visible: :all.
+    assert_selector(
+      "input[type='radio'][name='glossary_term[thumb_image_id]']",
+      visible: :all, wait: 10
+    )
 
-    # Re-check right before submit: nothing between here and setting
-    # the value above should have touched this field.
-    assert_field("glossary_term_description",
-                 with: "The top part of a mushroom")
-
-    # Submit and verify both Image and GlossaryTerm are created
-    assert_difference("Image.count", 1) do
-      assert_difference("GlossaryTerm.count", 1) do
-        within("form[action='/glossary_terms']") do
-          click_button("Save")
-        end
-      end
-    end
-
-    # Verify we're on the show page after successful creation
-    assert_selector("body.glossary_terms__show")
-
-    # Verify the glossary term was created correctly
-    glossary_term = GlossaryTerm.find_by(name: unique_name)
-    assert(glossary_term, "Glossary term should be created")
-    assert_equal("The top part of a mushroom", glossary_term.description)
-
-    # Verify the image was associated
-    assert_equal(1, glossary_term.images.count,
-                 "Glossary term should have one image")
+    term.reload
+    assert_equal(1, term.images.count)
+    image = term.images.first
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(other_license, image.license)
   end
 
   # Test that the file input rejects non-image files with an alert
@@ -78,7 +67,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     begin
       # Attach the non-image file and expect an alert
       alert_text = accept_alert do
-        attach_file("project_upload_image", text_file.path,
+        attach_file("project_image_upload", text_file.path,
                     visible: :all)
       end
 
