@@ -88,10 +88,14 @@ class API2::FieldSlipsTest < UnitTestCase
   def test_patching_field_slip_observation
     slip = field_slips(:field_slip_one)
     obs = observations(:detailed_unknown_obs)
+    primary = slip.occurrence.primary_observation
+    primary.update_column(:log_updated_at, 1.year.ago)
     params = params_patch(id: slip.id, set_observation: obs.id)
     assert_api_pass(params)
     obs.reload
     assert_equal(slip.id, obs.field_slip_id)
+    assert_operator(primary.reload.log_updated_at, :>, 1.minute.ago,
+                    "The primary moves up in Activity order")
   end
 
   def test_field_slip_json_inline_helper
