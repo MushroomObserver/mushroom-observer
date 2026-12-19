@@ -293,6 +293,30 @@ class ProjectAlertTest < UnitTestCase
     )
   end
 
+  # A row about edits alone has no target, and says only what changed
+  # (#5878). One with neither is incomplete.
+  def test_a_row_of_edits_alone_says_what_changed
+    obs = observations(:coprinus_comatus_obs)
+    reported(obs)
+    edits = [{ "kind" => ProjectAlert::Edits::HIDDEN }]
+
+    row = ProjectAlert.record_local(
+      project: @project, observation: obs, target: nil,
+      target_name: obs.name.text_name,
+      proposal: { name: obs.name.text_name, edits: edits }
+    )
+
+    assert_equal(edits, row.reload.edits)
+    assert_equal(:email_project_alert_what_location_hidden.l,
+                 row.activity_phrase)
+    assert_raises(ActiveRecord::RecordInvalid) do
+      ProjectAlert.record_local(
+        project: @project, observation: obs, target: nil,
+        target_name: obs.name.text_name, proposal: { name: "x" }
+      )
+    end
+  end
+
   def test_a_destroyed_naming_still_says_the_name_moved
     obs = observations(:coprinus_comatus_obs)
     naming = namings(:coprinus_comatus_naming)

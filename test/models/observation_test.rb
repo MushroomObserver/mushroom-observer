@@ -2006,6 +2006,45 @@ class ObservationTest < UnitTestCase
     assert_not_includes(Observation.has_notes_field("substrate"),
                         obs_substrate_in_plain_text)
     assert_empty(Observation.has_notes_field(ARBITRARY_SHA))
+    # A field name carrying a quote goes down the quoted-key branch.
+    assert_empty(Observation.has_notes_fields(%(od"d)))
+  end
+
+  def test_scope_by_activity
+    logged = Observation.by_activity.where.not(rss_log_id: nil)
+
+    assert_includes(logged, observations(:coprinus_comatus_obs))
+  end
+
+  # Whether an observation can be put on a map: a Location or a
+  # point of its own is enough.
+  def test_scope_mappable
+    assert_includes(Observation.mappable,
+                    observations(:minimal_unknown_obs))
+    nowhere = Observation.create!(user: rolf, when: Time.zone.today,
+                                  where: "Somewhere, Earth")
+
+    assert_not_includes(Observation.mappable, nowhere)
+    assert_includes(Observation.unmappable, nowhere)
+    assert_not_includes(Observation.unmappable,
+                        observations(:minimal_unknown_obs))
+  end
+
+  def test_scope_has_notes_fields_finds_quotes_and_backslashes
+    quoted = %(Wet_"fresh"_weight)
+    slashed = 'a\b'
+    notes = { quoted.to_sym => "3 g", slashed.to_sym => "z" }
+    obs = Observation.create!(notes: notes, user: rolf)
+
+    assert_includes(Observation.has_notes_fields(quoted), obs)
+    assert_includes(Observation.has_notes_fields([slashed]), obs)
+    assert_includes(Observation.has_notes_field(quoted), obs)
+  end
+
+  def test_scope_has_notes_fields_matches_underscores_literally
+    obs = Observation.create!(notes: { WetXfresh: "3 g" }, user: rolf)
+
+    assert_not_includes(Observation.has_notes_fields("Wet_fresh"), obs)
   end
 
   def test_scope_has_sequences
@@ -2132,6 +2171,12 @@ class ObservationTest < UnitTestCase
     assert_includes(Observation.confidence([2.4, 3]), # array
                     observations(:peltigera_obs))
     assert_equal(Observation.count, Observation.confidence(-3, 3).count)
+    # A range topping out at "As If!" takes in everything voted
+    # against and nothing voted for.
+    Observation.confidence(-3, 0).each do |obs|
+      assert(obs.vote_cache <= 0,
+             "vote_cache should be <= 0, got #{obs.vote_cache}")
+    end
     assert_empty(Observation.confidence(3.1, 3.2))
   end
 

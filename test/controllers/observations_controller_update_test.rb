@@ -440,6 +440,37 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_not(occ.reload.merged_notes.key?(:Substrate))
   end
 
+  # A project that adds what matches it takes in an Observation an
+  # edit brings into its date range, the same as one posted in range
+  # (#5853).
+  def test_update_into_range_joins_a_project_adding_automatically
+    project = projects(:rare_fungi_project)
+    burbank = locations(:burbank)
+    obs = observations(:coprinus_comatus_obs)
+    obs.update_columns(location_id: burbank.id, where: burbank.name,
+                       when: Time.zone.today - 30)
+    project.update!(add_automatically: true,
+                    start_date: Time.zone.today - 7,
+                    end_date: Time.zone.today)
+    login(obs.user.login)
+
+    assert_nil(ProjectObservation.find_by(project: project, observation: obs),
+               "a date outside the range should stay out")
+
+    put(:update, params: { id: obs.id,
+                           observation: obs_params(obs.reload).merge(
+                             "when(1i)" => Time.zone.today.year.to_s,
+                             "when(2i)" => Time.zone.today.month.to_s,
+                             "when(3i)" => Time.zone.today.day.to_s
+                           ) })
+
+    assert_equal(Time.zone.today, obs.reload.when, "the edit should land")
+    row = ProjectObservation.find_by(project: project, observation: obs)
+
+    assert_not_nil(row, "the project should have taken it in")
+    assert(row.unreviewed, "what arrives unattended arrives unreviewed")
+  end
+
   def test_collector_can_edit_observation
     obs = observations(:newbie_obs)
     login("foray_newbie")

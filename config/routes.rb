@@ -729,7 +729,17 @@ MushroomObserver::Application.routes.draw do
                                controller: "projects/external_sites" do
       collection do
         post :look_up
+        get :candidates
       end
+    end
+    # Whether iNaturalist imports arrive without anyone starting
+    # them. Each GET renders the modal that confirms the change,
+    # since turning it on waits on a fresh count from iNaturalist
+    # and turning it off may have an import to stop (#5853).
+    resource :auto_import, only: [:create, :destroy],
+                           controller: "projects/auto_imports" do
+      get :confirm_on
+      get :confirm_off
     end
     # The observation a QR code on a printed label should lead to: the
     # project is in the path, the name is the thing being looked up,
@@ -746,9 +756,11 @@ MushroomObserver::Application.routes.draw do
       member do
         post :add_observation
         post :exclude_observation
+        post :review_observation
       end
       collection do
         post :add_all
+        post :review_all
         post :refresh_count
       end
     end

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-18 (deploy-2026-12-18-13-00)
+
+- Bump webmock from 4.3.0 to 5.1.0 ([PR5883](https://github.com/MushroomObserver/mushroom-observer/pull/5883), @app/dependabot)
+- Bump mini_magick from 5.4.0 to 5.4.1 ([PR5884](https://github.com/MushroomObserver/mushroom-observer/pull/5884), @app/dependabot)
+- Bump cuprite from 0.21 to 1.0 ([PR5885](https://github.com/MushroomObserver/mushroom-observer/pull/5885), @app/dependabot)
+- Bump debug from 1.11.1 to 1.11.2 ([PR5886](https://github.com/MushroomObserver/mushroom-observer/pull/5886), @app/dependabot)
+- Bump xmlrpc from 0.3.5 to 0.3.6 ([PR5887](https://github.com/MushroomObserver/mushroom-observer/pull/5887), @app/dependabot)
+- Block shell function definitions in Bash commands ([PR5882](https://github.com/MushroomObserver/mushroom-observer/pull/5882), @mo-nathan)
+- Ignore placeholders in iNat DNA fields when importing and syncing ([PR5873](https://github.com/MushroomObserver/mushroom-observer/pull/5873), @JoeCohen)
+- Publish a nightly image manifest and a Python fetcher for bulk Image downloads ([PR5889](https://github.com/MushroomObserver/mushroom-observer/pull/5889), @mo-nathan)
+- Report data field and location changes in project alerts, and stop misattributing non-identification edits ([PR5890](https://github.com/MushroomObserver/mushroom-observer/pull/5890), @mo-nathan)
+- Find notes fields whose names contain a quote or backslash in `has_notes_fields` ([PR5891](https://github.com/MushroomObserver/mushroom-observer/pull/5891), @mo-nathan)
+- Copy the current Observation's ID in the Matching Observations panel ([PR5892](https://github.com/MushroomObserver/mushroom-observer/pull/5892), @mo-nathan)
+- Add Observations to a Project without being asked, and review them on the Unreviewed tab ([PR5877](https://github.com/MushroomObserver/mushroom-observer/pull/5877), @mo-nathan)
+
 ## 2026-12-14 (deploy-2026-12-14-13-00)
 
 - Route field help text through `with_help`, not `with_append` ([PR5867](https://github.com/MushroomObserver/mushroom-observer/pull/5867), @nimmolo)

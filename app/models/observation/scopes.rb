@@ -47,7 +47,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
           ->(phrase) { search_columns(Observation[:notes], phrase) }
 
     scope :has_notes_field,
-          ->(field) { where(Observation[:notes].matches("%:#{field}:%")) }
+          ->(field) { where(notes_field_presence_condition(field)) }
     scope :has_notes_fields, lambda { |fields|
       return if (fields = [fields].flatten).empty?
 
@@ -715,6 +715,28 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
         where.not(id: project.observations.select(:id)).
         where.not(id: project_excluded(project).select(:id))
     }
+    # Observations the project holds that nobody has looked at:
+    # what arrived unattended, from MO or from iNaturalist
+    # (#5853).
+    scope :project_unreviewed, lambda { |project|
+      project = Project.find(project) unless project.is_a?(Project)
+      joins(:project_observations).
+        where(project_observations: { project: project,
+                                      unreviewed: true }).
+        order(created_at: :desc)
+    }
+    # The project's review page: what wants a person's attention,
+    # whether it is waiting to be added or waiting to be looked
+    # at. One list, each row carrying the action its state calls
+    # for -- keeping the two apart is complexity the page does
+    # not need (#5853). Matched by id on both sides, since the
+    # two scopes join differently and `or` wants one shape.
+    scope :project_review_queue, lambda { |project|
+      project = Project.find(project) unless project.is_a?(Project)
+      where(id: project_new_candidates(project).select(:id)).
+        or(where(id: project_unreviewed(project).select(:id))).
+        order(created_at: :desc)
+    }
     # Observations the given project's admin has excluded from its
     # Updates tab candidate list. Read-only; use
     # Project#exclude_observation/#include_observation! to mutate.
@@ -889,14 +911,10 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       [val, Name.guess_rank(val) || "Genus"]
     end
 
+    # Notes are YAML, which writes a field name bare even when it holds
+    # a quote or a backslash, so the name needs escaping only for LIKE.
     def notes_field_presence_condition(field)
-      field = field.dup
-      pat = if field.gsub!(/(["\\])/) { '\\\1' }
-              "\":#{field}:\""
-            else
-              ":#{field}:"
-            end
-      Observation[:notes].matches("%#{pat}%")
+      Observation[:notes].matches("%:#{sanitize_sql_like(field.to_s)}:%")
     end
 
     def confidence_single_value(value)
@@ -931,8 +949,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       if value.zero?
         Observation[:vote_cache].gteq(0)
       elsif value.positive?
-        next_lower = CONFIDENCE_LEVELS.select { |v| v < value }.max ||
-                     (value - 1.0)
+        next_lower = CONFIDENCE_LEVELS.select { |v| v < value }.max
         Observation[:vote_cache].gt(next_lower)
       else
         Observation[:vote_cache].gteq(value)
@@ -945,8 +962,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       elsif value.positive?
         Observation[:vote_cache].lteq(value)
       else
-        next_higher = CONFIDENCE_LEVELS.select { |v| v > value }.min ||
-                      (value + 1.0)
+        next_higher = CONFIDENCE_LEVELS.select { |v| v > value }.min
         Observation[:vote_cache].lt(next_higher)
       end
     end

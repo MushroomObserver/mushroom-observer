@@ -21,8 +21,9 @@ class ProjectAlert::CollectorTest < UnitTestCase
     ProjectAlert::Collector.around(&block)
   end
 
-  def new_observation(name: @target, location: @burbank, user: users(:rolf))
-    Observation.create!(user: user, when: Time.zone.today,
+  def new_observation(name: @target, location: @burbank, user: users(:rolf),
+                      date: Time.zone.today)
+    Observation.create!(user: user, when: date,
                         location: location, where: location.name,
                         name: name, text_name: name.text_name)
   end
@@ -311,6 +312,73 @@ class ProjectAlert::CollectorTest < UnitTestCase
     assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
   end
 
+  # A data field filled in or the location changing on an observation
+  # the project was told about is activity on it (#5878), all in one
+  # row.
+  def test_an_edit_to_a_reported_observation_is_activity
+    obs = act { new_observation }
+
+    assert_difference("ProjectAlert.count", 1) do
+      act do
+        obs.update!(notes: { DNA_Barcode_ITS: "ACGT" })
+        obs.update!(lat: 34.18, lng: -118.31)
+      end
+    end
+
+    alert = ProjectAlert.where(observation: obs).order(:id).last
+
+    assert_nil(alert.target)
+    assert_equal(ProjectAlert::OTHER_ACTIVITY, alert.kind)
+    assert_equal(@target.text_name, alert.target_name)
+    assert_equal(
+      [:email_project_alert_what_field_filled.l(field: "DNA Barcode ITS"),
+       :email_project_alert_what_location_precise.l].join("; "),
+      alert.activity_phrase
+    )
+  end
+
+  def test_an_edit_to_an_unreported_observation_alerts_nobody
+    obs = observations(:minimal_unknown_obs)
+
+    assert_no_difference("ProjectAlert.count") do
+      act { obs.update!(notes: { DNA_Barcode_ITS: "ACGT" }) }
+    end
+  end
+
+  # An observation of the project's is its business, the way a comment
+  # on one is.
+  def test_an_edit_to_a_project_observation_is_activity
+    obs = new_observation
+    @project.add_observation(obs)
+
+    assert_difference("ProjectAlert.count", 1) do
+      act { obs.update!(notes: { DNA_Barcode_ITS: "ACGT" }) }
+    end
+  end
+
+  # Filling in what the first save left out, in the action that creates
+  # the observation, is not an edit to anything a project knew.
+  def test_saves_in_the_creating_action_are_not_edits
+    obs = act do
+      new_observation.tap { |o| o.update!(notes: { DNA_Barcode_ITS: "A" }) }
+    end
+
+    alert = ProjectAlert.find_by(observation: obs)
+
+    assert(alert.new_observation?)
+    assert_nil(alert.edits)
+  end
+
+  # A merge renames where an observation is rather than moving it.
+  def test_a_location_merge_alerts_nobody
+    obs = act { new_observation }
+    survivor = locations(:albion)
+
+    assert_no_difference("ProjectAlert.count") do
+      act { survivor.merge(users(:rolf), obs.location) }
+    end
+  end
+
   # An import flushes hundreds of observations at once, so the cost of
   # asking which projects alert belongs to the flush, not to each
   # observation in it.
@@ -324,5 +392,107 @@ class ProjectAlert::CollectorTest < UnitTestCase
     assert_equal(one, three,
                  "Asking which projects alert should not scale with " \
                  "the number of observations in the flush")
+  end
+
+  # The MO half of adding what matches a project without anyone
+  # starting it: it rides this flush rather than a timer, since MO
+  # knows as it happens (#5853).
+  def test_a_project_asking_for_it_takes_in_what_the_action_turned_up
+    @project.update!(add_automatically: true)
+
+    obs = act { new_observation }
+
+    row = ProjectObservation.find_by(project: @project, observation: obs)
+
+    assert_not_nil(row, "The project should have taken it in")
+    assert(row.unreviewed, "What arrives unattended arrives unreviewed")
+  end
+
+  def test_a_project_that_did_not_ask_takes_nothing_in
+    obs = act { new_observation }
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
+  end
+
+  # Something the action turned up that the project does not watch.
+  def test_an_observation_that_does_not_match_stays_out
+    @project.update!(add_automatically: true)
+
+    obs = act { new_observation(name: names(:peltigera)) }
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
+  end
+
+  # An edit that brings an Observation into range is the arrival a
+  # project adding automatically is waiting for (#5853).
+  def test_an_edit_into_range_is_taken_in
+    @project.update!(add_automatically: true,
+                     start_date: Time.zone.today - 7,
+                     end_date: Time.zone.today)
+    obs = act { new_observation(date: Time.zone.today - 30) }
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs),
+               "A date outside the range should stay out")
+
+    act { obs.update!(when: Time.zone.today) }
+
+    row = ProjectObservation.find_by(project: @project, observation: obs)
+
+    assert_not_nil(row, "The project should have taken it in")
+    assert(row.unreviewed, "What arrives unattended arrives unreviewed")
+  end
+
+  # An edit that leaves what a project matches on alone.
+  def test_an_edit_of_something_else_is_not_an_arrival
+    @project.update!(add_automatically: true)
+    obs = act { new_observation(name: names(:peltigera)) }
+
+    act { obs.update!(notes: { Other: "a note" }) }
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
+  end
+
+  # The digests speak for what someone did; an edit is not an arrival.
+  def test_an_edit_into_range_alerts_nobody
+    @project.update!(add_automatically: true)
+    obs = act { new_observation(name: names(:peltigera)) }
+
+    assert_no_difference("ProjectAlert.count") do
+      act { obs.update!(name: @target, text_name: @target.text_name) }
+    end
+  end
+
+  # A Comment on an Observation made before the project asked is
+  # activity, not an arrival.
+  def test_a_comment_on_an_older_observation_does_not_take_it_in
+    obs = new_observation
+    @project.update!(add_automatically: true)
+
+    act do
+      Comment.create!(target: obs, user: users(:rolf),
+                      summary: "Older one", comment: "Still here")
+    end
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
+  end
+
+  # Excluding is how a project says it looked at one and left it out.
+  def test_an_excluded_observation_is_not_taken_back_in
+    @project.update!(add_automatically: true)
+    obs = new_observation
+    @project.exclude_observation(obs)
+
+    act do
+      Naming.create!(observation: obs, user: users(:rolf),
+                     name: @target)
+    end
+
+    assert_nil(ProjectObservation.find_by(project: @project,
+                                          observation: obs))
   end
 end

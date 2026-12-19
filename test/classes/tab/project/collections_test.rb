@@ -108,25 +108,12 @@ module Tab::Project
       collection.each { |t| assert_kind_of(Tab::Base, t) }
     end
 
-    # AdminSubtabs: Details, Members, Aliases, Field Slips, plus
-    # External Sites for a site admin.
+    # AdminSubtabs: Details, Members, Aliases, Field Slips, External
+    # Sites. Anyone reading the strip is a project admin, and the last
+    # of those is theirs as of #5853.
     def test_admin_subtabs_order
       bolete = projects(:bolete_project)
       tabs = Tab::Project::AdminSubtabs.new(project: bolete).to_a
-
-      assert_equal(
-        [Tab::Project::AdminDetails,
-         Tab::Project::AdminMembers,
-         Tab::Project::AdminAliases,
-         Tab::Project::AdminFieldSlips],
-        tabs.map(&:class)
-      )
-    end
-
-    def test_admin_subtabs_for_a_site_admin
-      bolete = projects(:bolete_project)
-      tabs = Tab::Project::AdminSubtabs.new(project: bolete,
-                                            site_admin: true).to_a
 
       assert_equal(
         [Tab::Project::AdminDetails,

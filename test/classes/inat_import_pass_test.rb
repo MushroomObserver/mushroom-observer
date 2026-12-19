@@ -11,6 +11,15 @@ class InatImportPassTest < UnitTestCase
     super
     @project = projects(:eol_project)
     @site = external_sites(:inaturalist)
+    stub_count(16)
+  end
+
+  # Every run asks how many are waiting before it imports
+  # anything, so a pass reaching a configured source asks this.
+  def stub_count(total)
+    stub_request(:get, inat_api_matcher("observations")).
+      to_return(status: 200,
+                body: { total_results: total }.to_json)
   end
 
   def auto_source(**args)
@@ -179,6 +188,62 @@ class InatImportPassTest < UnitTestCase
     assert_empty(pass.warnings)
   end
 
+  # The count decides per run, not once when a project admin turned
+  # this on: what the search covers moves.
+  def test_a_count_past_the_cap_turns_the_project_off_and_imports_nothing
+    source = auto_source
+    stub_count(Inat::Constants::IMPORT_CAP + 1)
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_not(source.reload.auto_import?,
+               "A count past the cap should hand the switch back")
+    assert_match(/past/i, pass.warnings.join)
+  end
+
+  # A refusal leaves the last stored number in place, and that number
+  # says nothing about what the search covers today.
+  def test_no_count_from_inaturalist_holds_the_import
+    source = auto_source
+    source.update_columns(candidate_count: 16,
+                          candidate_count_checked_at: 1.day.ago)
+    stub_request(:get, inat_api_matcher("observations")).
+      to_return(status: 503, body: "")
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert(source.reload.auto_import?,
+           "No answer is not a reason to hand the switch back")
+    assert_match(/gave no count/, pass.notes.join)
+  end
+
+  # A whole-search walk's continuation jobs hold the record until the
+  # last one finishes; a batch started beside them would reset its
+  # counters and walk from a cursor they have moved past.
+  def test_a_walk_still_running_holds_the_next_batch
+    source = auto_source
+    InatImport.create!(project_id: source.project_id, user: @project.user,
+                       import_others: true, state: "Importing",
+                       walk_cursor: 4242)
+
+    pass = pass_with(usable_credential) { run_pass }
+
+    assert_equal(0, pass.started)
+    assert_match(/already running/, pass.notes.join)
+  end
+
+  # The number a run asks for is the one the panel then shows.
+  def test_a_run_stores_the_count_it_asked_for
+    source = auto_source
+    stub_count(42)
+
+    pass_with(usable_credential) { run_pass }
+
+    assert_equal(42, source.reload.candidate_count)
+  end
+
   # A sweep spans cycles, so the next one picks the walk up where the
   # batch stopped rather than re-reading what it already walked past.
   def test_a_pass_resumes_from_the_walk_cursor
@@ -201,7 +266,7 @@ class InatImportPassTest < UnitTestCase
   # targets that have one, which is a different import, so the pass
   # asks for the lookup and leaves the import to a later cycle.
   def test_a_target_with_no_saved_lookup_is_asked_for_and_the_import_waits
-    source = auto_source(use_constraints: true)
+    source = auto_source
     search = Inat::ProjectSearch.new(source)
     pass = nil
 
@@ -246,7 +311,7 @@ class InatImportPassTest < UnitTestCase
   # every fungus in the project's area and dates, which the manual
   # import refuses too.
   def test_unresolved_targets_hold_the_import
-    source = auto_source(use_constraints: true)
+    source = auto_source
     search = Inat::ProjectSearch.new(source)
     search.stub(:complete?, true) do
       search.stub(:targets_resolved?, false) do

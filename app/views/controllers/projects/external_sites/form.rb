@@ -4,52 +4,23 @@
 # MO may do about them (#5416). Rendered by
 # `Projects::ExternalSitesController#index`, inside that site's panel.
 #
-# Each of the two source shapes carries what it would bring in -- the
-# observations matching it that MO does not already hold -- so an admin
-# can see what a setting means before turning importing on.
+# The settings carry what they would bring in -- the observations
+# matching them that MO does not already hold -- so an admin sees what
+# a setting means before turning importing on, and the count is what
+# decides whether it may be turned on.
 module Views::Controllers::Projects::ExternalSites
   class Form < ::Components::ApplicationForm
     prop :project, ::Project
-    prop :candidates, ::Inat::CandidateCount::Candidates
 
     def initialize(model, **attrs)
       super
     end
 
     def view_template
-      super do
-        render_constraints_field
-        render_remote_project_field
-        render_candidates_line
-        render_action_fields
-        number_field(:import_limit,
-                     label: :project_sites_import_limit.l,
-                     help: :project_sites_import_limit_help.t,
-                     inline: true, min: 1, wrap_class: "mt-3")
-        submit(:save.ti, class: "mt-3")
-      end
+      super { render_remote_project_field }
     end
 
     private
-
-    # A project with nothing to constrain by has nothing to follow, so
-    # it gets the reason rather than a checkbox that would do nothing.
-    def render_constraints_field
-      return Help(content: :project_sites_no_constraints.l) unless
-        @project.constraints?
-
-      checkbox_field(:use_constraints,
-                     label: :project_sites_use_constraints.l,
-                     help: :project_sites_use_constraints_help.t,
-                     help_collapse: true)
-    end
-
-    def render_candidates_line
-      render(Views::Controllers::Projects::Candidates.new(
-               candidates: @candidates,
-               import_limit: model.import_limit
-             ))
-    end
 
     # Two states in one place: what the saved project resolved to, and
     # the field for naming one. The clear button swaps them back without
@@ -93,17 +64,9 @@ module Views::Controllers::Projects::ExternalSites
                    label: :project_sites_remote_project.l, inline: true,
                    help: :project_sites_remote_project_help.t,
                    help_collapse: true,
+                   button: :save.ti, button_type: :submit,
                    data: { remote_project_target: "input" })
       end
-    end
-
-    def render_action_fields
-      checkbox_field(:importing, label: :project_sites_importing.l,
-                                 help: :project_sites_importing_help.t,
-                                 help_collapse: true, wrap_class: "mt-3")
-      checkbox_field(:auto_import, label: :project_sites_auto_import.l,
-                                   help: :project_sites_auto_import_help.t,
-                                   help_collapse: true)
     end
 
     def resolved?
