@@ -107,6 +107,24 @@ module Views::Layouts
       assert_no_html(html, "a[title='#{:edit_reflection_tooltip.l}']")
     end
 
+    # The Observation's owner may delete, but not edit, a sequence
+    # another user added.
+    def test_sequence_delete_without_edit_for_observation_owner
+      seq = Sequence.create!(
+        observation: observations(:locally_sequenced_obs),
+        user: users(:rolf), locus: "ITS", bases: "ACGTTGCAACGTTGCA"
+      )
+
+      html = render(Header::EditDeleteIcons.new(
+                      object: seq, user: seq.observation.user
+                    ))
+
+      assert_html(html, ".object_edit .inline-icon-link", count: 1)
+      assert_html(html,
+                  ".object_edit form[action='#{routes.sequence_path(seq.id)}']")
+      assert_no_html(html, ".object_edit a[href*='edit']")
+    end
+
     private
 
     def render_icons(**)
