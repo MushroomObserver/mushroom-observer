@@ -37,6 +37,25 @@ class ProjectAutoImportModalSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # The running count changes while the modal is closed, so opening it
+  # again has to ask the server rather than show the earlier copy.
+  def test_reopening_the_off_modal_shows_the_current_count
+    project = project_with_importing_site(auto_import: true)
+    import = InatImport.create!(project: project, user: users(:dick),
+                                import_others: true, state: "Importing",
+                                imported_count: 3)
+    visit(project_external_sites_path(project_id: project.id))
+
+    click_link(:project_auto_import_turn_off.l)
+    assert_selector("#modal_project_auto_import_off p", text: /\b3\b/)
+    within("#modal_project_auto_import_off") { find(".close").click }
+    assert_no_selector("#modal_project_auto_import_off", visible: :visible)
+
+    import.update!(imported_count: 5)
+    click_link(:project_auto_import_turn_off.l)
+    assert_selector("#modal_project_auto_import_off p", text: /\b5\b/)
+  end
+
   private
 
   # A count that is known and fits is what offers the switch.

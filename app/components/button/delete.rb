@@ -10,6 +10,9 @@
 # modal that is the confirmation wants, since a second confirmation
 # opens a modal behind the one already on screen.
 #
+# `danger: false` keeps the label black: for a choice that turns
+# something off rather than destroying it.
+#
 # A variant that paints the button keeps its own colour -- `text-danger`
 # is `!important` on a `.btn`, so it would otherwise recolour the label
 # of a primary or danger button.
@@ -36,10 +39,12 @@
 class Components::Button::Delete < Components::Button::CRUDBase
   PAINTED_VARIANTS = [:primary, :danger, :warning, :success, :info].freeze
 
-  def initialize(target:, name: nil, icon: :delete, **html_attrs)
+  def initialize(target:, name: nil, icon: :delete, danger: true,
+                 **html_attrs)
     confirm = confirm_text(html_attrs.delete(:confirm))
     html_class = [html_attrs.delete(:class),
-                  danger_class(html_attrs[:variant])].compact.join(" ")
+                  (danger_class(html_attrs[:variant]) if danger)].
+                 compact.join(" ")
     super(target: target,
           name: name || default_name(target),
           method: :delete,
