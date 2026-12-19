@@ -44,7 +44,6 @@ module Views::Controllers::Projects::Analytics
 
       h4(class: "mt-4") { plain(title.l) }
       Table(rows, variant: :striped, class: "analytics-table",
-                  wrap_class: "analytics-panel",
                   identifier: title.to_s.delete_prefix("project_")) do |t|
         t.column(label&.l, class: "analytics-label") { |row| plain(row.label) }
         add_count_columns(t, headers)
