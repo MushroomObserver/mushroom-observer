@@ -22,7 +22,7 @@ const internalConfig = {
   block_form_submission: true,
   content: document.getElementById('content'),
   get_template_uri: "/observations/images/uploads/new",
-  upload_image_uri: "/observations/images/uploads",
+  upload_image_uri: "/images/uploads",
   // progress_uri: "/ajax/upload_progress",
   dots: [".", "..", "..."],
   localized_text: {

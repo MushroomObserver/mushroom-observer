@@ -21,7 +21,7 @@ module Views::Controllers::Images::Reuse
   class Index::Form < Components::ApplicationForm
     PLACEHOLDER_ID = "__ID__"
 
-    prop :target, _Union(::Observation, ::User, ::GlossaryTerm)
+    prop :target, _Union(::Observation, ::User, ::GlossaryTerm, ::Project)
 
     def initialize(**)
       super(FormObject::ImageReuse.new, **)

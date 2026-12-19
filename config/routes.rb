@@ -284,8 +284,6 @@ MushroomObserver::Application.routes.draw do
     get("no_email/:id", to: "preferences#no_email", as: "no_email")
 
     resource :profile, only: [:edit, :update], controller: "profile"
-    put("profile/images(/:id)", to: "profile/images#detach",
-                                as: "profile_remove_image")
     resource :inat_link, only: [:new]
     resource :inat_opt_out, only: [:update]
     resource :content_purge, only: [:new, :create]
@@ -366,10 +364,6 @@ MushroomObserver::Application.routes.draw do
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
     member do
-      get("images/remove", to: "glossary_terms/images#remove",
-                           as: "remove_images_from")
-      put("images/detach", to: "glossary_terms/images#detach",
-                           as: "detach_image_from")
       get("versions", to: "glossary_terms/versions#show", as: "version_of")
     end
   end
@@ -434,6 +428,7 @@ MushroomObserver::Application.routes.draw do
       post("emails", to: "images/emails#create",
                      as: "send_commercial_inquiry_for")
       post("reuse", to: "images/reuse#update", as: "reuse")
+      delete("attachment", to: "images/reuse#destroy", as: "detach")
     end
     # Singular: one field slip extract per image, replaced on re-run.
     resource(:field_slip_extract, only: [:create, :edit, :update],
@@ -615,12 +610,17 @@ MushroomObserver::Application.routes.draw do
     resources :downloads, only: [:new, :create]
     resource :search, only: [:show, :new, :create]
 
-    # uploads are not under resources because the obs doesn't have an id yet
+    # Not under resources because the obs doesn't have an id yet.
+    # Just the carousel-slide template; the upload itself posts to
+    # the shared Images::UploadsController route below.
     get("images/uploads/new", to: "images/uploads#new",
                               as: "new_image_upload_for")
-    post("images/uploads", to: "images/uploads#create",
-                           as: "upload_image_for")
   end
+
+  # Builds a standalone Image from a raw file upload, with no other
+  # association yet -- shared by every form that uploads a new image
+  # before the record it will attach to exists or is saved.
+  post("images/uploads", to: "images/uploads#create", as: "upload_image")
 
   resources :observations do
     resources :namings, only: [:index, :new, :create, :edit, :update, :destroy],

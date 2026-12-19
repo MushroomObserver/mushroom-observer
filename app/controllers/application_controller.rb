@@ -353,32 +353,32 @@ class ApplicationController < ActionController::Base
     [:copyright_holder, :image, :license_id, :notes, :original_name, :when]
   end
 
-  def upload_image(upload, copyright_holder, license_id, copyright_year)
-    image = Image.new(
-      image: upload,
-      user: @user,
-      when: Date.parse("#{copyright_year}0101"),
-      copyright_holder: copyright_holder,
-      license: License.safe_find(license_id)
-    )
-    deal_with_upload_errors_or_success(image)
+  # Shared flash-reporting entry point for an image upload: profile's
+  # and a project's single photo field, and the staged-upload-and-
+  # attach flow shared by GlossaryTerm/User/Project
+  # (Images::UploadsController#create_and_attach).
+  def upload_image(attributes)
+    result = ImageUpload.create(attributes)
+    return flash_uploaded_image(result.image) if result.success?
+
+    flash_image_upload_error(result.image)
+    nil
   end
 
-  def deal_with_upload_errors_or_success(image)
-    if !image.save
-      flash_object_errors(image)
-    elsif !image.process_image
+  def flash_uploaded_image(image)
+    name = image.original_name
+    name = "##{image.id}" if name.empty?
+    flash_notice(:runtime_image_uploaded_image.t(name: name))
+    image
+  end
+
+  def flash_image_upload_error(image)
+    if image.persisted?
       name = image.original_name
       name = "???" if name.empty?
-      flash_error(:runtime_profile_invalid_image.t(name: name))
-      flash_object_errors(image)
-    else
-      name = image.original_name
-      name = "##{image.id}" if name.empty?
-      flash_notice(:runtime_profile_uploaded_image.t(name: name))
-      return image
+      flash_error(:runtime_image_invalid_image.t(name: name))
     end
-    nil
+    flash_object_errors(image)
   end
 
   # ViewerAwareFormat's default `user` arg.
