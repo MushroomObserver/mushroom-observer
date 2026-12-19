@@ -108,9 +108,8 @@ module Views::Controllers::Projects::Analytics
     end
 
     def location_rows
-      [row(:project_analytics_specific_site,
-           [@analytics.specific_site_count],
-           [unspecific_count, unspecific_path]),
+      [with_row(:project_analytics_specific_site,
+                @analytics.specific_site_count, :occurrence_has_specific_site),
        with_row(:project_analytics_gps, @analytics.gps_count,
                 :occurrence_has_lat_lng)]
     end
@@ -120,13 +119,6 @@ module Views::Controllers::Projects::Analytics
     def with_row(tag, with, filter)
       row(tag, [with, obs_path(filter => true)],
           [full_bar - with, obs_path(filter => false)])
-    end
-
-    def unspecific_count = full_bar - @analytics.specific_site_count
-
-    def unspecific_path
-      obs_path(occurrence_has_lat_lng: false,
-               occurrence_at_locations: @analytics.unspecific_location_ids)
     end
 
     def slip_total = @analytics.slip_units.size

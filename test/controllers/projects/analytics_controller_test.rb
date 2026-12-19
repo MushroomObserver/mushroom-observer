@@ -50,12 +50,11 @@ module Projects
                     observations_path(project: project.id,
                                       has_field_slips: true,
                                       occurrence_has_slip_collector: false))
-      assert_select(
-        ".table-analytics_location_data a[href=?]",
-        observations_path(project: project.id,
-                          occurrence_has_lat_lng: false,
-                          occurrence_at_locations: [locations(:burbank).id])
-      )
+      [true, false].each do |bool|
+        assert_select(".table-analytics_location_data a[href=?]",
+                      observations_path(project: project.id,
+                                        occurrence_has_specific_site: bool))
+      end
       assert_select(".table-analytics_attached_records a[href=?]",
                     observations_path(project: project.id,
                                       occurrence_has_herbarium_records:

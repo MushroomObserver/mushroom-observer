@@ -6,10 +6,6 @@
 # not in the Project's observations, so they are left out of every
 # count but #excluded_count.
 class Project::Analytics
-  # A Location naming no county is specific when its box is smaller
-  # than this, in km².
-  SPECIFIC_AREA = 500
-  COUNTY = /\bCos?\.(?=[,\s]|\z)|\bCount(?:y|ies)\b|\bParish\b/
   # Field_Slip_ID holds the consensus name as of the last save from the
   # field slip page, and Field_Slip_ID_By_id is the hidden id the ID By
   # autocompleter submits; neither is something written on a slip.
@@ -56,12 +52,8 @@ class Project::Analytics
 
   def gps_count = units.count { |unit| unit.observations.any?(&:gps?) }
 
-  def specific_site_count = units.size - unspecific_units.size
-
-  # Locations of the Observations with no specific site.
-  def unspecific_location_ids
-    unspecific_units.
-      flat_map { |unit| unit.observations.map(&:location_id) }.uniq.compact
+  def specific_site_count
+    units.count { |unit| unit.observations.any? { |obs| specific_site?(obs) } }
   end
 
   # {notes key => slip units with it filled}, for every key any slip
@@ -77,12 +69,6 @@ class Project::Analytics
   def fungarium_record_count = count_units(fungarium_obs_ids)
 
   private
-
-  def unspecific_units
-    @unspecific_units ||= units.reject do |unit|
-      unit.observations.any? { |obs| specific_site?(obs) }
-    end
-  end
 
   def rows
     @rows ||= project.observations.
@@ -122,23 +108,24 @@ class Project::Analytics
   end
 
   def specific_location?(location_id)
-    location_specificity[location_id]
+    specific_location_ids.include?(location_id)
   end
 
-  def location_specificity
-    @location_specificity ||=
+  def specific_location_ids
+    @specific_location_ids ||=
       Location.where(id: rows.filter_map(&:location_id).uniq).
-      pluck(:id, :name, :box_area).
-      to_h do |id, name, area|
-        [id, name.match?(COUNTY) || (area.present? && area < SPECIFIC_AREA)]
-      end
+      specific_site.pluck(:id).to_set
   end
 
   def filled_keys(obs)
     obs.notes.to_h.filter_map do |key, value|
-      key if value.present? && NOT_SLIP_FIELDS.exclude?(key)
+      key if filled?(value) && NOT_SLIP_FIELDS.exclude?(key)
     end
   end
+
+  # As Observation.with_filled_notes_fields reads it: only an empty or
+  # nil value is empty.
+  def filled?(value) = !value.nil? && value != ""
 
   def obs_ids = rows.map(&:id)
 

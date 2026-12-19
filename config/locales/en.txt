@@ -4680,13 +4680,13 @@
   query_has_notes_fields: with notes fields
   query_lacks_notes_fields: without notes fields
   query_occurrence_has_lat_lng: geolocation, public or hidden, on any duplicate
+  query_occurrence_has_specific_site: a specific site, on any duplicate
   query_occurrence_has_slip_collector: collector read from a field slip, on any duplicate
   query_occurrence_has_images: images, on any duplicate
   query_occurrence_has_herbarium_records: fungarium records, on any duplicate
   query_occurrence_has_sequences: sequences, on any duplicate
   query_occurrence_has_notes_fields: notes fields, on any duplicate
   query_occurrence_lacks_notes_fields: without notes fields, on every duplicate
-  query_occurrence_at_locations: every duplicate at locations
   query_has_observations: with observations
   query_has_public_lat_lng: public geolocation
   query_has_sequences: with sequences

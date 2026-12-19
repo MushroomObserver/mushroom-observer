@@ -39,14 +39,21 @@ class Project::AnalyticsTest < UnitTestCase
     assert_equal(1, @analytics.collector_count)
     assert_equal(1, @analytics.gps_count)
     assert_equal(1, @analytics.specific_site_count)
-    assert_equal([@vague.id], @analytics.unspecific_location_ids)
   end
 
   def test_a_small_location_is_specific
     @vague.update_column(:box_area, 10)
 
     assert_equal(4, @analytics.specific_site_count)
-    assert_empty(@analytics.unspecific_location_ids)
+  end
+
+  # A key stored with an empty value is not filled, as the
+  # Observation filter behind the link reads it.
+  def test_an_empty_notes_value_is_not_filled
+    observations(:owner_accepts_general_questions).
+      update_columns(notes: { Habit: "", Substrate: "log" })
+
+    assert_equal({ Substrate: 2, Habit: 1 }, @analytics.slip_field_counts)
   end
 
   # A collector on the Observation is not evidence that the slip shows

@@ -183,9 +183,8 @@ class Query::ObservationsTest < UnitTestCase
       :Observation, occurrence_lacks_notes_fields: %w[substrate]
     )
     assert_query(
-      Observation.occurrence_at_locations([locations(:burbank).id]).
-        order_by_default,
-      :Observation, occurrence_at_locations: [locations(:burbank).id]
+      Observation.occurrence_has_specific_site(false).order_by_default,
+      :Observation, occurrence_has_specific_site: false
     )
   end
 

@@ -97,21 +97,31 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
     }
 
     scope :occurrence_has_notes_fields, lambda { |fields|
-      occurrence_condition(Observation.unscoped.has_notes_fields(fields), true)
+      members = Observation.unscoped.with_filled_notes_fields(fields)
+      occurrence_condition(members, true)
     }
 
     scope :occurrence_lacks_notes_fields, lambda { |fields|
-      occurrence_condition(Observation.unscoped.has_notes_fields(fields),
-                           false)
+      members = Observation.unscoped.with_filled_notes_fields(fields)
+      occurrence_condition(members, false)
     }
 
-    # Groups whose every member is at one of the given Locations.
-    scope :occurrence_at_locations, lambda { |locations|
-      ids = ::Lookup::Locations.new(locations).ids
-      elsewhere = Observation.unscoped.
-                  where(location_id: nil).or(Observation.unscoped.
-                  where.not(location_id: ids))
-      occurrence_condition(elsewhere, false)
+    # Like has_notes_fields, but a key stored with an empty or nil value
+    # does not count.
+    scope :with_filled_notes_fields, lambda { |fields|
+      return if (fields = [fields].flatten).empty?
+
+      where(fields.map { |field| notes_field_filled_condition(field) }.
+            reduce(:or))
+    }
+
+    # A group with GPS, or with a member at a specific-site Location.
+    scope :occurrence_has_specific_site, lambda { |bool = true|
+      members = Observation.unscoped.where.not(lat: nil).or(
+        Observation.unscoped.where(location_id: Location.specific_site.
+                                                select(:id))
+      )
+      occurrence_condition(members, bool)
     }
 
     # Observations with a photo whose completed Field Slip read has the
@@ -1001,6 +1011,16 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
     # a quote or a backslash, so the name needs escaping only for LIKE.
     def notes_field_presence_condition(field)
       Observation[:notes].matches("%:#{sanitize_sql_like(field.to_s)}:%")
+    end
+
+    # YAML stores an empty value as `:key: ''` and a nil one as `:key:`
+    # at the end of its line. `matches(...).not`, since does_not_match
+    # runs its pattern through the column's YAML serializer.
+    def notes_field_filled_condition(field)
+      key = ":#{sanitize_sql_like(field.to_s)}:"
+      notes_field_presence_condition(field).
+        and(Observation[:notes].matches("%#{key} ''%").not).
+        and(Observation[:notes].matches("%#{key}\n%").not)
     end
 
     def confidence_single_value(value)

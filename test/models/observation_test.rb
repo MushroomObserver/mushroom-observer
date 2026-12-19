@@ -2104,18 +2104,35 @@ class ObservationTest < UnitTestCase
     assert_not_includes(lacking, second)
   end
 
-  def test_occurrence_at_locations_needs_every_member_there
+  # A group has a specific site when any member has GPS or sits at a
+  # specific-site Location; a member with no Location has neither.
+  def test_occurrence_has_specific_site
     first, second, lone = occurrence_scope_fixtures
-    here = locations(:burbank)
-    Observation.where(id: [first, lone]).update_all(location_id: here.id)
-    second.update_columns(location_id: locations(:albion).id)
+    vague = locations(:burbank)
+    vague.update_column(:box_area, 5000)
+    county = locations(:albion)
+    county.update_column(:name, "Albion, Mendocino Co., California, USA")
+    Observation.where(id: [first, lone]).update_all(location_id: vague.id)
+    second.update_columns(location_id: county.id)
 
-    at_here = Observation.occurrence_at_locations([here.id])
-    assert_includes(at_here, lone)
-    assert_not_includes(at_here, first)
+    assert_occurrence_scope(:occurrence_has_specific_site,
+                            first:, second:, lone:)
 
-    second.update_columns(location_id: here.id)
-    assert_includes(Observation.occurrence_at_locations([here.id]), first)
+    second.update_columns(location_id: nil)
+    assert_includes(Observation.occurrence_has_specific_site(false), first)
+  end
+
+  # An empty or nil value is not a filled notes field.
+  def test_scope_with_filled_notes_fields
+    filled = Observation.create!(notes: { Substrate: "wood" }, user: rolf)
+    empty = Observation.create!(notes: { Substrate: "" }, user: rolf)
+    nil_value = Observation.create!(notes: { Substrate: nil, Habit: "x" },
+                                    user: rolf)
+    found = Observation.with_filled_notes_fields("Substrate")
+
+    assert_includes(found, filled)
+    assert_not_includes(found, empty)
+    assert_not_includes(found, nil_value)
   end
 
   def test_scope_lacks_notes_fields
