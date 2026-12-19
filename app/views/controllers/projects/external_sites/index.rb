@@ -60,7 +60,8 @@ module Views::Controllers::Projects::ExternalSites
     # landing count replaces whole.
     def render_candidates_region(project_site)
       render(Views::Controllers::Projects::Candidates.new(
-               candidates: @candidates, project_site: project_site
+               candidates: @candidates, project_site: project_site,
+               frame: :fetch
              ))
     end
   end

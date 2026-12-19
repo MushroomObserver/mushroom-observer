@@ -357,14 +357,33 @@ module Projects
       )
     end
 
-    # Nothing to count, so nothing to refresh.
-    def test_refresh_count_without_an_inat_import_row
-      assert_no_enqueued_jobs(only: InatCandidateCountJob) do
+    # The External Sites panel offers the count before its form has
+    # been saved, so the button starts the row the count is stored on.
+    def test_refresh_count_without_an_inat_row_starts_one
+      assert_enqueued_jobs(1, only: InatCandidateCountJob) do
         post(:refresh_count, params: { project_id: @project.id },
                              as: :turbo_stream)
       end
 
+      assert_response(:success)
+      site = @project.project_external_sites.
+             find_by!(external_site: external_sites(:inaturalist))
+      assert_nil(site.remote_project_id)
+      assert_not(site.importing)
+    end
+
+    # No constraints and no iNat project: nothing to count.
+    def test_refresh_count_with_nothing_to_search
+      project = projects(:rolf_project)
+      assert_not(project.constraints?)
+
+      assert_no_enqueued_jobs(only: InatCandidateCountJob) do
+        post(:refresh_count, params: { project_id: project.id },
+                             as: :turbo_stream)
+      end
+
       assert_response(:not_found)
+      assert_empty(project.project_external_sites)
     end
 
     private

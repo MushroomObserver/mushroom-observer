@@ -729,6 +729,7 @@ MushroomObserver::Application.routes.draw do
                                controller: "projects/external_sites" do
       collection do
         post :look_up
+        get :candidates
       end
     end
     # Whether iNaturalist imports arrive without anyone starting
