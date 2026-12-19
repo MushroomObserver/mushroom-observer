@@ -36,24 +36,27 @@ module Views::Controllers::Projects::AutoImports
       end
     end
 
-    # With an import running there are two ways out of it, and the
-    # one that stops it says so plainly: the Observation being
-    # imported finishes either way.
+    # No Cancel: the header's X does the same. With an import running
+    # there are two ways out of it, styled alike so neither reads as
+    # the default, and the one that stops it says so plainly: the
+    # Observation being imported finishes either way.
     def render_buttons
-      render(Components::Modal::CloseButton.new)
-      if @running_import
+      unless @running_import
+        return render_turn_off(:project_auto_import_off_confirm.l,
+                               variant: :primary)
+      end
+
+      div(class: "d-flex justify-content-between flex-wrap gap-2") do
         render_turn_off(:project_auto_import_off_and_stop.l, stop: "1")
         render_turn_off(:project_auto_import_off_and_finish.l)
-      else
-        render_turn_off(:project_auto_import_off_confirm.l)
       end
     end
 
     # `confirm: false` and `icon: nil`: this modal is the confirmation,
     # and a second one opens behind it.
-    def render_turn_off(name, **params)
-      Button(type: :delete, name: name, variant: :primary,
-             icon: nil, confirm: false, class: "ml-2",
+    def render_turn_off(name, variant: :default, **params)
+      Button(type: :delete, name: name, variant: variant,
+             icon: nil, confirm: false, danger: false,
              target: project_auto_import_path(
                project_id: @project_site.project_id, **params
              ))

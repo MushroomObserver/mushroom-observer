@@ -80,6 +80,8 @@ module Projects
                     text: :project_auto_import_off_and_finish.l)
       assert_select("#modal_project_auto_import_off p",
                     text: /143/)
+      # The header's X closes the modal; a Cancel would repeat it.
+      assert_select(".modal-footer [data-dismiss='modal']", count: 0)
     end
 
     def test_turning_it_on_starts_an_import

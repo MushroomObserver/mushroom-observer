@@ -245,6 +245,9 @@ module Projects
         "#project_site_candidates a[data-modal=?]",
         "modal_#{Views::Controllers::Projects::AutoImports::ConfirmOff::MODAL_ID}"
       )
+      # A copy left on the page would show a stale count.
+      assert_select("#project_site_candidates " \
+                    "a[data-modal-toggle-always-fresh-value='true']")
       assert_select("#project_site_candidates a",
                     { text: :project_import_start.l, count: 0 })
       assert_select("#project_site_candidates button",
