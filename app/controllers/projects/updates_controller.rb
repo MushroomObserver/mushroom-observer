@@ -29,7 +29,7 @@ module Projects
     # The job answers by replacing the count on the page, which keeps
     # the request off iNat and the grid where it was.
     def refresh_count
-      site = inat_site
+      site = inat_site || start_inat_site
       return head(:not_found) unless site
 
       look_up_targets_first(site)
@@ -135,6 +135,18 @@ module Projects
 
       @inat_site = @project.project_external_sites.
                    find_by(external_site: ExternalSite.inaturalist)
+    end
+
+    # A project with constraints can be counted before anyone has saved
+    # its External Sites form, and the count is stored on this row.
+    # Settings left at their defaults, so the form keeps whatever the
+    # admin has typed and not yet saved.
+    def start_inat_site
+      site = @project.project_external_sites.
+             new(external_site: ExternalSite.inaturalist)
+      return unless site.configured? && site.save
+
+      @inat_site = site
     end
 
     # A count waits on every target having a saved iNat lookup, so a

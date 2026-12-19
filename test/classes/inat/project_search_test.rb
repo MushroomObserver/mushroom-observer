@@ -40,6 +40,21 @@ class Inat::ProjectSearchTest < UnitTestCase
                     CGI.escape(Inat::Constants::IMPORTABLE_TAXON_IDS_ARG))
   end
 
+  # iNat's website shows a blank page for a taxon list in `taxon_id`.
+  def test_the_web_url_shows_what_the_count_counts
+    query = Rack::Utils.parse_query(
+      search(remote_project_id: "102213").web_url.split("?", 2).last
+    )
+
+    assert_equal(Inat::Constants::IMPORTABLE_TAXON_IDS_ARG,
+                 query["taxon_ids"])
+    assert_not(query.key?("taxon_id"))
+    assert_equal(Inat::Constants::MO_URL_OBSERVATION_FIELD_NAME,
+                 query["without_field"])
+    assert_equal("any", query["verifiable"])
+    assert_equal("102213", query["project_id"])
+  end
+
   def test_the_constraints_narrow_the_search
     @project.update!(location: locations(:burbank))
     stub_request(:get, inat_api_matcher("places")).

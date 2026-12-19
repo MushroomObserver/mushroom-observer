@@ -19,9 +19,15 @@ module Views::Controllers::Projects
 
     prop :candidates, ::Inat::CandidateCount::Candidates
     prop :project_site, _Nilable(::ProjectExternalSite), default: nil
+    # The page drawn right after a save can miss the broadcast of the
+    # count that save queued, since the job may answer before the page
+    # is listening. :fetch draws a pending region as a frame that asks
+    # for the region again once the page has loaded, and :answer is the
+    # frame that request gets back.
+    prop :frame, _Union(:none, :fetch, :answer), default: :none
 
     def view_template
-      div(id: REGION_ID) do
+      render_region do
         render_count
         div(id: STATUS_ID)
         render_progress
@@ -35,6 +41,27 @@ module Views::Controllers::Projects
     end
 
     private
+
+    def render_region(&block)
+      case @frame
+      when :answer then turbo_frame_tag(REGION_ID, &block)
+      when :fetch
+        return div(id: REGION_ID, &block) unless count_pending?
+
+        turbo_frame_tag(REGION_ID, src: region_path, &block)
+      else div(id: REGION_ID, &block)
+      end
+    end
+
+    def count_pending?
+      @project_site&.candidate_count_pending? || false
+    end
+
+    def region_path
+      candidates_project_external_sites_path(
+        project_id: @project_site.project_id
+      )
+    end
 
     # The number answers how many are waiting to be imported, which
     # a project someone imports by hand asks and one importing
@@ -114,9 +141,12 @@ module Views::Controllers::Projects
       end
     end
 
+    # Fetched on every open: a copy left on the page from an earlier
+    # open would show a stale count.
     def render_toggle(name, target, modal_id)
       Button(type: :modal, name: name, target: target,
-             modal_id: modal_id)
+             modal_id: modal_id,
+             data: { modal_toggle_always_fresh_value: true })
     end
 
     # What a project admin turning it off has to decide about.
@@ -187,7 +217,7 @@ module Views::Controllers::Projects
       return if @candidates.incomplete? || !@candidates.configured
 
       Link(type: :external, content: :project_updates_inat_search.l,
-           path: ::Inat::ProjectSearch.new(@project_site).url)
+           path: ::Inat::ProjectSearch.new(@project_site).web_url)
     end
 
     def candidates_text
@@ -212,6 +242,7 @@ module Views::Controllers::Projects
     end
 
     def checked_at_text
+      return :project_auto_import_counting.t if count_pending?
       return :project_sites_count_never_checked.t unless @candidates.checked_at
 
       :project_sites_count_checked.t(time: @candidates.checked_at.web_time)
