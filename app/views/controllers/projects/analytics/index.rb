@@ -2,14 +2,23 @@
 
 # The Project Analytics tab: tables of counts, each linking to the
 # Observation index filtered to the Observations behind it, where a
-# filter can express it.
+# filter can express it. Beside each row a bar shows its counts on one
+# scale for the whole page, where Distinct Observations is a full bar.
 module Views::Controllers::Projects::Analytics
   class Index < Views::FullPageBase
     prop :project, ::Project
     prop :analytics, ::Project::Analytics
 
-    # A table row: a label, then [count, path or nil] pairs.
-    Row = Data.define(:label, :cells)
+    # A table row: a label, then [count, path or nil] pairs. A row
+    # whose count is not a share of the Project's Observations has no
+    # bar.
+    Row = Data.define(:label, :cells, :bar) do
+      def initialize(label:, cells:, bar: true) = super
+    end
+
+    WITH_WITHOUT = [:project_analytics_with, :project_analytics_without].freeze
+    FILLED_EMPTY = [:project_analytics_filled, :project_analytics_empty].freeze
+    BAR_LEVELS = [:success, :danger].freeze
 
     def view_template
       container_class(:wide)
@@ -17,32 +26,29 @@ module Views::Controllers::Projects::Analytics
       add_project_banner(@project)
 
       render_table(:project_analytics_overview, overview_rows)
-      render_table(:project_analytics_specimens, specimen_rows,
-                   headers: [:project_analytics_with,
-                             :project_analytics_without])
-      render_slip_sections if @project.field_slip_prefix.present?
+      render_table(:project_analytics_attached_records, attached_rows,
+                   headers: WITH_WITHOUT)
+      render_table(:project_analytics_location_data, location_rows,
+                   headers: FILLED_EMPTY)
+      return if @project.field_slip_prefix.blank?
+
+      render_table(:project_analytics_field_slip_data, field_slip_rows,
+                   headers: FILLED_EMPTY)
     end
 
     private
-
-    def render_slip_sections
-      render_table(:project_analytics_slips, slip_rows)
-      render_table(:project_analytics_key_data, key_data_rows,
-                   headers: [:project_analytics_filled,
-                             :project_analytics_empty])
-      render_table(:project_analytics_slip_fields, slip_field_rows,
-                   headers: [:project_analytics_filled,
-                             :project_analytics_empty])
-    end
 
     def render_table(title, rows, headers: [:project_analytics_count])
       return if rows.empty?
 
       h4(class: "mt-4") { plain(title.l) }
-      Table(rows, variant: :striped,
+      Table(rows, variant: :striped, class: "analytics-table",
                   identifier: title.to_s.delete_prefix("project_")) do |t|
-        t.column(first_header(headers)) { |row| plain(row.label) }
+        t.column(first_header(headers), class: "analytics-label") do |row|
+          plain(row.label)
+        end
         add_count_columns(t, headers)
+        t.column(nil, class: "analytics-bar-cell") { |row| render_bar(row) }
       end
     end
 
@@ -64,72 +70,89 @@ module Views::Controllers::Projects::Analytics
       Link(type: :get, name: count.to_s, target: path)
     end
 
+    def render_bar(row)
+      return unless row.bar && full_bar.positive?
+
+      segments = row.cells.map(&:first).zip(BAR_LEVELS).map do |count, level|
+        [(100.0 * count / full_bar).round(2), level]
+      end
+      ProgressBar(segments:, class: "analytics-bar", aria_hidden: "true")
+    end
+
+    def full_bar = @analytics.observation_count
+
     def overview_rows
       [row(:project_analytics_observations,
            [@analytics.observation_count, obs_path]),
        row(:project_analytics_duplicates,
            [@analytics.duplicate_count, obs_path(has_occurrence: true)]),
-       row(:project_analytics_excluded,
-           [@analytics.excluded_count,
-            observations_path(project_excluded: @project.id)])]
+       Row.new(label: :project_analytics_excluded.l,
+               cells: [[@analytics.excluded_count,
+                        observations_path(project_excluded: @project.id)]],
+               bar: false)]
     end
 
-    def slip_rows
-      [row(:project_analytics_slips_recorded,
-           [@analytics.slip_units.size, obs_path(has_field_slips: true)]),
-       row(:project_analytics_without_slips,
-           [@analytics.without_slip_count, obs_path(has_field_slips: false)])]
+    def attached_rows
+      [with_row(:project_analytics_images, @analytics.image_count,
+                :occurrence_has_images),
+       slips_row,
+       with_row(:project_analytics_sequences, @analytics.sequence_count,
+                :occurrence_has_sequences),
+       with_row(:project_analytics_fungarium_records,
+                @analytics.fungarium_record_count,
+                :occurrence_has_herbarium_records)].compact
     end
 
-    def key_data_rows
-      [filled_row(:project_analytics_collector, @analytics.collector_count,
-                  :occurrence_has_collector),
-       row(:project_analytics_specific_site, [@analytics.specific_site_count],
+    def slips_row
+      return if @project.field_slip_prefix.blank?
+
+      with_row(:project_analytics_slips, slip_total, :has_field_slips)
+    end
+
+    def location_rows
+      [row(:project_analytics_specific_site,
+           [@analytics.specific_site_count],
            [unspecific_count, unspecific_path]),
-       filled_row(:project_analytics_gps, @analytics.gps_count,
-                  :occurrence_has_lat_lng)]
+       with_row(:project_analytics_gps, @analytics.gps_count,
+                :occurrence_has_lat_lng)]
     end
 
-    # A slip row whose filled and empty counts are one filter, true and false.
-    def filled_row(tag, filled, filter)
-      row(tag, [filled, slip_obs_path(filter => true)],
-          [slip_total - filled, slip_obs_path(filter => false)])
+    # A row whose two counts are one filter, true and false, over every
+    # distinct Observation.
+    def with_row(tag, with, filter)
+      row(tag, [with, obs_path(filter => true)],
+          [full_bar - with, obs_path(filter => false)])
     end
 
-    def unspecific_count = slip_total - @analytics.specific_site_count
+    def unspecific_count = full_bar - @analytics.specific_site_count
 
     def unspecific_path
-      slip_obs_path(occurrence_has_lat_lng: false,
-                    occurrence_at_locations:
-                      @analytics.unspecific_location_ids)
+      obs_path(occurrence_has_lat_lng: false,
+               occurrence_at_locations: @analytics.unspecific_location_ids)
     end
 
     def slip_total = @analytics.slip_units.size
 
+    def field_slip_rows = [collector_row] + slip_field_rows
+
+    def collector_row
+      filled = @analytics.collector_count
+      row(:project_analytics_collector,
+          [filled, slip_obs_path(occurrence_has_collector: true)],
+          [slip_total - filled,
+           slip_obs_path(occurrence_has_collector: false)])
+    end
+
     def slip_field_rows
-      total = slip_total
       @analytics.slip_field_counts.map do |key, filled|
         field = key.to_s
         Row.new(
           label: field.tr("_", " "),
           cells: [[filled, slip_obs_path(occurrence_has_notes_fields: field)],
-                  [total - filled,
+                  [slip_total - filled,
                    slip_obs_path(occurrence_lacks_notes_fields: field)]]
         )
       end
-    end
-
-    def specimen_rows
-      total = @analytics.observation_count
-      sequences = @analytics.sequence_count
-      records = @analytics.fungarium_record_count
-      [row(:project_analytics_sequences,
-           [sequences, obs_path(occurrence_has_sequences: true)],
-           [total - sequences, obs_path(occurrence_has_sequences: false)]),
-       row(:project_analytics_fungarium_records,
-           [records, obs_path(occurrence_has_herbarium_records: true)],
-           [total - records,
-            obs_path(occurrence_has_herbarium_records: false)])]
     end
 
     def row(tag, *cells) = Row.new(label: tag.l, cells:)

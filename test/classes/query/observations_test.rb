@@ -169,6 +169,8 @@ class Query::ObservationsTest < UnitTestCase
                  :Observation, occurrence_has_collector: true)
     assert_query(Observation.occurrence_has_lat_lng(false).order_by_default,
                  :Observation, occurrence_has_lat_lng: false)
+    assert_query(Observation.occurrence_has_images(false).order_by_default,
+                 :Observation, occurrence_has_images: false)
     assert_query(
       Observation.occurrence_has_herbarium_records.order_by_default,
       :Observation, occurrence_has_herbarium_records: true

@@ -21,8 +21,10 @@ class Project::Analytics
   end
 
   ObsRow = Struct.new(:id, :occurrence_id, :lat, :location_id, :collector,
-                      :collector_user_id, :notes) do
+                      :collector_user_id, :thumb_image_id, :notes) do
     def gps? = lat.present?
+
+    def image? = thumb_image_id.present?
 
     def collector? = collector.present? || collector_user_id.present?
   end
@@ -44,20 +46,17 @@ class Project::Analytics
 
   def slip_units = @slip_units ||= units.select(&:on_slip?)
 
-  def without_slip_count = units.size - slip_units.size
-
   def collector_count = count_slip_units(&:collector?)
 
-  def gps_count = count_slip_units(&:gps?)
+  def image_count = units.count { |unit| unit.observations.any?(&:image?) }
 
-  def specific_site_count
-    count_slip_units { |obs| specific_site?(obs) }
-  end
+  def gps_count = units.count { |unit| unit.observations.any?(&:gps?) }
 
-  # Locations of the slip units with no specific site.
+  def specific_site_count = units.size - unspecific_units.size
+
+  # Locations of the Observations with no specific site.
   def unspecific_location_ids
-    slip_units.
-      reject { |unit| unit.observations.any? { |obs| specific_site?(obs) } }.
+    unspecific_units.
       flat_map { |unit| unit.observations.map(&:location_id) }.uniq.compact
   end
 
@@ -75,10 +74,16 @@ class Project::Analytics
 
   private
 
+  def unspecific_units
+    @unspecific_units ||= units.reject do |unit|
+      unit.observations.any? { |obs| specific_site?(obs) }
+    end
+  end
+
   def rows
     @rows ||= project.observations.
               pluck(:id, :occurrence_id, :lat, :location_id, :collector,
-                    :collector_user_id, :notes).
+                    :collector_user_id, :thumb_image_id, :notes).
               map { |values| ObsRow.new(*values) }
   end
 

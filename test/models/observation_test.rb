@@ -2082,7 +2082,10 @@ class ObservationTest < UnitTestCase
       herbarium_record: herbarium_records(:interesting_unknown)
     )
 
-    [:occurrence_has_lat_lng, :occurrence_has_collector,
+    first.update_columns(thumb_image_id: images(:in_situ_image).id)
+    Observation.where(id: [second, lone]).update_all(thumb_image_id: nil)
+
+    [:occurrence_has_lat_lng, :occurrence_has_collector, :occurrence_has_images,
      :occurrence_has_sequences, :occurrence_has_herbarium_records].
       each do |scope|
       assert_occurrence_scope(scope, first:, second:, lone:)

@@ -69,6 +69,7 @@ class Query::Observations < Query
   query_attr(:lacks_notes_fields, [:string])
   query_attr(:occurrence_has_lat_lng, :boolean)
   query_attr(:occurrence_has_collector, :boolean)
+  query_attr(:occurrence_has_images, :boolean)
   query_attr(:occurrence_has_herbarium_records, :boolean)
   query_attr(:occurrence_has_sequences, :boolean)
   query_attr(:occurrence_has_notes_fields, [:string])

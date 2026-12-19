@@ -74,6 +74,11 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       occurrence_condition(Observation.unscoped.where.not(lat: nil), bool)
     }
 
+    scope :occurrence_has_images, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.where.not(thumb_image_id: nil),
+                           bool)
+    }
+
     scope :occurrence_has_collector, lambda { |bool = true|
       occurrence_condition(Observation.unscoped.with_collector, bool)
     }

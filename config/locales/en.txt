@@ -2815,17 +2815,16 @@
   project_analytics_duplicates: Duplicate Observations
   project_analytics_excluded: Excluded Observations
   project_analytics_slips: Field Slips
-  project_analytics_slips_recorded: Field Slips Recorded
-  project_analytics_without_slips: Observations without Field Slips
-  project_analytics_key_data: Key data, for Observations with Field Slips
-  project_analytics_slip_fields: Other slip fields, for Observations with Field Slips
+  project_analytics_location_data: Location Data
+  project_analytics_field_slip_data: Field Slip Data
   project_analytics_field: Field
   project_analytics_filled: Filled
   project_analytics_empty: Empty
   project_analytics_collector: Collector
   project_analytics_specific_site: Specific site
   project_analytics_gps: GPS
-  project_analytics_specimens: Sequences and Fungarium Records
+  project_analytics_attached_records: Attached Records
+  project_analytics_images: Images
   project_analytics_sequences: DNA Sequences
   project_analytics_fungarium_records: Fungarium Records
   project_analytics_with: With
@@ -4682,6 +4681,7 @@
   query_lacks_notes_fields: without notes fields
   query_occurrence_has_lat_lng: geolocation, public or hidden, on any duplicate
   query_occurrence_has_collector: collector, on any duplicate
+  query_occurrence_has_images: images, on any duplicate
   query_occurrence_has_herbarium_records: fungarium records, on any duplicate
   query_occurrence_has_sequences: sequences, on any duplicate
   query_occurrence_has_notes_fields: notes fields, on any duplicate

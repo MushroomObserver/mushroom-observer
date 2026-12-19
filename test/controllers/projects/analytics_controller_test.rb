@@ -18,15 +18,16 @@ module Projects
                     observations_path(project: project.id),
                     text: Project::Analytics.new(project).
                           observation_count.to_s)
-      assert_select(".table-analytics_slips a[href=?]",
+      assert_select(".table-analytics_attached_records a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true))
-      assert_select(".table-analytics_key_data td",
-                    text: :project_analytics_collector.l)
-      assert_select(".table-analytics_specimens a[href=?]",
+      assert_select(".table-analytics_attached_records a[href=?]",
                     observations_path(project: project.id,
                                       occurrence_has_sequences: false))
-      assert_select(".table-analytics_slip_fields", count: 0)
+      assert_select(".table-analytics_location_data")
+      assert_select(".table-analytics_field_slip_data td",
+                    text: :project_analytics_collector.l)
+      assert_bars
     end
 
     def test_index_links_slip_fields_and_key_data
@@ -38,22 +39,22 @@ module Projects
       login
       get(:index, params: { project_id: project.id })
 
-      assert_select(".table-analytics_slip_fields a[href=?]",
+      assert_select(".table-analytics_field_slip_data a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true,
                                       occurrence_has_notes_fields:
                                         "Substrate"))
-      assert_select(".table-analytics_key_data a[href=?]",
+      assert_select(".table-analytics_field_slip_data a[href=?]",
                     observations_path(project: project.id,
                                       has_field_slips: true,
                                       occurrence_has_collector: false))
       assert_select(
-        ".table-analytics_key_data a[href=?]",
-        observations_path(project: project.id, has_field_slips: true,
+        ".table-analytics_location_data a[href=?]",
+        observations_path(project: project.id,
                           occurrence_has_lat_lng: false,
                           occurrence_at_locations: [locations(:burbank).id])
       )
-      assert_select(".table-analytics_specimens a[href=?]",
+      assert_select(".table-analytics_attached_records a[href=?]",
                     observations_path(project: project.id,
                                       occurrence_has_herbarium_records:
                                         false))
@@ -66,9 +67,11 @@ module Projects
 
       assert_response(:success)
       assert_select(".table-analytics_overview")
-      assert_select(".table-analytics_specimens")
-      assert_select(".table-analytics_slips", count: 0)
-      assert_select(".table-analytics_key_data", count: 0)
+      assert_select(".table-analytics_attached_records")
+      assert_select(".table-analytics_location_data")
+      assert_select(".table-analytics_attached_records td",
+                    text: :project_analytics_slips.l, count: 0)
+      assert_select(".table-analytics_field_slip_data", count: 0)
     end
 
     def test_index_unknown_project
@@ -76,6 +79,20 @@ module Projects
       get(:index, params: { project_id: 0 })
 
       assert_redirected_to(projects_path)
+    end
+
+    private
+
+    # Distinct Observations is a full bar, Excluded has none, and a
+    # with/without row is a green segment then a red one.
+    def assert_bars
+      assert_select(".table-analytics_overview tr", 4)
+      assert_select(".table-analytics_overview .analytics-bar", 2)
+      assert_select(".table-analytics_overview " \
+                    ".progress-bar-success[style='width: 100.0%']")
+      assert_select(".table-analytics_attached_records .analytics-bar") do
+        assert_select(".progress-bar-success + .progress-bar-danger")
+      end
     end
   end
 end

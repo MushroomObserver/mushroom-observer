@@ -268,3 +268,28 @@ table.ips-lined {
     }
   }
 }
+
+// Project Analytics: the table hugs its counts, and each row's bar sits
+// in a last column on a track of the same width in every table, so the
+// bars share one scale. The track is see-through: only the counts show.
+.table.analytics-table {
+  width: auto;
+
+  .analytics-label {
+    min-width: 14rem;
+  }
+
+  .analytics-bar-cell {
+    padding-left: 1.5rem;
+    vertical-align: middle;
+  }
+}
+
+.progress.analytics-bar {
+  width: 30rem;
+  max-width: 40vw;
+  height: 1rem;
+  margin-bottom: 0;
+  background-color: transparent;
+  box-shadow: none;
+}

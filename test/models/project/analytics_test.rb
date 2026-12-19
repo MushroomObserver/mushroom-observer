@@ -6,8 +6,10 @@ class Project::AnalyticsTest < UnitTestCase
   # Four units in an otherwise empty Project:
   #   minimal_unknown_obs      on field_slip_one, collector, a vague site
   #   slip_two + slip_two_gps  on field_slip_two, a county site and GPS
-  #   pair_one + pair_two      an Occurrence with no slip
-  #   loner                    no Occurrence, a sequence and a record
+  #   pair_one + pair_two      an Occurrence with no slip, a vague site,
+  #                            an image on pair_two
+  #   loner                    no Occurrence, a sequence and a record,
+  #                            a vague site
   def setup
     super
     @project = projects(:empty_project)
@@ -23,12 +25,16 @@ class Project::AnalyticsTest < UnitTestCase
     assert_equal(1, @analytics.excluded_count)
   end
 
-  def test_slip_partition
+  def test_slip_units
     assert_equal(2, @analytics.slip_units.size)
-    assert_equal(2, @analytics.without_slip_count)
   end
 
-  def test_key_data_counts_an_occurrence_once
+  def test_images_count_an_occurrence_once
+    assert_equal(1, @analytics.image_count)
+  end
+
+  # Location data covers every unit, slip or not.
+  def test_location_data_counts_an_occurrence_once
     assert_equal(1, @analytics.collector_count)
     assert_equal(1, @analytics.gps_count)
     assert_equal(1, @analytics.specific_site_count)
@@ -38,7 +44,7 @@ class Project::AnalyticsTest < UnitTestCase
   def test_a_small_location_is_specific
     @vague.update_column(:box_area, 10)
 
-    assert_equal(2, @analytics.specific_site_count)
+    assert_equal(4, @analytics.specific_site_count)
     assert_empty(@analytics.unspecific_location_ids)
   end
 
@@ -64,6 +70,7 @@ class Project::AnalyticsTest < UnitTestCase
     build_slip_units
     build_pair
     build_loner
+    build_images
   end
 
   def build_slip_units
@@ -91,12 +98,23 @@ class Project::AnalyticsTest < UnitTestCase
     occurrence = Occurrence.new(user: users(:rolf),
                                 primary_observation: first)
     occurrence.save!(validate: false)
-    add(:agaricus_campestris_obs, occurrence_id: occurrence.id)
-    add(:agaricus_campestrus_obs, occurrence_id: occurrence.id)
+    add(:agaricus_campestris_obs, occurrence_id: occurrence.id,
+                                  **vague_site)
+    add(:agaricus_campestrus_obs, occurrence_id: occurrence.id,
+                                  **vague_site)
+  end
+
+  # Only pair_two shows an image.
+  def build_images
+    Observation.where(id: @project.observations.ids).
+      update_all(thumb_image_id: nil)
+    observations(:agaricus_campestrus_obs).
+      update_columns(thumb_image_id: images(:in_situ_image).id)
   end
 
   def build_loner
-    loner = add(sequences(:local_sequence).observation, occurrence_id: nil)
+    loner = add(sequences(:local_sequence).observation, occurrence_id: nil,
+                                                        **vague_site)
     ObservationHerbariumRecord.
       where(observation_id: @project.observations.select(:id)).delete_all
     ObservationHerbariumRecord.create!(
@@ -104,6 +122,8 @@ class Project::AnalyticsTest < UnitTestCase
       herbarium_record: herbarium_records(:interesting_unknown)
     )
   end
+
+  def vague_site = { lat: nil, location_id: @vague.id }
 
   def add(fixture, **columns)
     obs = fixture.is_a?(Observation) ? fixture : observations(fixture)
