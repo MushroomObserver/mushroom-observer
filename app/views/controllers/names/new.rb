@@ -8,6 +8,9 @@ module Views::Controllers::Names
     prop :user, ::User
     prop :name_string, _Nilable(String), default: nil
     prop :approved_rank, _Nilable(String), default: nil
+    prop :index_fungorum_conflicts,
+         _Array(::IndexFungorum::NameSuggestion::Conflict),
+         default: -> { [] }
 
     def view_template
       add_new_title(:create_object, :name)
@@ -15,7 +18,8 @@ module Views::Controllers::Names
 
       render(Form.new(
                @name, user: @user, name_string: @name_string,
-                      approved_rank: @approved_rank
+                      approved_rank: @approved_rank,
+                      index_fungorum_conflicts: @index_fungorum_conflicts
              ))
     end
   end

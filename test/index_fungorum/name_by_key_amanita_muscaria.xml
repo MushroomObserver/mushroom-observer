@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<NewDataSet>
+  <IndexFungorum>
+    <NAME_x0020_OF_x0020_FUNGUS>Amanita muscaria</NAME_x0020_OF_x0020_FUNGUS>
+    <AUTHORS>(L.) Lam.</AUTHORS>
+    <PUBLISHED_x0020_LIST_x0020_REFERENCE>Saccardo's Syll. fung. V: 13; XII: 906; XIX: 49</PUBLISHED_x0020_LIST_x0020_REFERENCE>
+    <SPECIFIC_x0020_EPITHET>muscaria</SPECIFIC_x0020_EPITHET>
+    <INFRASPECIFIC_x0020_RANK>sp.</INFRASPECIFIC_x0020_RANK>
+    <VOLUME>1</VOLUME>
+    <PART>1</PART>
+    <PAGE>111</PAGE>
+    <YEAR_x0020_OF_x0020_PUBLICATION>1783</YEAR_x0020_OF_x0020_PUBLICATION>
+    <CORRECTION>https://www.biodiversitylibrary.org/page/716703</CORRECTION>
+    <SANCTIONING_x0020_AUTHOR>Fr.</SANCTIONING_x0020_AUTHOR>
+    <LITERATURE_x0020_LINK>818</LITERATURE_x0020_LINK>
+    <EPITHET_x0020_FLAG>e</EPITHET_x0020_FLAG>
+    <CMICC_x0020_FLAG>c</CMICC_x0020_FLAG>
+    <RECORD_x0020_NUMBER>161267</RECORD_x0020_NUMBER>
+    <BASIONYM_x0020_RECORD_x0020_NUMBER>375287</BASIONYM_x0020_RECORD_x0020_NUMBER>
+    <PROTONYM_x0020_RECORD_x0020_NUMBER>375287</PROTONYM_x0020_RECORD_x0020_NUMBER>
+    <NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>17045</NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME>Amanita muscaria</CURRENT_x0020_NAME>
+    <CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>161267</CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>17045</CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <GSD_x0020_FLAG>GSD25</GSD_x0020_FLAG>
+    <TAXONOMIC_x0020_REFEREE>Kew Mycology (2015)</TAXONOMIC_x0020_REFEREE>
+    <SQLTimeStamp>AAAAAAhdNuk=</SQLTimeStamp>
+    <UpdatedBy />
+    <AddedBy />
+    <UpdatedDate>2025-08-27T09:46:57.923+01:00</UpdatedDate>
+    <AddedDate>2001-09-07T10:07:00+01:00</AddedDate>
+    <UUID>1cb17d41-36b9-11d5-9548-00d0592d548c</UUID>
+    <NAME_x0020_STATUS>Legitimate</NAME_x0020_STATUS>
+    <pubLink>818</pubLink>
+    <pubType>B</pubType>
+    <pubOriginalTitle>Encyclopédie Méthodique &lt;i&gt;Botanique&lt;/i&gt;</pubOriginalTitle>
+    <pubTransTitle />
+    <pubOtherTitle />
+    <pubEdition />
+    <pubPlaceOfPublication>Paris; Lié</pubPlaceOfPublication>
+    <pubISBN />
+    <pubISSN />
+    <pubTransSupTitle />
+    <pubTransOther />
+    <pubPublishers>Panckoucke; Plomteux</pubPublishers>
+    <pubEditors />
+    <pubNotes>Lamarck</pubNotes>
+    <pubAcceptedTitle>Encyclopédie Méthodique &lt;i&gt;Botanique&lt;/i&gt;</pubAcceptedTitle>
+    <pubIMIAbbr>Encycl. Méth. Bot.</pubIMIAbbr>
+    <pubIMIAbbrLoc>Paris</pubIMIAbbrLoc>
+    <pubAddBy />
+    <pubUpdateBy />
+    <pubUpdateDate>2000-03-21T00:00:00+00:00</pubUpdateDate>
+    <Genus_x0020_name>Amanita</Genus_x0020_name>
+    <Family_x0020_name>Amanitaceae</Family_x0020_name>
+    <Order_x0020_name>Agaricales</Order_x0020_name>
+    <Subclass_x0020_name>Agaricomycetidae</Subclass_x0020_name>
+    <Class_x0020_name>Agaricomycetes</Class_x0020_name>
+    <Subphylum_x0020_name>Agaricomycotina</Subphylum_x0020_name>
+    <Phylum_x0020_name>Basidiomycota</Phylum_x0020_name>
+    <Kingdom_x0020_name>Fungi</Kingdom_x0020_name>
+    <Authors1>Pers.</Authors1>
+    <Page1>65</Page1>
+    <Year_x0020_of_x0020_Publication1>1797</Year_x0020_of_x0020_Publication1>
+    <Literature_x0020_Link1>7353</Literature_x0020_Link1>
+    <Fundic_x0020_Record_x0020_Number>17045</Fundic_x0020_Record_x0020_Number>
+    <ING-NCU_x0020_Flag>X</ING-NCU_x0020_Flag>
+    <Current_x0020_Use>X</Current_x0020_Use>
+    <IsUnique>n</IsUnique>
+    <FUNINDEX_x0020_Record_x0020_Number_x0020_of_x0020_type_x0020_species>161267</FUNINDEX_x0020_Record_x0020_Number_x0020_of_x0020_type_x0020_species>
+    <UpdatedBy1 />
+    <UpdatedDate1>2002-03-12T11:48:41+00:00</UpdatedDate1>
+    <AddedBy1 />
+    <timestamp>AAAAAAhmmwk=</timestamp>
+  </IndexFungorum>
+</NewDataSet>

@@ -181,6 +181,10 @@ MushroomObserver::Application.configure do
   config.webmaster_email_address = "webmaster@#{config.domain}"
   config.donation_business = "UQ23P3G6FBYKN"
 
+  # Fill new Names' identifier, author, citation and classification
+  # from Index Fungorum (NameCompletionJob and the Name form).
+  config.complete_names_from_index_fungorum = true
+
   # File where we keep name_lister data cache.
   config.name_lister_cache_file =
     "#{config.root}/app/javascript/src/name_list_data.js"

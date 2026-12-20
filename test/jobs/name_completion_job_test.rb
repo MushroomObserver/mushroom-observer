@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require("test_helper")
+
+class NameCompletionJobTest < ActiveJob::TestCase
+  include IndexFungorumStubHelpers
+
+  def setup
+    super
+    MO.complete_names_from_index_fungorum = true
+  end
+
+  def teardown
+    MO.complete_names_from_index_fungorum = false
+    super
+  end
+
+  def new_name(str)
+    Name.new_name(Name.parse_name(str).params.merge(user: users(:rolf)))
+  end
+
+  def test_creating_a_name_queues_the_job
+    name = new_name("Amanita muscaria")
+
+    assert(name.save, "Could not create #{name.search_name}")
+
+    assert_enqueued_with(job: NameCompletionJob, args: [name.id])
+  end
+
+  def test_nothing_queued_when_turned_off
+    MO.complete_names_from_index_fungorum = false
+
+    assert_no_enqueued_jobs(only: NameCompletionJob) do
+      new_name("Amanita muscaria").save
+    end
+  end
+
+  def test_nothing_queued_for_a_name_if_cannot_hold
+    assert_no_enqueued_jobs(only: NameCompletionJob) do
+      NameCompletionJob.complete_later(names(:amanita_baccata_arora))
+    end
+  end
+
+  def test_filled_name_sends_no_email
+    stub_if_amanita_muscaria
+    name = new_name("Amanita muscaria")
+    name.skip_notify = true
+    name.save!
+
+    assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      NameCompletionJob.perform_now(name.id)
+    end
+    assert_not_nil(name.reload.icn_id, "The Name should be filled")
+  end
+
+  def test_ambiguous_name_emails_the_webmaster
+    stub_if_name_search("Amanita", "name_search_amanita")
+    genus = names(:amanita)
+    genus.update!(deprecated: true)
+
+    assert_enqueued_jobs(1, only: ActionMailer::MailDeliveryJob) do
+      NameCompletionJob.perform_now(genus.id)
+    end
+    assert_nil(genus.reload.icn_id, "Nothing should be filled")
+  end
+
+  def test_ambiguity_email_lists_the_candidates
+    stub_if_name_search("Amanita", "name_search_amanita")
+    genus = names(:amanita)
+    genus.update!(deprecated: true)
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      NameCompletionJob.perform_now(genus.id)
+    end
+    mail = ActionMailer::Base.deliveries.last
+
+    assert_equal([MO.webmaster_email_address], mail.to,
+                 "The email should go to the webmaster")
+    assert_match("Amanita", mail.subject, "The subject should name the Name")
+    body = mail.body.to_s
+    assert_match("/names/#{genus.id}", body, "The body should link the Name")
+    [17_043, 17_044, 17_045].each do |record_number|
+      assert_match("RecordID=#{record_number}", body,
+                   "The body should link IF record #{record_number}")
+    end
+  end
+
+  def test_merged_away_name_is_ignored
+    assert_nil(NameCompletionJob.perform_now(-1),
+               "A missing Name should be skipped")
+  end
+end

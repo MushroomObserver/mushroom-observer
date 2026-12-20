@@ -11,10 +11,14 @@ module Views::Controllers::Names
     prop :misspelling, _Nilable(_Boolean), default: nil
     prop :correct_spelling, _Nilable(String), default: nil
     prop :approved_rank, _Nilable(String), default: nil
+    prop :index_fungorum_conflicts,
+         _Array(::IndexFungorum::NameSuggestion::Conflict),
+         default: -> { [] }
 
     def view_template
       super do
         render_approved_rank_field
+        render_index_fungorum_conflicts
         render_admin_locked_checkbox if in_admin_mode?
 
         if !@model.locked || in_admin_mode?
@@ -37,6 +41,38 @@ module Views::Controllers::Names
       return unless @approved_rank
 
       hidden_field("approved_rank", value: @approved_rank)
+    end
+
+    # The user's value and Index Fungorum's differ for these fields;
+    # the controller applies whichever is chosen.
+    def render_index_fungorum_conflicts
+      return if @index_fungorum_conflicts.empty?
+
+      Alert(level: :warning) do
+        trusted_html(:form_names_index_fungorum_differs.tp)
+        @index_fungorum_conflicts.each do |conflict|
+          render_index_fungorum_choice(conflict)
+        end
+      end
+    end
+
+    def render_index_fungorum_choice(conflict)
+      div(class: "mt-3") do
+        strong { index_fungorum_label(conflict.field) }
+        radio_field(
+          "index_fungorum[#{conflict.field}]",
+          ["auto", :form_names_index_fungorum_value.
+            l(value: ERB::Util.html_escape(conflict.auto))],
+          ["mine", :form_names_entered_value.
+            l(value: ERB::Util.html_escape(conflict.mine))],
+          value: "auto", wrap_class: "my-1"
+        )
+      end
+    end
+
+    def index_fungorum_label(field)
+      { icn_id: :form_names_icn_id.l, author: :authority.ti,
+        citation: :citation.ti }[field]
     end
 
     def button_text

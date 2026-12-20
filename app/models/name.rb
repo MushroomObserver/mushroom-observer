@@ -413,6 +413,7 @@ class Name < AbstractModel
 
   before_create :inherit_stuff
   after_create :notify_webmaster
+  after_create_commit { NameCompletionJob.complete_later(self) }
 
   before_update :update_observation_cache
   after_update :notify_users

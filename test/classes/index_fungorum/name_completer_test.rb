@@ -1,0 +1,213 @@
+# frozen_string_literal: true
+
+require("test_helper")
+
+class IndexFungorum::NameCompleterTest < UnitTestCase
+  include IndexFungorumStubHelpers
+
+  def create_name(str)
+    params = Name.parse_name(str).params.merge(user: rolf)
+    name = Name.new_name(params)
+    assert(name.save, "Could not create #{str}: #{name.dump_errors}")
+    name
+  end
+
+  def complete(name)
+    IndexFungorum::NameCompleter.new(name).complete
+  end
+
+  def muscaria_record
+    node = Nokogiri::XML(index_fungorum_xml("name_by_key_amanita_muscaria")).
+           at_xpath("/NewDataSet/IndexFungorum")
+    IndexFungorum::Record.new(node)
+  end
+
+  def test_fills_blank_fields_of_a_species
+    stub_if_amanita_muscaria
+    name = create_name("Amanita muscaria")
+    record = muscaria_record
+
+    result = complete(name)
+    name.reload
+
+    assert_equal(:filled, result.outcome, "Expected the Name to be filled")
+    assert_equal(record.record_number, name.icn_id, "Wrong icn_id")
+    assert_equal(record.author, name.author, "Wrong author")
+    assert_equal("Amanita muscaria #{record.author}", name.search_name,
+                 "search_name should carry the new author")
+    assert_equal(record.citation, name.citation, "Wrong citation")
+    assert_equal(User.admin.id, name.versions.last.user_id,
+                 "The edit should be credited to the admin")
+  end
+
+  def test_species_classification_goes_to_its_genus
+    stub_if_amanita_muscaria
+    genus = names(:amanita)
+    assert_empty(genus.classification, "Fixture genus is unclassified")
+    name = create_name("Amanita muscaria")
+
+    complete(name)
+
+    expected = "Domain: _Eukarya_\r\nKingdom: _Fungi_\r\n" \
+               "Phylum: _Basidiomycota_\r\nSubphylum: _Agaricomycotina_\r\n" \
+               "Class: _Agaricomycetes_\r\nSubclass: _Agaricomycetidae_\r\n" \
+               "Order: _Agaricales_\r\nFamily: _Amanitaceae_"
+    assert_equal(expected, genus.reload.classification,
+                 "The genus should get IF's classification")
+    assert_equal(expected, name.reload.classification,
+                 "The genus should pass its classification to the species")
+  end
+
+  def test_existing_values_are_kept
+    stub_if_amanita_muscaria
+    name = create_name("Amanita muscaria")
+    name.update!(citation: "Somewhere 1: 1 (1900)")
+
+    complete(name)
+
+    assert_equal("Somewhere 1: 1 (1900)", name.reload.citation,
+                 "An existing citation should not be replaced")
+    assert_equal(muscaria_record.author, name.author,
+                 "A blank author should still be filled")
+  end
+
+  def test_existing_genus_classification_is_kept
+    stub_if_amanita_muscaria
+    genus = names(:amanita)
+    old = "Domain: _Eukarya_\r\nKingdom: _Fungi_"
+    genus.update!(classification: old)
+    name = create_name("Amanita muscaria")
+
+    complete(name)
+
+    assert_equal(old, genus.reload.classification,
+                 "An existing genus classification should not be replaced")
+  end
+
+  def test_genus_picks_the_current_homonym
+    stub_if_name_search("Amanita", "name_search_amanita")
+    stub_if_name_by_key(17_045, "name_by_key_amanita")
+    genus = names(:amanita)
+
+    result = complete(genus)
+    genus.reload
+
+    assert_equal(:filled, result.outcome, "Expected the genus to be filled")
+    assert_equal(17_045, genus.icn_id,
+                 "Of three homonyms, IF's current one should be chosen")
+    assert_equal("Pers.", genus.author, "Wrong author")
+    assert_match(/Family: _Amanitaceae_\z/, genus.classification,
+                 "The genus should be classified down to its family")
+  end
+
+  def test_deprecated_genus_is_ambiguous
+    stub_if_name_search("Amanita", "name_search_amanita")
+    genus = names(:amanita)
+    genus.update!(deprecated: true)
+
+    result = complete(genus)
+
+    assert_equal(:ambiguous, result.outcome,
+                 "A deprecated Name may be any of the homonyms")
+    assert_equal([17_043, 17_044, 17_045],
+                 result.candidates.map(&:record_number),
+                 "Every homonym should be offered")
+    assert_nil(genus.reload.icn_id, "Nothing should be filled")
+  end
+
+  # NameByKey answering with nothing leaves the search record to fill from.
+  def test_author_chooses_among_homonyms
+    stub_if_name_search("Amanita", "name_search_amanita")
+    stub_if_name_by_key(17_043, "name_search_none")
+    genus = names(:amanita)
+    genus.change_author("Dill. ex Boehm.")
+    genus.save!
+
+    complete(genus)
+
+    assert_equal(17_043, genus.reload.icn_id,
+                 "The homonym with the Name's author should be chosen")
+  end
+
+  def test_unmatched_author_is_ambiguous
+    stub_if_name_search("Amanita", "name_search_amanita")
+    genus = names(:amanita)
+    genus.change_author("Nobody")
+    genus.save!
+
+    result = complete(genus)
+
+    assert_equal(:ambiguous, result.outcome,
+                 "No homonym has the Name's author")
+    assert_match("Nobody", result.note, "The note should name the author")
+  end
+
+  def test_orthographic_variant_is_not_a_match
+    xml = index_fungorum_xml("name_search_amanita_muscaria").
+          sub("<NAME_x0020_STATUS>Legitimate",
+              "<NAME_x0020_STATUS>Orthographic variant")
+    stub_request(:get, "#{IF_BASE_URL}/NameSearch").
+      with(query: hash_including("SearchText" => "Amanita muscaria")).
+      to_return(status: 200, body: xml)
+    name = create_name("Amanita muscaria")
+
+    assert_equal(:not_found, complete(name).outcome,
+                 "An orthographic variant should not be filled from")
+  end
+
+  def test_not_found
+    stub_if_name_search("Amanita muscaria", "name_search_none")
+    name = create_name("Amanita muscaria")
+
+    assert_equal(:not_found, complete(name).outcome,
+                 "An empty search should find nothing")
+  end
+
+  def test_icn_id_on_another_name_is_ambiguous
+    stub_if_amanita_muscaria
+    other = names(:amanita_boudieri)
+    other.update!(icn_id: muscaria_record.record_number)
+    name = create_name("Amanita muscaria")
+
+    result = complete(name)
+
+    assert_equal(:ambiguous, result.outcome,
+                 "An IF number already on another Name needs a person")
+    assert_match("Name ##{other.id}", result.note,
+                 "The note should name the other Name")
+    assert_nil(name.reload.icn_id, "Nothing should be filled")
+  end
+
+  def test_known_icn_id_skips_the_search
+    stub_if_name_by_key(161_267, "name_by_key_amanita_muscaria")
+    name = create_name("Amanita muscaria")
+    name.update!(icn_id: 161_267)
+
+    complete(name)
+
+    assert_not_requested(:get, %r{/NameSearch})
+    assert_equal(muscaria_record.author, name.reload.author,
+                 "The author should come from the known record")
+  end
+
+  def test_skips_names_if_cannot_hold
+    sensu = names(:amanita_baccata_arora)
+    provisional = create_name("Amanita sp. 'NY01'")
+
+    [sensu, provisional].each do |name|
+      assert_equal(:skipped, complete(name).outcome,
+                   "#{name.search_name} should be skipped")
+    end
+  end
+
+  def test_service_error_raises
+    stub_request(:get, "#{IF_BASE_URL}/NameSearch").
+      with(query: hash_including({})).to_return(status: 500)
+    name = create_name("Amanita muscaria")
+
+    assert_raises(IndexFungorum::Error,
+                  "A failed request should raise IndexFungorum::Error") do
+      complete(name)
+    end
+  end
+end
