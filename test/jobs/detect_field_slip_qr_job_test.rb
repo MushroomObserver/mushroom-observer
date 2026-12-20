@@ -69,6 +69,22 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     assert_equal(native.id, @obs.occurrence.primary_observation_id)
   end
 
+  # The slip stays in its Project; the copy's date is the violation.
+  def test_an_import_copy_breaking_the_constraints_keeps_the_slip
+    native = slip_holder("OPEN-0903")
+    project = projects(:open_membership_project)
+    project.update!(start_date: Date.new(2000, 1, 1),
+                    end_date: Date.new(2100, 1, 1))
+    @obs.update!(reflected_at: Time.zone.now, when: Date.new(1990, 1, 1))
+
+    perform_with_code("OPEN-0903")
+
+    assert_equal(project, native.reload.field_slip.project)
+    assert_equal(native.occurrence, @obs.reload.occurrence)
+    assert_includes(project.observations.reload, @obs)
+    assert(project.violates_constraints?(@obs))
+  end
+
   def test_anyone_else_leaves_an_in_use_slip_alone
     slip_holder("OPEN-0901")
 

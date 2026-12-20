@@ -207,7 +207,8 @@ class FieldSlip
     # Constraint Violations page; otherwise the slip goes spare along
     # with its observation (invariant 2) -- the review's reconcile
     # restores both, via the printed prefix, once the slip's data
-    # lands.
+    # lands. An import copy always joins: its slip came from the
+    # foray, so a violation is the copy's place or date, for that page.
     def apply_project(slip)
       project = slip.project
       return unless project
@@ -216,7 +217,7 @@ class FieldSlip
       return unless project.member?(@user)
 
       if project.violates_constraints?(@observation) &&
-         !project.is_admin?(@user)
+         !project.is_admin?(@user) && !@observation.reflection?
         slip.update!(project: nil)
         return
       end

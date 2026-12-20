@@ -86,14 +86,15 @@ class Inat::CitationLinkerTest < UnitTestCase
     assert_empty(Inat::CitationLinker.new(@native.reload).plan)
   end
 
-  def test_a_constraint_violation_stays_out_of_the_project
+  def test_a_constraint_violation_joins_and_shows_as_one
     @copy.update!(when: Date.new(1990, 1, 1))
     @project.update!(start_date: Date.new(2000, 1, 1),
                      end_date: Date.new(2100, 1, 1))
     linker.link!
 
     assert_equal(@native.reload.occurrence, @copy.reload.occurrence)
-    assert_not_includes(@project.observations.reload, @copy)
+    assert_includes(@project.observations.reload, @copy)
+    assert(@project.violates_constraints?(@copy))
   end
 
   private

@@ -95,14 +95,13 @@ class Inat
       outcome.with(status: :linked)
     end
 
-    # The slip's Project holds every Observation of its Occurrence, short
-    # of one breaking the Project's constraints, which is left for its
-    # Constraint Violations page to raise.
+    # The slip's Project holds every Observation of its Occurrence. A copy
+    # breaking the Project's constraints joins too, and shows on its
+    # Constraint Violations page.
     def add_to_project(reflection)
       project = slip.project
       return unless project
       return if project.observations.exists?(id: reflection.id)
-      return if project.violates_constraints?(reflection)
 
       project.add_observation(reflection)
     end
