@@ -97,6 +97,38 @@ class LinkInatCopiesTest < UnitTestCase
     end
   end
 
+  # A plain log is read too. A copy the slip's Occurrence already holds
+  # is settled and not listed; one in another Occurrence is listed.
+  def test_plain_log_lists_copies_in_another_occurrence
+    elsewhere = observations(:detailed_unknown_obs)
+    elsewhere.update_column(:occurrence_id, nil)
+    elsewhere.update!(reflected_at: Time.zone.now,
+                      field_slip: FieldSlip.find_or_create_by_code(
+                        "OPEN-0981", elsewhere.user
+                      ))
+    @project.add_observation(elsewhere)
+    @copy.update_column(:occurrence_id, @native.reload.occurrence_id)
+    Tempfile.create(["production", ".log"]) do |file|
+      File.write(file.path, [@copy, elsewhere].map do |obs|
+        "DetectFieldSlipQRJob: OPEN-0980 -> in_use " \
+        "(observation #{obs.id}, image 9)\n"
+      end.join)
+
+      out = run_script(file.path)
+
+      assert_match(/observation #{elsewhere.id} OPEN-0980: already_in_an/,
+                   out)
+      assert_no_match(/observation #{@copy.id} OPEN-0980/, out)
+    end
+  end
+
+  def test_progress_reports_every_hundred_observations
+    script = LinkInatCopies.parse([@project.id.to_s])
+    _out, err = capture_io { script.send(:progress, 100, "citations") }
+
+    assert_match(/citations: 100 observations/, err)
+  end
+
   def test_unknown_arguments_abort
     assert_raises(SystemExit) do
       capture_io { LinkInatCopies.parse([@project.id.to_s, "--aply"]) }
