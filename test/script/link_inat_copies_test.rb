@@ -77,6 +77,26 @@ class LinkInatCopiesTest < UnitTestCase
     assert_equal(@native.reload.occurrence, @copy.reload.occurrence)
   end
 
+  def test_logged_in_use_refusals_join_import_copies
+    other = observations(:detailed_unknown_obs)
+    other.update_column(:occurrence_id, nil)
+    other.update!(reflected_at: Time.zone.now)
+    @project.add_observation(other)
+    line = "I, [2026-12-18T22:01:02] INFO -- : DetectFieldSlipQRJob: " \
+           "OPEN-0980 -> in_use (observation #{other.id}, image 9)\n"
+    Tempfile.create(["production", ".log.gz"]) do |file|
+      Zlib::GzipWriter.open(file.path) { |gz| gz.write(line) }
+
+      assert_match(/observation #{other.id} OPEN-0980: would_join/,
+                   run_script(file.path))
+      assert_nil(other.reload.occurrence_id)
+
+      assert_match(/observation #{other.id} OPEN-0980: joined/,
+                   run_script(file.path, "--apply"))
+      assert_equal(@native.reload.occurrence, other.reload.occurrence)
+    end
+  end
+
   def test_unknown_arguments_abort
     assert_raises(SystemExit) do
       capture_io { LinkInatCopies.parse([@project.id.to_s, "--aply"]) }

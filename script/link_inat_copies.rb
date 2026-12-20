@@ -5,7 +5,7 @@
 # scan and saving notes did it themselves. Dry run by default.
 #
 #   bin/rails runner script/link_inat_copies.rb PROJECT_ID \
-#     [--rescan] [--import] [--apply]
+#     [--rescan] [--import] [--apply] [LOG_FILE ...]
 #
 # Always: each foray Observation holding a field slip whose notes cite
 # an iNat number joins the import copy of that record
@@ -13,9 +13,15 @@
 # slip, cited numbers of the wrong length, Occurrences that would
 # overflow.
 #
-# --rescan: queues the field slip photo scan for every photo of the
-# Project's import copies that are in no Occurrence. A photo naming a
-# slip in use joins that slip's Occurrence (see DetectFieldSlipQRJob).
+# LOG_FILE: production logs, plain or gzipped. Each scan they record as
+# refused because its slip was in use joins the slip's Occurrence when
+# the Observation is one of this Project's import copies still in no
+# Occurrence; the slip code is in the log line, so no photo is read
+# again. A refusal for any other Observation is listed for review.
+#
+# --rescan: queues the photo scan for the import copies in no Occurrence
+# that came in before the scan existed, skipping photos that already
+# have a slip read. Every later copy was scanned when it arrived.
 #
 # --import: imports the cited records MO holds no copy of, when each is
 # a fungus or slime mold seen near the foray Observation's place and
@@ -23,21 +29,25 @@
 class LinkInatCopies
   FLAGS = %w[--rescan --import --apply].freeze
   USAGE = "Usage: bin/rails runner script/link_inat_copies.rb PROJECT_ID " \
-          "[--rescan] [--import] [--apply]"
+          "[--rescan] [--import] [--apply] [LOG_FILE ...]"
+  # When DetectFieldSlipQRJob went into production.
+  SCAN_STARTED = Time.zone.parse("2026-08-09")
   REVIEW = [:other_slip, :implausible, :occurrence_full].freeze
 
   def self.parse(argv)
-    ids, flags = argv.partition { |arg| arg.match?(/\A\d+\z/) }
+    ids, rest = argv.partition { |arg| arg.match?(/\A\d+\z/) }
+    logs, flags = rest.partition { |arg| File.file?(arg) }
     unknown = flags - FLAGS
     abort("Unknown argument(s): #{unknown.join(" ")}\n#{USAGE}") if
       unknown.any?
     abort(USAGE) unless ids.one?
 
-    new(Project.find(ids.first), flags)
+    new(Project.find(ids.first), flags, logs)
   end
 
-  def initialize(project, flags)
+  def initialize(project, flags, logs = [])
     @project = project
+    @logs = logs
     @rescan = flags.include?("--rescan")
     @import = flags.include?("--import")
     @apply = flags.include?("--apply")
@@ -48,6 +58,7 @@ class LinkInatCopies
   def run
     puts("Project #{@project.id} #{@project.title}")
     link_citations
+    InUseRefusals.new(@project, @logs, apply: @apply).run if @logs.any?
     rescan if @rescan
     import_cited if @import
     finish
@@ -92,8 +103,8 @@ class LinkInatCopies
   end
 
   def rescan
-    copies = unlinked_copies
-    pairs = copies.flat_map { |obs| obs.images.map { |img| [obs, img] } }
+    copies = unscanned_copies
+    pairs = unread_photos(copies)
     if @apply
       pairs.each do |obs, img|
         DetectFieldSlipQRJob.perform_later(obs.id, img.id)
@@ -101,13 +112,21 @@ class LinkInatCopies
     end
     verb = @apply ? "Queued" : "Would queue"
     puts("#{verb} #{pairs.size} photo scans for #{copies.size} " \
-         "import copies in no Occurrence.")
+         "import copies from before the scan existed.")
   end
 
-  def unlinked_copies
+  # A photo with a slip read was a slip photo, and is settled.
+  def unread_photos(copies)
+    read = FieldSlipExtract.where(status: "complete").pluck(:image_id).to_set
+    copies.flat_map do |obs|
+      obs.images.reject { |img| read.include?(img.id) }.map { |img| [obs, img] }
+    end
+  end
+
+  def unscanned_copies
     Observation.where(id: @project.observations.select(:id)).
       where.not(reflected_at: nil).where(occurrence_id: nil).
-      includes(:images).to_a
+      where(created_at: ...SCAN_STARTED).includes(:images).to_a
   end
 
   def import_cited
@@ -147,7 +166,79 @@ class LinkInatCopies
 
     puts("Dry run - nothing written. To apply: bin/rails runner " \
          "script/link_inat_copies.rb #{@project.id}" \
-         "#{" --rescan" if @rescan}#{" --import" if @import} --apply")
+         "#{" --rescan" if @rescan}#{" --import" if @import} --apply" \
+         "#{@logs.map { |log| " #{log}" }.join}")
+  end
+
+  # The scans production logs record as refused because the slip was
+  # already on an Occurrence.
+  class InUseRefusals
+    LINE = /
+      (?:DetectFieldSlipQRJob|ResolveFieldSlipCodeJob|ExtractFieldSlipJob):
+      \s(?:read\scode\s)?(\S+)\s->\sin_use
+      \s\(observation\s(\d+),\simage\s(\d+)\)
+    /x
+
+    def initialize(project, logs, apply:)
+      @project = project
+      @logs = logs
+      @apply = apply
+    end
+
+    def run
+      refusals = read_logs
+      puts("In-use refusals in the logs for this Project: #{refusals.size}")
+      refusals.each { |code, obs| report(code, obs, outcome(code, obs)) }
+    end
+
+    private
+
+    # The last refusal per Observation, for this Project's Observations.
+    def read_logs
+      found = {}
+      @logs.each do |path|
+        each_line(path) do |line|
+          match = LINE.match(line) or next
+          found[match[2].to_i] = match[1]
+        end
+      end
+      members = @project.observations.where(id: found.keys).index_by(&:id)
+      found.filter_map { |id, code| [code, members[id]] if members[id] }
+    end
+
+    def each_line(path, &block)
+      if path.end_with?(".gz")
+        Zlib::GzipReader.open(path) { |gz| gz.each_line(&block) }
+      else
+        File.foreach(path, &block)
+      end
+    end
+
+    def outcome(code, obs)
+      occurrence = FieldSlip.find_by(code: code)&.occurrence
+      blocker = blocker(obs, occurrence)
+      return blocker if blocker
+      return :would_join unless @apply
+
+      FieldSlip::Attacher.attach(observation: obs, code: code, user: obs.user,
+                                 join_in_use: true)
+    end
+
+    def blocker(obs, occurrence)
+      if obs.occurrence_id
+        same = occurrence&.id == obs.occurrence_id
+        return same ? :settled : :already_in_an_occurrence
+      end
+      return :not_an_import_copy unless obs.reflection?
+
+      :slip_has_no_occurrence unless occurrence
+    end
+
+    def report(code, obs, outcome)
+      return if outcome == :settled
+
+      puts("  observation #{obs.id} #{code}: #{outcome}")
+    end
   end
 end
 

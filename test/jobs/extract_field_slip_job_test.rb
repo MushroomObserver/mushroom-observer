@@ -31,6 +31,14 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
     extractor
   end
 
+  def timing_out_extractor
+    extractor = Object.new
+    extractor.define_singleton_method(:extract) do |_image, **|
+      raise(RestClient::Exceptions::ReadTimeout.new)
+    end
+    extractor
+  end
+
   # `request` writes the pending row before the job runs, so the
   # review page has a status to show from the first moment.
   def test_request_marks_pending_and_enqueues
@@ -74,6 +82,24 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
 
     assert(extract.failed?)
     assert_match(/no JSON today/, extract.error)
+  end
+
+  # A timeout tries again later, still pending; the last try records it.
+  def test_a_timeout_is_tried_again_before_it_fails
+    ExtractFieldSlipJob.request(image: @image, user: users(:rolf))
+
+    FieldSlip::Extractor.stub(:default, timing_out_extractor) do
+      assert_enqueued_with(job: ExtractFieldSlipJob) do
+        ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id)
+      end
+      assert(FieldSlipExtract.find_by(image_id: @image.id).pending?)
+
+      last_try = ExtractFieldSlipJob.new(@image.id, users(:rolf).id)
+      last_try.executions = ExtractFieldSlipJob::TIMEOUT_ATTEMPTS - 1
+      Rails.logger.stub(:error, nil) { last_try.perform_now }
+    end
+
+    assert(FieldSlipExtract.find_by(image_id: @image.id).failed?)
   end
 
   # A failed read retries into a fresh pending row and can complete.
