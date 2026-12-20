@@ -193,17 +193,25 @@ class LinkInatCopies
 
     private
 
-    # The last refusal per Observation, for this Project's Observations.
+    # Each distinct Observation and code, for this Project's Observations.
+    # A copy refused two different slips gets the first joined and the
+    # second listed as already in an Occurrence.
     def read_logs
-      found = {}
+      found = logged_refusals
+      members = @project.observations.where(id: found.map(&:first)).
+                index_by(&:id)
+      found.filter_map { |id, code| [code, members[id]] if members[id] }
+    end
+
+    def logged_refusals
+      found = Set.new
       @logs.each do |path|
         each_line(path) do |line|
           match = LINE.match(line) or next
-          found[match[2].to_i] = match[1]
+          found << [match[2].to_i, match[1]]
         end
       end
-      members = @project.observations.where(id: found.keys).index_by(&:id)
-      found.filter_map { |id, code| [code, members[id]] if members[id] }
+      found
     end
 
     def each_line(path, &block)

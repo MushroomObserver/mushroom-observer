@@ -46,6 +46,24 @@ class LinkInatCitationsJobTest < ActiveJob::TestCase
     end
   end
 
+  # The slip written onto an Occurrence that had none leaves the
+  # Observation's occurrence_id as it was.
+  def test_a_slip_on_an_existing_occurrence_queues_the_job
+    native = observations(:detailed_unknown_obs)
+    native.update_column(:occurrence_id, nil)
+    native.update!(notes: { Other_Codes: "iNat 387314240" })
+    occurrence = Occurrence.create!(user: native.user,
+                                    primary_observation: native)
+    native.update!(occurrence: occurrence)
+
+    assert_enqueued_with(job: LinkInatCitationsJob, args: [native.id]) do
+      native.update!(field_slip: FieldSlip.find_or_create_by_code(
+        "OPEN-0971", native.user
+      ))
+    end
+    assert_equal(occurrence.id, native.reload.occurrence_id)
+  end
+
   def test_other_saves_queue_nothing
     assert_no_enqueued_jobs(only: LinkInatCitationsJob) do
       @native.update!(notes: { Other: "no number here" })

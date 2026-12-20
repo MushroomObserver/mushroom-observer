@@ -122,6 +122,25 @@ class LinkInatCopiesTest < UnitTestCase
     end
   end
 
+  def test_a_copy_refused_two_slips_reports_both
+    other = observations(:detailed_unknown_obs)
+    other.update_column(:occurrence_id, nil)
+    other.update!(reflected_at: Time.zone.now)
+    @project.add_observation(other)
+    Tempfile.create(["production", ".log"]) do |file|
+      File.write(file.path, %w[OPEN-0980 OPEN-0980 OPEN-0982].map do |code|
+        "DetectFieldSlipQRJob: #{code} -> in_use " \
+        "(observation #{other.id}, image 9)\n"
+      end.join)
+
+      out = run_script(file.path)
+
+      assert_match(/refusals in the logs for this Project: 2/, out)
+      assert_match(/observation #{other.id} OPEN-0980: would_join/, out)
+      assert_match(/observation #{other.id} OPEN-0982: slip_has_no/, out)
+    end
+  end
+
   def test_progress_reports_every_hundred_observations
     script = LinkInatCopies.parse([@project.id.to_s])
     _out, err = capture_io { script.send(:progress, 100, "citations") }
