@@ -263,6 +263,19 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_no_html(html, "input[name='inat']")
     end
 
+    # The slip read put the iNat number in Notes, broken up: it is
+    # offered in Other Codes, flagged as an iNat id, but not ticked.
+    def test_offers_a_misplaced_inat_number_unticked
+      html = render_page(fields: { "Notes" => "Photo 3873/4240" })
+
+      assert_html(html, "input[name='value[Other Codes]'][value='3873/4240']")
+      assert_html(html, "input[name='inat'][checked]")
+      assert_html(html, "input[name='use[Other Codes]']")
+      assert_no_html(html, "input[name='use[Other Codes]'][checked]")
+      assert_html(html, "small",
+                  text: :field_slip_extract_inat_suggested.l(field: "Notes"))
+    end
+
     # ---------- template ----------
 
     # A slip on another event's layout was seen but not read; the page

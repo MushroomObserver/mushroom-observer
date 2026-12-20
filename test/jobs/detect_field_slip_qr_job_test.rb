@@ -57,6 +57,26 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     end
   end
 
+  def test_an_import_copy_joins_the_occurrence_of_an_in_use_slip
+    native = slip_holder("OPEN-0900")
+    @obs.update!(reflected_at: Time.zone.now)
+
+    assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
+      perform_with_code("OPEN-0900")
+    end
+
+    assert_equal(native.reload.occurrence, @obs.reload.occurrence)
+    assert_equal(native.id, @obs.occurrence.primary_observation_id)
+  end
+
+  def test_anyone_else_leaves_an_in_use_slip_alone
+    slip_holder("OPEN-0901")
+
+    perform_with_code("OPEN-0901")
+
+    assert_nil(@obs.reload.occurrence)
+  end
+
   def test_leaves_the_observation_alone_when_the_photo_has_no_code
     perform_with_code(nil)
 
@@ -105,5 +125,15 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     assert_no_enqueued_jobs(only: ResolveFieldSlipCodeJob) do
       perform_with_reading(slip_code: nil, qr_present: false)
     end
+  end
+
+  private
+
+  def slip_holder(code)
+    native = observations(:coprinus_comatus_obs)
+    native.update!(occurrence: nil)
+    native.field_slip = FieldSlip.find_or_create_by_code(code, native.user)
+    native.save!
+    native
   end
 end

@@ -40,8 +40,11 @@ class ResolveFieldSlipCodeJob < ApplicationJob
     code = FieldSlip::Extractor.default.read_slip_code(image)
     return if code.blank?
 
-    result = FieldSlip::Attacher.attach(observation: observation,
-                                        code: code, user: user)
+    # An import copy joins an in-use slip; see DetectFieldSlipQRJob.
+    result = FieldSlip::Attacher.attach(
+      observation: observation, code: code, user: user,
+      join_in_use: observation.reflection?
+    )
     Rails.logger.info(
       "ResolveFieldSlipCodeJob: read code #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"

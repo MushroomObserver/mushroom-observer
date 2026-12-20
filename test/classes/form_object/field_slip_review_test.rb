@@ -249,6 +249,25 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
                    "Other Codes").inat_row?)
   end
 
+  def test_a_misplaced_inat_number_is_offered_unticked
+    review = build(fields: { "Notes" => "Photo 3873/4240" })
+    row = row_for(review, "Other Codes")
+
+    assert_equal("3873/4240", row.extracted)
+    assert_equal("Notes", row.suggested_from)
+    assert_not(row.default_use?)
+    assert(review.inat_code)
+  end
+
+  def test_no_suggestion_beside_a_read_of_the_inat_field_or_from_dates
+    assert_nil(row_for(build(fields: { "Notes" => "Photo 3873/4240",
+                                       "Other Codes" => "DNA 12" }),
+                       "Other Codes").suggested_from)
+    assert_nil(row_for(build(fields: { "Date" => "2026/07/30",
+                                       "Notes" => "phone 555 123 4567" }),
+                       "Other Codes").suggested_from)
+  end
+
   # ---------- DBG template ----------
 
   # The rows follow the extract's own template, and the special rows

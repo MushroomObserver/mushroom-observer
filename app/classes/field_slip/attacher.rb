@@ -17,7 +17,8 @@ class FieldSlip
   # (the review form's ticked code): an in-use slip's occurrence is
   # joined instead of refused, the same act as editing the code onto
   # the observation, and the newly reviewed observation becomes the
-  # occurrence's primary.
+  # occurrence's primary. The photo scans pass it for an import copy
+  # too, which joins without becoming primary (see DetectFieldSlipQRJob).
   class Attacher
     def self.attach(observation:, code:, user:, join_in_use: false)
       new(observation: observation, code: code, user: user,

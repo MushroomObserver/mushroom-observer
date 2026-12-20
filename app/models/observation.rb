@@ -297,6 +297,10 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     ProjectAlert::Collector.consider_for_adding(obs)
   }
 
+  # A foray Observation citing an iNat number joins the record's
+  # import copy, whether the number or the field slip came second.
+  after_commit :link_inat_citations, on: [:create, :update]
+
   # Automatically (but silently) log destruction.
   self.autolog_events = [:destroyed]
 
@@ -1763,6 +1767,14 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   end
 
   private
+
+  def link_inat_citations
+    return if reflection? || destroyed?
+    return unless saved_change_to_notes? || saved_change_to_occurrence_id?
+    return unless Inat::CitationLinker.cites?(notes)
+
+    LinkInatCitationsJob.perform_later(id)
+  end
 
   def normalize_for_display(key)
     key.to_s.tr("_", " ")
