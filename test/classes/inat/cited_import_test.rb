@@ -53,7 +53,8 @@ class Inat::CitedImportTest < UnitTestCase
   end
 
   def test_an_unreachable_inat_imports_nothing
-    stub_request(:get, /#{API_BASE}/o).to_timeout
+    stub_request(:get, "#{API_BASE}/observations").
+      with(query: hash_including({})).to_timeout
 
     assert_nil(with_credential { Inat::CitedImport.run(@native, %w[1]) })
   end
@@ -92,7 +93,8 @@ class Inat::CitedImportTest < UnitTestCase
   end
 
   def stub_inat(results)
-    stub_request(:get, /#{API_BASE}/o).
+    stub_request(:get, "#{API_BASE}/observations").
+      with(query: hash_including({})).
       to_return(status: 200, body: { results: results }.to_json)
   end
 

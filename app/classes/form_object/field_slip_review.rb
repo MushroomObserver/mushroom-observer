@@ -100,7 +100,8 @@ class FormObject::FieldSlipReview < FormObject::Base
     rows.map do |row|
       next row unless row.inat_row?
 
-      row.with(extracted: suggestion[:value], suggested_from: suggestion[:field])
+      row.with(extracted: suggestion[:value],
+               suggested_from: suggestion[:field])
     end
   end
 
