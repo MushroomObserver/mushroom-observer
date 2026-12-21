@@ -257,6 +257,9 @@ module Images
 
       assert_equal_even_if_nil(was, @obs.reload.collector)
       assert_redirected_to(permanent_observation_path(@obs.id))
+      extract = FieldSlipExtract.find_by(image_id: @image.id)
+      assert(extract.reviewed?)
+      assert_not_nil(extract.reviewed_by)
     end
 
     # The flag rides along as a top-level param, the same shape the
@@ -354,6 +357,7 @@ module Images
 
       assert_unprocessable
       assert_equal(names_before, Name.count)
+      assert_not(FieldSlipExtract.find_by(image_id: @image.id).reviewed?)
       assert_flash_warning
       assert_select("form[data-turbo='true']")
     end

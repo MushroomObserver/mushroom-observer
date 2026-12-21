@@ -76,6 +76,9 @@ class Inat::CitationLinkerTest < UnitTestCase
 
     assert_equal([[INAT_ID, :other_slip, @copy.id]], rows(linker.link!))
     assert_not_equal(@native.reload.occurrence, @copy.reload.occurrence)
+    item = FieldSlipReviewItem.find_by(observation: @native, code: INAT_ID)
+    assert_equal(%w[citation other_slip], [item.kind, item.reason])
+    assert_equal(@native.occurrence.field_slip.project, item.project)
   end
 
   def test_a_full_occurrence_is_not_overfilled
@@ -89,6 +92,11 @@ class Inat::CitationLinkerTest < UnitTestCase
 
     assert_equal([["388000001", :no_import_copy, nil],
                   ["3873452", :implausible, nil]], rows(linker.plan))
+    assert_equal(0, FieldSlipReviewItem.count)
+
+    linker.link!
+    assert_equal(["3873452"],
+                 FieldSlipReviewItem.where(observation: @native).pluck(:code))
   end
 
   def test_acts_only_for_a_foray_observation_holding_a_slip

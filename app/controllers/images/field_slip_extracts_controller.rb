@@ -52,6 +52,7 @@ module Images
       # then identical.
       return rerender_for_name_approval(outcome) if outcome.needs_approval?
 
+      @extract.mark_reviewed!(@user)
       flash_extract_saved(outcome)
       redirect_to(permanent_observation_path(@observation.id))
     end

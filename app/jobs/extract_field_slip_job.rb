@@ -80,6 +80,8 @@ class ExtractFieldSlipJob < ApplicationJob
       "ExtractFieldSlipJob: read code #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"
     )
+    FieldSlipReviewItem.record_scan!(observation: observation, image: image,
+                                     code: code, result: result)
   end
 
   # An image on several observations makes "whose slip is this?"

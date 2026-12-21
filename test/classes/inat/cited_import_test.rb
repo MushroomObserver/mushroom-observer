@@ -34,6 +34,24 @@ class Inat::CitedImportTest < UnitTestCase
     assert_equal(@project, import.project)
     assert_equal(users(:importer), import.user)
     assert_empty(InatImport.automatic_for(@project.id))
+    assert_equal({ "2" => "not_a_fungus", "3" => "seen_too_far_apart_in_time",
+                   "4" => "seen_too_far_away" },
+                 FieldSlipReviewItem.where(observation: @native,
+                                           kind: "citation").
+                 to_h { |item| [item.code, item.reason] })
+    assert(FieldSlipReviewItem.where(project: @project).exists?)
+  end
+
+  # A dry run says why, and writes nothing.
+  def test_check_gives_reasons_without_recording_them
+    stub_inat([record(1, iconic: nil)])
+
+    importer = Inat::CitedImport.new({ @native => %w[1 2] })
+
+    assert_empty(importer.check)
+    assert_equal({ "1" => :no_taxon, "2" => :not_on_inat },
+                 importer.rejections_for(@native))
+    assert_equal(0, FieldSlipReviewItem.count)
   end
 
   def test_check_says_what_would_be_imported_without_importing
@@ -111,15 +129,20 @@ class Inat::CitedImportTest < UnitTestCase
 
   private
 
+  # iconic: nil gives a record with no taxon.
   def record(id, iconic: "Fungi", observed: "2026-07-31", lat: 39.9,
              lng: -77.3)
     date = Date.parse(observed)
     { id: id, observed_on_details: { year: date.year, month: date.month,
                                      day: date.day },
-      location: lat ? "#{lat},#{lng}" : nil,
-      taxon: { id: 47_170, name: "Fungi", rank: "kingdom",
-               iconic_taxon_name: iconic,
-               ancestor_ids: [48_460, iconic == "Fungi" ? 47_170 : 3] } }
+      location: lat ? "#{lat},#{lng}" : nil, taxon: taxon(iconic) }
+  end
+
+  def taxon(iconic)
+    return unless iconic
+
+    { id: 47_170, name: "Fungi", rank: "kingdom", iconic_taxon_name: iconic,
+      ancestor_ids: [48_460, iconic == "Fungi" ? 47_170 : 3] }
   end
 
   def stub_inat(results)

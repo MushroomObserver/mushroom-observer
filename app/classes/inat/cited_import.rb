@@ -40,6 +40,13 @@ class Inat
       @matching = []
     end
 
+    # Each cited id turned away for `native`, and why.
+    def rejections_for(native)
+      @rejections.to_h.filter_map do |(cited_by, id), reason|
+        [id, reason] if cited_by == native
+      end.to_h
+    end
+
     # The ids cited by `native` that would be or were imported.
     def matching_for(native)
       @citations.fetch(native, []) & @matching
@@ -50,6 +57,7 @@ class Inat
       return unless ready?
 
       @matching = matching_ids
+      record_rejections
       return if @matching.empty?
 
       credential = ServiceCredential.mint
@@ -84,7 +92,50 @@ class Inat
     end
 
     def matching_ids
-      fetch.select { |obs| matches?(obs) }.map { |obs| obs[:id].to_s }.uniq
+      @rejections = {}
+      found = fetch.uniq { |obs| obs[:id].to_s }
+      reject_missing(found) unless @lookup_failed
+      found.select { |obs| take?(obs) }.map { |obs| obs[:id].to_s }
+    end
+
+    # An id iNat answered nothing for is a number nobody can see there.
+    def reject_missing(found)
+      (@inat_ids - found.map { |obs| obs[:id].to_s }).each do |id|
+        reject(id, ->(_native) { :not_on_inat })
+      end
+    end
+
+    # Taken when any foray Observation citing the record passes;
+    # otherwise each one citing it records why it failed.
+    def take?(obs)
+      id = obs[:id].to_s
+      return true if citing(id).any? { |native| rejection(native, obs).nil? }
+
+      reject(id, ->(native) { rejection(native, obs) })
+      false
+    end
+
+    def reject(id, reason)
+      citing(id).each do |native|
+        @rejections[[native, id]] = reason.call(native)
+      end
+    end
+
+    def rejection(native, obs)
+      return :no_taxon unless obs[:taxon]
+      return :not_a_fungus unless obs.taxon_importable?
+      return :no_date unless obs.observed_on_present?
+      return :seen_too_far_apart_in_time unless near_in_time?(native, obs)
+
+      :seen_too_far_away unless near_in_space?(native, obs)
+    end
+
+    def record_rejections
+      @rejections.each do |(native, id), reason|
+        FieldSlipReviewItem.record!(project: project, observation: native,
+                                    kind: "citation", code: id,
+                                    reason: reason)
+      end
     end
 
     def fetch
@@ -100,15 +151,8 @@ class Inat
       JSON.parse(body)["results"].map { |result| Obs.new(result.to_json) }
     rescue RestClient::Exception, JSON::ParserError, SocketError => e
       Rails.logger.warn("Inat::CitedImport: iNat lookup failed: #{e.message}")
+      @lookup_failed = true
       []
-    end
-
-    # Taken when any foray Observation citing the record passes.
-    def matches?(obs)
-      obs.importable? &&
-        citing(obs[:id].to_s).any? do |native|
-          near_in_time?(native, obs) && near_in_space?(native, obs)
-        end
     end
 
     def citing(id)

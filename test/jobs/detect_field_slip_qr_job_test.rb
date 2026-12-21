@@ -91,6 +91,10 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     perform_with_code("OPEN-0901")
 
     assert_nil(@obs.reload.occurrence)
+    item = FieldSlipReviewItem.find_by(observation: @obs)
+    assert_equal(%w[scan OPEN-0901 in_use], [item.kind, item.code, item.reason])
+    assert_equal(@image, item.image)
+    assert_equal(FieldSlip.find_by(code: "OPEN-0901").project, item.project)
   end
 
   def test_leaves_the_observation_alone_when_the_photo_has_no_code

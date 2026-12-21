@@ -33,7 +33,6 @@ class LinkInatCopies
           "[--rescan] [--import] [--apply] [LOG_FILE ...]"
   # When DetectFieldSlipQRJob went into production.
   SCAN_STARTED = Time.zone.parse("2026-08-09")
-  REVIEW = [:other_slip, :implausible, :occurrence_full].freeze
 
   def self.parse(argv)
     ids, rest = argv.partition { |arg| arg.match?(/\A\d+\z/) }
@@ -88,7 +87,7 @@ class LinkInatCopies
   def report_citations
     tally = @outcomes.map { |_, o| o.status }.tally
     puts("Cited iNat numbers: #{tally.sort.to_h}")
-    REVIEW.each { |status| list(status) }
+    Inat::CitationLinker::REVIEW.each { |status| list(status) }
     list(@apply ? :linked : :linkable)
   end
 
@@ -151,9 +150,17 @@ class LinkInatCopies
     citations.each do |native, inat_ids|
       ids = importer.matching_for(native).join(", ").presence || "none"
       puts("  observation #{native.id} cites #{inat_ids.join(", ")}: " \
-           "#{@apply ? "imported" : "would import"} #{ids}")
+           "#{@apply ? "imported" : "would import"} #{ids}" \
+           "#{turned_away(importer.rejections_for(native))}")
     end
     puts(import_summary(record, importer.matching))
+  end
+
+  def turned_away(rejections)
+    return "" if rejections.empty?
+
+    reasons = rejections.map { |id, why| "#{id} (#{why.to_s.tr("_", " ")})" }
+    "; turned away #{reasons.join(", ")}"
   end
 
   def import_summary(record, matching)
@@ -197,7 +204,11 @@ class LinkInatCopies
     def run
       refusals = read_logs
       puts("In-use refusals in the logs for this Project: #{refusals.size}")
-      refusals.each { |code, obs| report(code, obs, outcome(code, obs)) }
+      refusals.each do |code, obs|
+        result = outcome(code, obs)
+        report(code, obs, result)
+        record(code, obs, result) if @apply
+      end
     end
 
     private
@@ -249,6 +260,15 @@ class LinkInatCopies
       return :not_an_import_copy unless obs.reflection?
 
       :slip_has_no_occurrence unless occurrence
+    end
+
+    # What is left goes on the Project's Slip Review page. A refusal for
+    # an Observation that is not an import copy is the in-use refusal
+    # the scan logged.
+    def record(code, obs, result)
+      result = :in_use if result == :not_an_import_copy
+      FieldSlipReviewItem.record_scan!(observation: obs, image: nil,
+                                       code: code, result: result)
     end
 
     def report(code, obs, outcome)
