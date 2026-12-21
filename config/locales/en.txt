@@ -2731,13 +2731,15 @@
   field_slip_review_citation_problems: "Cited iNat numbers left for review ([count])"
   field_slip_review_unreviewed_reads: "Slip reads nobody has reviewed ([count])"
   field_slip_review_none: Nothing to review.
-  field_slip_review_showing: "Showing the first [shown] of [count]."
+  field_slip_review_th_type: Type
   field_slip_review_th_observation: Observation
-  field_slip_review_th_slip: Slip
-  field_slip_review_th_inat: iNat number
+  field_slip_review_th_code: Slip or iNat number
   field_slip_review_th_problem: Problem
-  field_slip_review_th_error: Error
   field_slip_review_th_actions: Actions
+  field_slip_review_kind_failed_read: Failed read
+  field_slip_review_kind_scan: Scan
+  field_slip_review_kind_citation: Cited iNat number
+  field_slip_review_kind_unreviewed_read: Unreviewed read
   field_slip_review_open_read: Review the read
   field_slip_review_settle: Settled
   field_slip_review_mark_reviewed: Mark reviewed

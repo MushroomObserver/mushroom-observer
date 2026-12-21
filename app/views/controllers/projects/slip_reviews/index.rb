@@ -1,116 +1,117 @@
 # frozen_string_literal: true
 
-# A Project admin's Slip Review page: four sections, each a table of
-# up to the review's limit of rows under a heading giving the
-# full count.
+# A Project admin's Slip Review page: how many of each kind of row
+# there are, then one paginated table of them all, each row naming its
+# kind (Project::SlipReview).
 module Views::Controllers::Projects::SlipReviews
   class Index < Views::FullPageBase
+    Row = ::Project::SlipReview::Row
+    COUNT_TAGS = { failed_read: :field_slip_review_failed_reads,
+                   scan: :field_slip_review_scan_problems,
+                   citation: :field_slip_review_citation_problems,
+                   unreviewed_read: :field_slip_review_unreviewed_reads }.
+                 freeze
+
     prop :project, ::Project
     prop :user, ::User
-    prop :review, ::Project::SlipReview
+    prop :counts, _Hash(Symbol, Integer)
+    prop :rows, _Array(Row)
+    prop :pagination_data, ::PaginationData
+    prop :page, Integer
 
     def view_template
       add_project_banner(@project)
       container_class(:wide)
+      add_pagination(@pagination_data)
 
       Help(content: :field_slip_review_help.l)
-      section(:field_slip_review_failed_reads, @review.failed_reads,
-              :failed_reads_table)
-      section(:field_slip_review_scan_problems, @review.scan_items,
-              :scan_problems_table)
-      section(:field_slip_review_citation_problems, @review.citation_items,
-              :citation_problems_table)
-      section(:field_slip_review_unreviewed_reads, @review.unreviewed_reads,
-              :unreviewed_reads_table)
+      render_counts
+      return p { plain(:field_slip_review_none.l) } if @rows.empty?
+
+      PaginatedResults { render_table }
     end
 
     private
 
-    # The table method is named for the section id, e.g. scan_problems.
-    def section(heading, relation, table)
-      count = relation.count
-      div(id: table.to_s.delete_suffix("_table")) do
-        section_heading(heading, count)
-        next if count.zero?
-
-        send(table, relation.limit(@review.limit).to_a)
-        showing(count) if count > @review.limit
-      end
-    end
-
-    def section_heading(heading, count)
-      h4(class: "mt-4") { plain(heading.l(count: count)) }
-      p { plain(:field_slip_review_none.l) } if count.zero?
-    end
-
-    def showing(count)
-      p { plain(:field_slip_review_showing.l(shown: @review.limit, count:)) }
-    end
-
-    def failed_reads_table(reads)
-      Table(reads, variant: :striped) do |t|
-        t.column(:field_slip_review_th_observation.l) do |read|
-          observation_links(read.image.observations)
-        end
-        t.column(:field_slip_review_th_error.l) { |read| plain(read.error) }
-        t.column(:field_slip_review_th_actions.l) do |read|
-          rescan_button(read)
-          whitespace
-          mark_reviewed_button(read)
+    def render_counts
+      ul(id: "slip_review_counts", class: "list-unstyled") do
+        COUNT_TAGS.each do |kind, tag|
+          li { plain(tag.l(count: @counts[kind])) }
         end
       end
     end
 
-    def unreviewed_reads_table(reads)
-      Table(reads, variant: :striped) do |t|
-        t.column(:field_slip_review_th_observation.l) do |read|
-          observation_links(read.image.observations)
+    def render_table
+      Table(@rows, variant: :striped, id: "slip_review") do |t|
+        t.column(:field_slip_review_th_type.l) { |row| plain(kind_label(row)) }
+        t.column(:field_slip_review_th_observation.l) do |row|
+          observation_links(observations(row))
         end
-        t.column(:field_slip_review_th_actions.l) do |read|
-          read_link(read.image_id)
-          whitespace
-          mark_reviewed_button(read)
-        end
+        detail_columns(t)
       end
     end
 
-    def scan_problems_table(items)
-      Table(items, variant: :striped) do |t|
-        t.column(:field_slip_review_th_observation.l) do |item|
-          observation_links([item.observation])
-        end
-        t.column(:field_slip_review_th_slip.l) { |item| plain(item.code) }
-        t.column(:field_slip_review_th_problem.l) { |item| problem(item) }
-        t.column(:field_slip_review_th_actions.l) { |item| scan_actions(item) }
+    def detail_columns(table)
+      table.column(:field_slip_review_th_code.l) { |row| code(row) }
+      table.column(:field_slip_review_th_problem.l) { |row| problem(row) }
+      table.column(:field_slip_review_th_actions.l) { |row| actions(row) }
+    end
+
+    def kind_label(row) = :"field_slip_review_kind_#{row.kind}".l
+
+    def observations(row)
+      row.read? ? row.record.image.observations : [row.record.observation]
+    end
+
+    def code(row)
+      case row.kind
+      when :citation then inat_link(row.record.code)
+      when :scan then plain(row.record.code)
+      else plain(read_code(row.record).to_s)
       end
     end
 
-    def citation_problems_table(items)
-      Table(items, variant: :striped) do |t|
-        t.column(:field_slip_review_th_observation.l) do |item|
-          observation_links([item.observation])
-        end
-        t.column(:field_slip_review_th_inat.l) do |item|
-          Link(type: :external, content: item.code,
-               path: "#{Inat::Constants::SITE}/observations/#{item.code}")
-        end
-        t.column(:field_slip_review_th_problem.l) { |item| problem(item) }
-        t.column(:field_slip_review_th_actions.l) do |item|
-          settle_button(item)
-        end
+    def read_code(read) = read.value_for(read.template.code_field)
+
+    def inat_link(number)
+      Link(type: :external, content: number,
+           path: "#{Inat::Constants::SITE}/observations/#{number}")
+    end
+
+    def problem(row)
+      case row.kind
+      when :failed_read then plain(row.record.error.to_s)
+      when :scan, :citation
+        plain(:"field_slip_review_#{row.kind}_#{row.record.reason}".l)
       end
     end
 
-    def scan_actions(item)
+    def actions(row)
+      case row.kind
+      when :failed_read then failed_read_actions(row.record)
+      when :unreviewed_read then unreviewed_read_actions(row.record)
+      else item_actions(row.record)
+      end
+    end
+
+    def failed_read_actions(read)
+      rescan_button(read)
+      whitespace
+      mark_reviewed_button(read)
+    end
+
+    def unreviewed_read_actions(read)
+      read_link(read.image_id)
+      whitespace
+      mark_reviewed_button(read)
+    end
+
+    def item_actions(item)
       if item.image_id
         read_link(item.image_id)
         whitespace
       end
       settle_button(item)
-    end
-
-    def problem(item)
-      plain(:"field_slip_review_#{item.kind}_#{item.reason}".l)
     end
 
     # Each Observation, then the others in its Occurrence: whether the
@@ -152,13 +153,14 @@ module Views::Controllers::Projects::SlipReviews
     def mark_reviewed_button(read)
       Button(type: :post, name: :field_slip_review_mark_reviewed.l,
              target: mark_reviewed_project_slip_reviews_path(
-               @project.id, image_id: read.image_id
+               @project.id, image_id: read.image_id, page: @page
              ))
     end
 
     def settle_button(item)
       Button(type: :post, name: :field_slip_review_settle.l,
-             target: settle_project_slip_review_path(@project.id, item.id))
+             target: settle_project_slip_review_path(@project.id, item.id,
+                                                     page: @page))
     end
   end
 end

@@ -25,26 +25,36 @@ module Projects
       assert_response(:success)
       assert_select("#project_observation_subtabs a.active[href=?]",
                     project_slip_reviews_path(@project.id))
-      assert_select("#failed_reads td", text: "Timed out")
-      assert_select("#failed_reads form[action=?]",
+      assert_equal(
+        [:field_slip_review_kind_failed_read.l,
+         :field_slip_review_kind_scan.l,
+         :field_slip_review_kind_citation.l,
+         :field_slip_review_kind_unreviewed_read.l],
+        css_select("#slip_review tbody tr td:first-child").map(&:text),
+        "one table, the type in each row, failures first"
+      )
+      assert_select("#slip_review_counts li",
+                    text: :field_slip_review_scan_problems.l(count: 1))
+      assert_select("#slip_review td", text: "Timed out")
+      assert_select("#slip_review form[action=?]",
                     image_field_slip_extract_path(failed.image_id))
-      assert_select("#unreviewed_reads a[href=?]",
+      assert_select("#slip_review a[href=?]",
                     edit_image_field_slip_extract_path(read.image_id))
-      assert_select("#unreviewed_reads form[action=?]",
+      assert_select("#slip_review form[action=?]",
                     mark_reviewed_project_slip_reviews_path(
-                      @project.id, image_id: read.image_id
+                      @project.id, image_id: read.image_id, page: 1
                     ))
-      assert_select("#scan_problems td",
+      assert_select("#slip_review td",
                     text: :field_slip_review_scan_occurrence_full.l)
-      assert_select("#scan_problems form[action=?]",
-                    settle_project_slip_review_path(@project.id, scan.id))
-      assert_select("#citation_problems a[href=?]",
+      assert_select("#slip_review form[action=?]",
+                    settle_project_slip_review_path(@project.id, scan.id,
+                                                    page: 1))
+      assert_select("#slip_review a[href=?]",
                     "#{Inat::Constants::SITE}/observations/395041744")
-      assert_select("#citation_problems form[action=?]",
+      assert_select("#slip_review form[action=?]",
                     settle_project_slip_review_path(@project.id,
-                                                    citation.id))
-      assert_select("a[href=?]", permanent_observation_path(@obs.id))
-      assert_select("#unreviewed_reads a[href=?]",
+                                                    citation.id, page: 1))
+      assert_select("#slip_review a[href=?]",
                     permanent_observation_path(
                       occurrence.primary_observation_id
                     ))
@@ -55,22 +65,32 @@ module Projects
 
       get(:index, params: { project_id: @project.id })
 
-      assert_select("p", text: :field_slip_review_none.l, count: 4)
+      assert_select("p", text: :field_slip_review_none.l)
+      assert_select("#slip_review", count: 0)
     end
 
-    def test_a_long_section_says_how_much_it_shows
+    def test_index_pages_across_kinds
+      add_read(@read_image, "complete")
+      add_item("citation", "395041744", "not_a_fungus")
+      login("dick")
+
+      get_page(2)
+
+      assert_select("#slip_review tbody tr", count: 1)
+      assert_select("#slip_review td",
+                    text: :field_slip_review_kind_unreviewed_read.l)
+    end
+
+    def test_a_page_past_the_end_shows_the_last_page
       add_item("citation", "395041744", "not_a_fungus")
       add_item("citation", "395041745", "no_taxon")
       login("dick")
 
-      review = Project::SlipReview.new(@project, limit: 1)
-      Project::SlipReview.stub(:new, review) do
-        get(:index, params: { project_id: @project.id })
-      end
+      get_page(5)
 
-      assert_select("#citation_problems tbody tr", count: 1)
-      assert_select("p", text: :field_slip_review_showing.l(shown: 1,
-                                                            count: 2))
+      assert_select("#slip_review tbody tr", count: 1)
+      assert_select("#slip_review td",
+                    text: :field_slip_review_citation_no_taxon.l)
     end
 
     def test_members_who_are_not_admins_are_turned_away
@@ -86,9 +106,10 @@ module Projects
       item = add_item("citation", "395041744", "not_a_fungus")
       login("dick")
 
-      post(:settle, params: { project_id: @project.id, id: item.id })
+      post(:settle, params: { project_id: @project.id, id: item.id,
+                              page: 2 })
 
-      assert_redirected_to(project_slip_reviews_path(@project.id))
+      assert_redirected_to(project_slip_reviews_path(@project.id, page: 2))
       assert_equal(users(:dick), item.reload.settled_by)
       assert_not_nil(item.settled_at)
     end
@@ -118,6 +139,15 @@ module Projects
     end
 
     private
+
+    # One row a page, so a couple of rows make several pages.
+    def get_page(number)
+      pagination = PaginationData.new(number_arg: :page, number: number,
+                                      num_per_page: 1)
+      @controller.stub(:number_pagination_data, pagination) do
+        get(:index, params: { project_id: @project.id, page: number })
+      end
+    end
 
     def add_read(image, status, data = {})
       FieldSlipExtract.create!(image: image, user: users(:dick),
