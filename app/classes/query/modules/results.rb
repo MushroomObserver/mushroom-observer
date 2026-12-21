@@ -53,12 +53,21 @@ module Query::Modules::Results
     @num_results ||= result_ids&.size || 0
   end
 
-  # Array of all results, just ids.
+  # Array of all results, just ids, or the first `limit:` of them.
   def result_ids(args = {})
     initialize_query unless initialized?
     expect_args(:result_ids, args, RESULTS_ARGS)
-    # includes = args[:include] || []
+    return limited_result_ids(args[:limit]) if args[:limit]
+
     @result_ids ||= cached_result_ids
+  end
+
+  # Asks the database for only that many rows, unless every id is already
+  # in hand or letter pagination needs them all to order by.
+  def limited_result_ids(limit)
+    return result_ids.first(limit) if @result_ids || need_letters
+
+    @scopes.limit(limit).ids
   end
 
   # Returns an array of ids for each letter that has a record present.
