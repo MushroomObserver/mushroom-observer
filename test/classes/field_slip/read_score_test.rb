@@ -155,6 +155,23 @@ class FieldSlip::ReadScoreTest < UnitTestCase
                  kinds(score({ "Collector" => "Dawn Andersson" })))
   end
 
+  def test_an_initial_names_the_same_person
+    @obs.update_columns(collector: "Dorothy C. Smullen (dcs)")
+    assert_predicate(score({ "Collector" => "D. Smullen" }), :matches?)
+
+    @obs.update_columns(collector: "D. Smullen")
+    assert_predicate(score({ "Collector" => "Dorothy Smullen" }), :matches?)
+  end
+
+  def test_a_wrong_initial_or_surname_differs
+    @obs.update_columns(collector: "Dorothy Smullen")
+
+    assert_equal({ "Collector" => :differs },
+                 kinds(score({ "Collector" => "J. Smullen" })))
+    assert_equal({ "Collector" => :differs },
+                 kinds(score({ "Collector" => "D. Smith" })))
+  end
+
   def test_a_name_for_an_unidentified_observation_adds_one
     read = score({ "ID" => "Russula sp." })
 

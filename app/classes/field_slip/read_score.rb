@@ -176,12 +176,32 @@ class FieldSlip
     end
 
     def person_kind(read, was, now)
+      return :format if same_person?(person(read), person(was))
+
       was = loose(person(was))
       names = [read, now].map { |text| loose(person(text)) }
       return :format if names.include?(was)
       return :adds if owner_names.include?(was)
 
       was.percent_match(names.last) >= NEAR_TEXT ? :near : :differs
+    end
+
+    # "D. Smullen" and "Dorothy C. Smullen" name the same person: the
+    # same surname, and each given name either spelled out or as its
+    # initial.
+    def same_person?(read, was)
+      read, was = [read, was].map { |text| name_words(text) }
+      return false unless read.size > 1 && was.size > 1
+      return false unless read.last == was.last
+
+      givens_agree?(read[...-1], was[...-1])
+    end
+
+    def name_words(text) = text.downcase.scan(/[[:alpha:]]+/)
+
+    def givens_agree?(read, was)
+      fewer, more = [read, was].sort_by(&:size)
+      fewer.zip(more).all? { |a, b| a.start_with?(b) || b.start_with?(a) }
     end
 
     # "George Hungerford (GeorgeHungerford)" names George Hungerford.
