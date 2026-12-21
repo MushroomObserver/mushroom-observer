@@ -16,6 +16,8 @@ module Projects
       read = add_read(@read_image, "complete")
       scan = add_item("scan", "BLT-0001", "occurrence_full", @read_image)
       citation = add_item("citation", "395041744", "not_a_fungus")
+      occurrence = occurrences(:occ_field_slip_one)
+      @obs.update_column(:occurrence_id, occurrence.id)
       login("dick")
 
       get(:index, params: { project_id: @project.id })
@@ -42,6 +44,10 @@ module Projects
                     settle_project_slip_review_path(@project.id,
                                                     citation.id))
       assert_select("a[href=?]", permanent_observation_path(@obs.id))
+      assert_select("#unreviewed_reads a[href=?]",
+                    permanent_observation_path(
+                      occurrence.primary_observation_id
+                    ))
     end
 
     def test_index_with_nothing_to_review
