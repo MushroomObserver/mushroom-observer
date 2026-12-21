@@ -6,6 +6,7 @@
 module Views::Controllers::Projects::SlipReviews
   class Index < Views::FullPageBase
     Row = ::Project::SlipReview::Row
+    TITLE_LENGTH = 60
     COUNT_TAGS = { failed_read: :field_slip_review_failed_reads,
                    scan: :field_slip_review_scan_problems,
                    citation: :field_slip_review_citation_problems,
@@ -21,6 +22,7 @@ module Views::Controllers::Projects::SlipReviews
 
     def view_template
       add_project_banner(@project)
+      add_page_title(:field_slip_review_title.l(title: short_title))
       container_class(:wide)
       add_pagination(@pagination_data)
 
@@ -32,6 +34,8 @@ module Views::Controllers::Projects::SlipReviews
     end
 
     private
+
+    def short_title = @project.title.strip.truncate(TITLE_LENGTH)
 
     def render_counts
       ul(id: "slip_review_counts", class: "list-unstyled") do

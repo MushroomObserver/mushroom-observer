@@ -23,6 +23,9 @@ module Projects
       get(:index, params: { project_id: @project.id })
 
       assert_response(:success)
+      assert_head_title(
+        :field_slip_review_title.l(title: @project.title)
+      )
       assert_select("#project_observation_subtabs a.active[href=?]",
                     project_slip_reviews_path(@project.id))
       assert_equal(
@@ -67,6 +70,17 @@ module Projects
 
       assert_select("p", text: :field_slip_review_none.l)
       assert_select("#slip_review", count: 0)
+    end
+
+    def test_a_long_project_title_is_shortened
+      @project.update_column(:title, "A Foray Title ".ljust(100, "x"))
+      login("dick")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_head_title(
+        :field_slip_review_title.l(title: @project.title.truncate(60))
+      )
     end
 
     def test_index_pages_across_kinds
