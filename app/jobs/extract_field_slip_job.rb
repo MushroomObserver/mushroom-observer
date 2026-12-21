@@ -40,6 +40,7 @@ class ExtractFieldSlipJob < ApplicationJob
       prompt_version: FieldSlip::Extractor::PROMPT_VERSION
     )
     attach_read_code(image, user, extract)
+    mark_reviewed_if_matching(extract)
     extract
   rescue RestClient::Exceptions::Timeout => e
     return retry_job(wait: TIMEOUT_WAIT) if executions < TIMEOUT_ATTEMPTS
@@ -82,6 +83,16 @@ class ExtractFieldSlipJob < ApplicationJob
     )
     FieldSlipReviewItem.record_scan!(observation: observation, image: image,
                                      code: code, result: result)
+  end
+
+  # A read that would change nothing on its Observation -- most often a
+  # slip carrying only its code -- has nothing for a person to check.
+  # Marked with no reviewer, as script/score_slip_reads.rb does.
+  def mark_reviewed_if_matching(extract)
+    extract.reload
+    return unless extract.observation
+
+    extract.mark_reviewed!(nil) if FieldSlip::ReadScore.new(extract).matches?
   end
 
   # An image on several observations makes "whose slip is this?"
