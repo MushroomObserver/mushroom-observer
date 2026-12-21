@@ -19,7 +19,7 @@ class FormObject::FieldSlipReview < FormObject::Base
     # Both sides present and different. Marked in the table so the eye
     # lands on it, but NOT unticked -- see `default_use?`.
     def conflict?
-      return false if blank? || current.to_s.strip.empty?
+      return false if blank? || !savable || current.to_s.strip.empty?
 
       current.to_s.strip != extracted.to_s.strip
     end
@@ -82,7 +82,7 @@ class FormObject::FieldSlipReview < FormObject::Base
     template.fields.map do |field, target|
       code = field == template.code_field
       Row.new(field: field, extracted: extract.value_for(field),
-              current: current_value(observation, target),
+              current: current_value(observation, target, code: code),
               confidence: extract.confidence_for(field),
               savable: !target.nil? || (code && attachable),
               editable: !target.nil? || field == template.name_field ||
@@ -167,8 +167,10 @@ class FormObject::FieldSlipReview < FormObject::Base
   end
 
   # What the observation holds today for the column or notes key this
-  # slip field maps to. nil for the review-only fields.
-  def self.current_value(observation, target)
+  # slip field maps to, or its attached slip for the code field. nil for
+  # the other review-only fields.
+  def self.current_value(observation, target, code: false)
+    return observation.field_slip&.code if code
     return nil if target.nil?
 
     key = target.to_s

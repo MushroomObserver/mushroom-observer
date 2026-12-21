@@ -2,8 +2,8 @@
 
 # Ranks a Project's unreviewed field slip reads by FieldSlip::ReadScore
 # into a CSV (default projects/slip_scores/PROJECT_ID.csv) for tuning
-# the score. --apply marks the matching reads reviewed, with no
-# reviewer, so the Slip Review tab lists only reads that need a person.
+# the score. --apply settles the reads that need no person (see
+# FieldSlip::ReadScore#settle!), so the Slip Review tab lists only the rest.
 #
 #   bin/rails runner script/score_slip_reads.rb PROJECT_ID [--apply] \
 #     [--csv PATH]
@@ -94,6 +94,7 @@ class ScoreSlipReads
 
   def summarize(scores)
     puts("Matching: #{scores.count(&:matches?)} of #{scores.size}")
+    puts("Settle without a person: #{scores.count(&:settles_itself?)}")
     kind_counts(scores).each do |(field, kind), count|
       puts("  #{field} #{kind}: #{count}")
     end
@@ -108,18 +109,16 @@ class ScoreSlipReads
   def mark_matches(scores)
     return unless @apply
 
-    scores.select(&:matches?).each do |score|
-      score.extract.mark_reviewed!(nil)
-    end
+    scores.select(&:settles_itself?).each(&:settle!)
   end
 
   def finish(scores)
-    count = scores.count(&:matches?)
+    count = scores.count(&:settles_itself?)
     if @apply
-      puts("Marked #{count} matching reads reviewed.")
+      puts("Settled #{count} reads.")
     else
-      puts("Dry run - nothing written. To mark #{count} matching reads " \
-           "reviewed: bin/rails runner script/score_slip_reads.rb " \
+      puts("Dry run - nothing written. To settle #{count} reads: " \
+           "bin/rails runner script/score_slip_reads.rb " \
            "#{@project.id} --apply")
     end
   end

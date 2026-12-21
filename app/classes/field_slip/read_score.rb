@@ -32,7 +32,8 @@ class FieldSlip
 
     IDENTIFIER_NOTES = %w[DNA VCP iNaturalist Other_Codes
                           MycoMap_Voucher_Number Voucher_Number].freeze
-    PERSON_TARGETS = [:collector, :"notes.Field_Slip_ID_By"].freeze
+    ID_BY_TARGET = :"notes.Field_Slip_ID_By"
+    PERSON_TARGETS = [:collector, ID_BY_TARGET].freeze
     IDENTIFIER_WEIGHT = 10
     TARGET_WEIGHTS = { when: 8, collector: 5, place_name: 5, lat: 5,
                        lng: 5 }.freeze
@@ -57,12 +58,42 @@ class FieldSlip
     def score = differences.sum(&:points)
     def matches? = score.zero?
 
+    # Nothing for a person to check: every difference is a safe addition.
+    def settles_itself? = differences.all? { |diff| safe_addition?(diff) }
+
+    # Applies the safe additions and marks the read reviewed, with no
+    # reviewer.
+    def settle!
+      return unless observation && settles_itself?
+
+      apply_additions if differences.any?
+      @extract.mark_reviewed!(nil)
+    end
+
     def differences
       @differences ||= [*field_differences, code_difference,
                         name_difference].compact
     end
 
     private
+
+    # An ID By onto an Observation holding none, which the save stores as
+    # a User link (scoring leaves that on the unsaved copy): the initials
+    # name someone the Project knows.
+    def safe_addition?(diff)
+      return false unless diff.kind == :adds
+      return false unless @template.fields[diff.field] == ID_BY_TARGET
+
+      value_of(ID_BY_TARGET) != diff.read
+    end
+
+    def apply_additions
+      Extractor::Applier.new(
+        observation: Observation.find(observation.id),
+        chosen: differences.to_h { |diff| [diff.field, diff.read] },
+        user: @extract.user, template: @template, inat_code: inat_code?
+      ).apply
+    end
 
     def observation
       return @observation if defined?(@observation)

@@ -163,6 +163,30 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_predicate(score({ "Collector" => "Dorothy Smullen" }), :matches?)
   end
 
+  def test_an_id_by_the_project_knows_settles_itself
+    project = projects(:eol_project)
+    project.add_observation(@obs)
+    ProjectAlias.create!(project: project, name: "DHW", target: mary)
+    read = score({ "ID By" => "DHW" })
+
+    assert_predicate(read, :settles_itself?)
+    read.settle!
+
+    assert_equal(mary.textile_name, @obs.reload.notes[:Field_Slip_ID_By])
+    assert_predicate(read.extract.reload, :reviewed?)
+    assert_nil(read.extract.reviewed_by)
+  end
+
+  def test_initials_nobody_knows_need_a_person
+    read = score({ "ID By" => "QQQ" })
+
+    assert_not(read.settles_itself?)
+    read.settle!
+
+    assert_not(read.extract.reload.reviewed?)
+    assert_nil(@obs.reload.notes[:Field_Slip_ID_By])
+  end
+
   def test_a_wrong_initial_or_surname_differs
     @obs.update_columns(collector: "Dorothy Smullen")
 

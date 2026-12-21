@@ -50,10 +50,10 @@ class ScoreSlipReadsTest < UnitTestCase
     assert_not(@matching.reload.reviewed?)
   end
 
-  def test_apply_marks_only_matching_reads_reviewed
+  def test_apply_settles_only_matching_reads
     out = run_script("--apply")
 
-    assert_match(/Marked 1 matching reads reviewed/, out)
+    assert_match(/Settled 1 reads/, out)
     assert(@matching.reload.reviewed?)
     assert_nil(@matching.reviewed_by)
     assert_not(@differing.reload.reviewed?)
