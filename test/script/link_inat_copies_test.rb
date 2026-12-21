@@ -8,6 +8,7 @@ class LinkInatCopiesTest < UnitTestCase
 
   FakeImport = Struct.new(:matching) do
     def check = matching
+    def matching_for(_native) = matching
     def run = InatImport.new(id: 77)
   end
 
@@ -54,6 +55,7 @@ class LinkInatCopiesTest < UnitTestCase
                  out)
     assert_match(/Would queue \d+ photo scans for 1 import copies/, out)
     assert_match(/cites 388000001: would import 388000001/, out)
+    assert_match(/Would import 1 records in one import/, out)
     assert_match(/Dry run.*--rescan --import --apply/, out)
     assert_nil(@copy.reload.occurrence_id)
   end
@@ -72,7 +74,8 @@ class LinkInatCopiesTest < UnitTestCase
       end
     end
 
-    assert_match(/cites 388000001: import 77 brings in 388000001/, @out)
+    assert_match(/cites 388000001: imported 388000001/, @out)
+    assert_match(/Import 77 brings in 1 records/, @out)
 
     assert_equal(@native.reload.occurrence, @copy.reload.occurrence)
   end

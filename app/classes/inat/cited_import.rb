@@ -17,18 +17,32 @@ class Inat
   # Runs as MO's importer account, with the service credential, like a
   # Project's automatic import. Each run gets an import record of its
   # own, told from the Project's automatic one by listing iNat ids.
+  #
+  # A run may carry the citations of many foray Observations in one
+  # Project: the records are looked up 200 at a time and imported
+  # together, so a repair costs a few requests rather than several for
+  # each Observation.
   class CitedImport
     MAX_DAYS = 3
     MAX_KM = 250
+    PER_REQUEST = 200
 
-    def self.run(native, inat_ids) = new(native, inat_ids).run
+    def self.run(native, inat_ids) = new({ native => inat_ids }).run
 
     attr_reader :matching
 
-    def initialize(native, inat_ids)
-      @native = native
-      @inat_ids = inat_ids.map(&:to_s).uniq
+    # citations: each foray Observation and the iNat ids it cites, all
+    # Observations whose slips are in one Project.
+    def initialize(citations, per_request: PER_REQUEST)
+      @per_request = per_request
+      @citations = citations.transform_values { |ids| ids.map(&:to_s).uniq }
+      @inat_ids = @citations.values.flatten.uniq
       @matching = []
+    end
+
+    # The ids cited by `native` that would be or were imported.
+    def matching_for(native)
+      @citations.fetch(native, []) & @matching
     end
 
     # The import record, or nil when nothing was imported or could be.
@@ -59,7 +73,8 @@ class Inat
     end
 
     def project
-      @native.occurrence&.field_slip&.project
+      native = @citations.keys.first
+      native && native.occurrence&.field_slip&.project
     end
 
     def importer
@@ -69,12 +84,18 @@ class Inat
     end
 
     def matching_ids
-      fetch.select { |obs| matches?(obs) }.map { |obs| obs[:id].to_s }
+      fetch.select { |obs| matches?(obs) }.map { |obs| obs[:id].to_s }.uniq
     end
 
     def fetch
-      path = "observations?id=#{@inat_ids.join(",")}" \
-             "&per_page=#{@inat_ids.size}"
+      @inat_ids.each_slice(@per_request).with_index.flat_map do |ids, index|
+        sleep(1) if index.positive? # iNat asks for one request a second
+        fetch_page(ids)
+      end
+    end
+
+    def fetch_page(ids)
+      path = "observations?id=#{ids.join(",")}&per_page=#{ids.size}"
       body = APIRequest.new(nil).request(path: path, timeout: 30).body
       JSON.parse(body)["results"].map { |result| Obs.new(result.to_json) }
     rescue RestClient::Exception, JSON::ParserError, SocketError => e
@@ -82,18 +103,26 @@ class Inat
       []
     end
 
+    # Taken when any foray Observation citing the record passes.
     def matches?(obs)
-      obs.importable? && near_in_time?(obs) && near_in_space?(obs)
+      obs.importable? &&
+        citing(obs[:id].to_s).any? do |native|
+          near_in_time?(native, obs) && near_in_space?(native, obs)
+        end
     end
 
-    def near_in_time?(obs)
-      @native.when && (obs.when - @native.when).abs <= MAX_DAYS
+    def citing(id)
+      @citations.filter_map { |native, ids| native if ids.include?(id) }
+    end
+
+    def near_in_time?(native, obs)
+      native.when && (obs.when - native.when).abs <= MAX_DAYS
     end
 
     # A record either side holds no place for is not held against it:
     # the date and the citation still tie the two together.
-    def near_in_space?(obs)
-      here = native_point
+    def near_in_space?(native, obs)
+      here = native_point(native)
       return true unless here && obs.lat && obs.lng
 
       km = Haversine.distance(here[0], here[1], obs.lat.to_f,
@@ -101,10 +130,10 @@ class Inat
       km <= MAX_KM
     end
 
-    def native_point
-      return [@native.lat.to_f, @native.lng.to_f] if @native.lat
+    def native_point(native)
+      return [native.lat.to_f, native.lng.to_f] if native.lat
 
-      @native.location&.center
+      native.location&.center
     end
 
     def import(token)

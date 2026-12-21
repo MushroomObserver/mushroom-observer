@@ -25,7 +25,8 @@
 #
 # --import: imports the cited records MO holds no copy of, when each is
 # a fungus or slime mold seen near the foray Observation's place and
-# date (Inat::CitedImport). The dry run asks iNat which would qualify.
+# date (Inat::CitedImport), in one import per Project. The dry run asks
+# iNat which would qualify.
 class LinkInatCopies
   FLAGS = %w[--rescan --import --apply].freeze
   USAGE = "Usage: bin/rails runner script/link_inat_copies.rb PROJECT_ID " \
@@ -129,29 +130,37 @@ class LinkInatCopies
       where(created_at: ...SCAN_STARTED).includes(:images).to_a
   end
 
+  # One import per Project, so a long list costs a few requests to iNat
+  # rather than several for each foray Observation.
   def import_cited
-    missing = @outcomes.select { |_, o| o.status == :no_import_copy }.
-              group_by(&:first)
-    missing.each_with_index do |(native, rows), index|
-      progress(index, "cited imports")
-      import_for(native, rows.map { |_, o| o.inat_id })
-      sleep(1) # iNat asks for no more than one request a second
-    end
+    uncopied_citations.group_by { |native, _| slip_project(native) }.
+      each_value { |citations| import_for(citations.to_h) }
   end
 
-  def import_for(native, inat_ids)
-    importer = Inat::CitedImport.new(native, inat_ids)
+  def uncopied_citations
+    @outcomes.select { |_, o| o.status == :no_import_copy }.
+      group_by(&:first).
+      transform_values { |rows| rows.map { |_, o| o.inat_id } }
+  end
+
+  def slip_project(native) = native.occurrence&.field_slip&.project
+
+  def import_for(citations)
+    importer = Inat::CitedImport.new(citations)
     record = @apply ? importer.run : importer.check
-    puts("  observation #{native.id} cites #{inat_ids.join(", ")}: " \
-         "#{import_result(record, importer.matching)}")
+    citations.each do |native, inat_ids|
+      ids = importer.matching_for(native).join(", ").presence || "none"
+      puts("  observation #{native.id} cites #{inat_ids.join(", ")}: " \
+           "#{@apply ? "imported" : "would import"} #{ids}")
+    end
+    puts(import_summary(record, importer.matching))
   end
 
-  def import_result(record, matching)
-    ids = matching.join(", ").presence || "none"
-    return "would import #{ids}" unless @apply
-    return "imported none" unless record
+  def import_summary(record, matching)
+    return "Would import #{matching.size} records in one import." unless @apply
+    return "Imported none." unless record
 
-    "import #{record.id} brings in #{ids}"
+    "Import #{record.id} brings in #{matching.size} records."
   end
 
   def progress(index, what)

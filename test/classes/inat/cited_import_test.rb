@@ -40,7 +40,7 @@ class Inat::CitedImportTest < UnitTestCase
     stub_inat([record(1), record(2, observed: "2026-08-10")])
 
     InatImportJob.stub(:perform_now, ->(*) { flunk("imported") }) do
-      assert_equal(["1"], Inat::CitedImport.new(@native, %w[1 2]).check)
+      assert_equal(["1"], Inat::CitedImport.new({ @native => %w[1 2] }).check)
     end
   end
 
@@ -63,7 +63,7 @@ class Inat::CitedImportTest < UnitTestCase
     @native.update!(lat: nil, lng: nil, location: locations(:burbank))
     stub_inat([record(1, lat: -33.0, lng: 151.0)])
 
-    assert_empty(Inat::CitedImport.new(@native, %w[1]).check)
+    assert_empty(Inat::CitedImport.new({ @native => %w[1] }).check)
   end
 
   def test_no_slip_project_or_unusable_credential_imports_nothing
@@ -76,7 +76,37 @@ class Inat::CitedImportTest < UnitTestCase
 
     @native.occurrence.field_slip.update_column(:project_id, nil)
     assert_nil(Inat::CitedImport.run(@native.reload, %w[1]))
-    assert_empty(Inat::CitedImport.new(@native, %w[1]).check)
+    assert_empty(Inat::CitedImport.new({ @native => %w[1] }).check)
+  end
+
+  # Each record is held against the Observation that cites it, and a
+  # long list goes to iNat a page at a time, one import for the lot.
+  def test_one_import_for_many_foray_observations
+    other = observations(:detailed_unknown_obs)
+    other.update_column(:occurrence_id, nil)
+    other.update!(
+      field_slip: FieldSlip.find_or_create_by_code("OPEN-0961", other.user),
+      when: Date.new(2026, 9, 10), lat: 44.0, lng: -72.0
+    )
+    stub_inat([record(1), record(2), record(3, observed: "2026-09-11",
+                                               lat: 44.1, lng: -72.1)])
+    importer = Inat::CitedImport.new({ @native => %w[1 2], other => %w[3 2] },
+                                     per_request: 2)
+
+    import = nil
+    with_credential do
+      InatImportJob.stub(:perform_now, nil) do
+        importer.stub(:sleep, nil) do
+          import = importer.run
+        end
+      end
+    end
+
+    assert_equal("1,2,3", import.inat_ids)
+    assert_equal(%w[1 2], importer.matching_for(@native))
+    assert_equal(%w[3 2], importer.matching_for(other))
+    assert_requested(:get, "#{API_BASE}/observations",
+                     query: hash_including({}), times: 2)
   end
 
   private
