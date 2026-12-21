@@ -133,6 +133,16 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_equal(30, read.score)
   end
 
+  def test_a_short_number_is_not_a_near_miss_of_a_long_one
+    assert_equal({ "Other Codes" => :differs },
+                 kinds(score({ "Other Codes" => "39" })))
+  end
+
+  def test_a_read_of_only_punctuation_reads_nothing
+    assert_empty(score({ "Location" => "-", "Substrate" => "?" }).
+                 differences)
+  end
+
   def test_less_sure_reads_score_higher
     read = score({ "Other Codes" => "386670830" },
                  confidence: { "Other Codes" => "medium" })

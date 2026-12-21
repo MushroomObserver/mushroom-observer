@@ -94,7 +94,7 @@ class FieldSlip
     def chosen
       @chosen ||= @template.fields.filter_map do |field, target|
         value = @extract.value_for(field).to_s.strip
-        [field, value] if target && value.present?
+        [field, value] if target && loose(value).present?
       end.to_h
     end
 
@@ -196,17 +196,19 @@ class FieldSlip
 
     def identifier_kind(read, was)
       inat = @template.inat_code_in(read)
-      return :format if inat && inat == @template.inat_code_in(was)
+      stored = @template.inat_code_in(was)
+      return :format if inat && inat == stored
 
-      near_identifier(loose(was), loose(read))
+      near_identifier(stored || loose(was), inat || loose(read))
     end
 
     # A prefix printed on the slip may be left off when it is written
     # ("9079" for "N26-9079"), so the shorter value is held against the
-    # end of the longer.
+    # end of the longer -- but only when it is at least half as long,
+    # or "16" would be a near miss of any number ending in 46.
     def near_identifier(was, read)
       short, long = [was, read].sort_by(&:length)
-      return :differs if short.empty?
+      return :differs if short.length * 2 < long.length
       return :format if long.end_with?(short)
 
       tail = long[-short.length..]
