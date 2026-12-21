@@ -18,8 +18,13 @@ class Inat
 
     Outcome = Data.define(:inat_id, :status, :reflection_id)
 
+    # A number after "iNat" may be written in groups ("INat 387345 385"),
+    # as the slip read accepts it, so single spaces and dashes join it.
+    CITED_REF = %r{observations/(\d{6,})|iNat[^0-9]{0,4}(\d(?:[ \-–]?\d){5,})}i
+
     def self.cited_ids(notes)
-      notes.to_s.scan(ProjectSlipStandardizer::INAT_REF).flatten.uniq
+      notes.to_s.scan(CITED_REF).flatten.compact.
+        map { |id| id.delete("^0-9") }.uniq
     end
 
     def self.cites?(notes) = cited_ids(notes).any?

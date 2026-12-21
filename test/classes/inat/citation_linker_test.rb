@@ -25,6 +25,19 @@ class Inat::CitationLinkerTest < UnitTestCase
     assert_not(Inat::CitationLinker.cites?({ Other: "Photo 3873" }))
   end
 
+  # The note a slip read leaves records the number as written.
+  def test_a_number_written_in_groups_is_one_number
+    notes = { Other_Codes: "\"iNat 387345385 (slip: INat 387345 385)\":" \
+                           "https://www.inaturalist.org/observations/" \
+                           "387345385 (slip: INat 387345 385)" }
+
+    assert_equal(%w[387345385], Inat::CitationLinker.cited_ids(notes))
+    assert_equal(%w[387345385 386902975],
+                 Inat::CitationLinker.cited_ids(
+                   { Other: "iNat 387-345-385\niNat 386902975" }
+                 ))
+  end
+
   def test_plan_writes_nothing
     outcomes = linker.plan
 
