@@ -2725,7 +2725,6 @@
   field_slip_extract_observation_link: Go to the observation
   field_slip_extract_same_occurrence: "Same Occurrence:"
   field_slip_review_tab: Slip Review
-  field_slip_review_title: "Slip Review: [name]"
   field_slip_review_help: Field slip problems the automatic steps could not settle. Settle a row once it is handled, or once nothing needs doing.
   field_slip_review_failed_reads: "Slip reads that failed ([count])"
   field_slip_review_scan_problems: "Scans that could not attach their slip ([count])"
