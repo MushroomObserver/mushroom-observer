@@ -58,7 +58,8 @@ class SearchFieldUI
     # NOTE: :in_box is rendered as a nested namespace within
     # RegionWithBoxFields, not a standalone field. Uncomment if used directly.
     # when :in_box then :in_box_fields
-    when :has_notes_fields then :textarea_field_with_label
+    when :has_notes_fields, :lacks_notes_fields
+      :textarea_field_with_label
     # Plain select, not the default multiple_value_autocompleter --
     # ExternalSite only has a couple of rows.
     when :external_sites then :select_external_sites

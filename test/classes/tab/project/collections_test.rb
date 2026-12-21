@@ -24,6 +24,7 @@ module Tab::Project
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
          Tab::Project::Locations,
+         Tab::Project::Analytics,
          Tab::Project::Admin],
         tabs.map(&:class)
       )
@@ -41,7 +42,8 @@ module Tab::Project
          Tab::Project::Observations,
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
-         Tab::Project::Locations],
+         Tab::Project::Locations,
+         Tab::Project::Analytics],
         tabs.map(&:class)
       )
     end
@@ -57,7 +59,8 @@ module Tab::Project
          Tab::Project::Observations,
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
-         Tab::Project::Locations],
+         Tab::Project::Locations,
+         Tab::Project::Analytics],
         tabs.map(&:class)
       )
     end
