@@ -753,6 +753,11 @@ MushroomObserver::Application.routes.draw do
                              controller: "projects/target_names"
     resources :target_locations, only: [:create, :destroy],
                                  controller: "projects/target_locations"
+    resources :slip_reviews, only: [:index],
+                             controller: "projects/slip_reviews" do
+      member { post :settle }
+      collection { post :mark_reviewed }
+    end
     resources :updates, only: [:index],
                         controller: "projects/updates" do
       member do

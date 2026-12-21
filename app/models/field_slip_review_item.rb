@@ -12,6 +12,13 @@
 class FieldSlipReviewItem < ApplicationRecord
   KINDS = %w[scan citation].freeze
 
+  # The attach results that leave a slip unattached for a reason a
+  # person can act on. A clean attach, or a slip the Observation
+  # already holds, needs nothing.
+  SCAN_REASONS = [:in_use, :occurrence_full, :closed_project,
+                  :occurrence_conflict, :invalid,
+                  :already_in_an_occurrence, :slip_has_no_occurrence].freeze
+
   belongs_to :project
   belongs_to :observation
   belongs_to :image, optional: true
@@ -43,13 +50,6 @@ class FieldSlipReviewItem < ApplicationRecord
     record!(project: project, observation: observation, kind: "scan",
             code: code.to_s.strip.upcase, reason: result, image: image)
   end
-
-  # The attach results that leave a slip unattached for a reason a
-  # person can act on. A clean attach, or a slip the Observation
-  # already holds, needs nothing.
-  SCAN_REASONS = [:in_use, :occurrence_full, :closed_project,
-                  :occurrence_conflict, :invalid,
-                  :already_in_an_occurrence, :slip_has_no_occurrence].freeze
 
   def self.prefix_project(code)
     prefix = FieldSlip.prefix_for_code(code.to_s.strip.upcase)

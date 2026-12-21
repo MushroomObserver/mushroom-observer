@@ -2724,6 +2724,40 @@
   field_slip_extract_retry: Try Again
   field_slip_extract_observation_link: Go to the observation
   field_slip_extract_same_occurrence: "Same Occurrence:"
+  field_slip_review_tab: Slip Review
+  field_slip_review_title: "Slip Review: [name]"
+  field_slip_review_help: Field slip problems the automatic steps could not settle. Settle a row once it is handled, or once nothing needs doing.
+  field_slip_review_failed_reads: "Slip reads that failed ([count])"
+  field_slip_review_scan_problems: "Scans that could not attach their slip ([count])"
+  field_slip_review_citation_problems: "Cited iNat numbers left for review ([count])"
+  field_slip_review_unreviewed_reads: "Slip reads nobody has reviewed ([count])"
+  field_slip_review_none: Nothing to review.
+  field_slip_review_showing: "Showing the first [shown] of [count]."
+  field_slip_review_th_observation: Observation
+  field_slip_review_th_slip: Slip
+  field_slip_review_th_inat: iNat number
+  field_slip_review_th_problem: Problem
+  field_slip_review_th_error: Error
+  field_slip_review_th_actions: Actions
+  field_slip_review_open_read: Review the read
+  field_slip_review_settle: Settled
+  field_slip_review_mark_reviewed: Mark reviewed
+  field_slip_review_scan_in_use: The slip is in another Occurrence, and this Observation is not an iNat import copy.
+  field_slip_review_scan_occurrence_full: The slip's Occurrence is full.
+  field_slip_review_scan_closed_project: The slip's Project is closed to this Observation.
+  field_slip_review_scan_occurrence_conflict: This Observation is in a different Occurrence.
+  field_slip_review_scan_invalid: The code read is not a valid slip code.
+  field_slip_review_scan_already_in_an_occurrence: This Observation is already in a different Occurrence.
+  field_slip_review_scan_slip_has_no_occurrence: The slip is not on any Occurrence.
+  field_slip_review_citation_other_slip: The iNat import copy holds a different slip.
+  field_slip_review_citation_implausible: The number is the wrong length for an iNat number.
+  field_slip_review_citation_occurrence_full: Adding the iNat import copy would overfill the Occurrence.
+  field_slip_review_citation_not_a_fungus: The iNat record is not a fungus or slime mold.
+  field_slip_review_citation_no_taxon: The iNat record has no taxon.
+  field_slip_review_citation_no_date: The iNat record has no date.
+  field_slip_review_citation_seen_too_far_apart_in_time: The iNat record was seen more than 3 days from this Observation.
+  field_slip_review_citation_seen_too_far_away: The iNat record was seen more than 250 km from this Observation.
+  field_slip_review_citation_not_on_inat: No public iNat record has this number.
   field_slip_extract_attach_code: attach this field slip
   field_slip_extract_code_matches: matches the attached field slip
   field_slip_extract_none_yet: This photo has not been scanned for field slip data yet.
