@@ -116,7 +116,5 @@ class IndexFungorum::NameCompleter
     str = lines.map { |line_rank, name| "#{line_rank}: _#{name}_" }.
           unshift("Domain: _Eukarya_").join("\r\n")
     Name.validate_classification(rank, str)
-  rescue RuntimeError
-    nil
   end
 end

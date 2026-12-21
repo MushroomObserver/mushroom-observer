@@ -3,6 +3,7 @@
 require("test_helper")
 
 class NameCompletionJobTest < ActiveJob::TestCase
+  include GeneralExtensions
   include IndexFungorumStubHelpers
 
   def setup
@@ -83,6 +84,24 @@ class NameCompletionJobTest < ActiveJob::TestCase
       assert_match("RecordID=#{record_number}", body,
                    "The body should link IF record #{record_number}")
     end
+  end
+
+  def test_gives_up_after_three_failures
+    stub_request(:get, %r{fungus\.asmx/NameSearch}).to_return(status: 503)
+    name = new_name("Amanita muscaria")
+    name.skip_notify = true
+    name.save!
+
+    log = with_captured_logger do
+      perform_enqueued_jobs(only: NameCompletionJob) do
+        NameCompletionJob.perform_later(name.id)
+      end
+    end
+
+    assert_requested(:get, %r{fungus\.asmx/NameSearch}, times: 3)
+    assert_includes(log, "Stopped retrying NameCompletionJob",
+                    "Active Job should log the job giving up")
+    assert_nil(name.reload.icn_id, "Nothing should be filled")
   end
 
   def test_merged_away_name_is_ignored

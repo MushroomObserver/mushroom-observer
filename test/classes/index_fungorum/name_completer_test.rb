@@ -190,6 +190,45 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
                  "The author should come from the known record")
   end
 
+  def test_icn_id_of_another_name_is_not_found
+    stub_if_name_by_key(161_267, "name_by_key_amanita_muscaria")
+    name = names(:amanita_boudieri)
+    name.update!(icn_id: 161_267)
+
+    assert_equal(:not_found, complete(name).outcome,
+                 "A record for a different name should not be filled from")
+    assert_not_requested(:get, %r{/NameSearch})
+  end
+
+  def test_unsavable_value_fails
+    xml = index_fungorum_xml("name_by_key_amanita_muscaria").
+          sub("<AUTHORS>(L.) Lam.", "<AUTHORS>(L.) Lam. 1783")
+    stub_if_name_search("Amanita muscaria", "name_search_amanita_muscaria")
+    stub_request(:get, "#{IF_BASE_URL}/NameByKey").
+      with(query: { "NameKey" => "161267" }).
+      to_return(status: 200, body: xml)
+    name = create_name("Amanita muscaria")
+
+    result = complete(name)
+
+    assert_equal(:failed, result.outcome,
+                 "An author MO rejects should fail the save")
+    assert_not_nil(result.note, "The note should give the errors")
+    assert(name.reload.author.blank?, "Nothing should be saved")
+  end
+
+  def test_unreadable_response_raises
+    stub_request(:get, "#{IF_BASE_URL}/NameSearch").
+      with(query: hash_including({})).
+      to_return(status: 200, body: "<html>Service Unavailable")
+    name = create_name("Amanita muscaria")
+
+    assert_raises(IndexFungorum::Error,
+                  "A response that is not XML should raise") do
+      complete(name)
+    end
+  end
+
   def test_skips_names_if_cannot_hold
     sensu = names(:amanita_baccata_arora)
     provisional = create_name("Amanita sp. 'NY01'")
