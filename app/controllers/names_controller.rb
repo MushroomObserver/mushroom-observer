@@ -214,7 +214,7 @@ class NamesController < ApplicationController
     # scope, but it's outlined in app/classes/query/modules/lookup_names.rb).
     # Could select @name from those results using the original name.id, then
     # select @first_child from the rest.
-    @first_child = @children_query.results(limit: 1).first
+    @first_child = @children_query.scope.first
 
     # Possible query: Synonyms of name? Incompatible with first query.
     # Maybe use to find approved_synonyms, deprecated_synonyms, misspellings.

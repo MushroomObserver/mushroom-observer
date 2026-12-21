@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_21_200000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -623,6 +623,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
     t.string "lifeform", limit: 1024, default: " ", null: false
     t.boolean "locked", default: false, null: false
     t.integer "icn_id"
+    t.index ["correct_spelling_id"], name: "index_names_on_correct_spelling_id"
+    t.index ["icn_id"], name: "index_names_on_icn_id"
     t.index ["search_name"], name: "fulltext_names_search_name", type: :fulltext
     t.index ["search_name"], name: "index_names_on_search_name"
     t.index ["synonym_id"], name: "synonym_index"
@@ -645,6 +647,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
     t.text "reasons"
     t.integer "external_site_id"
     t.index ["external_site_id"], name: "index_namings_on_external_site_id"
+    t.index ["name_id"], name: "index_namings_on_name_id"
     t.index ["observation_id", "user_id", "name_id"], name: "index_namings_on_obs_user_name", unique: true
     t.index ["observation_id"], name: "index_namings_on_observation_id"
   end
