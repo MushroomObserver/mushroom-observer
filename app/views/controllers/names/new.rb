@@ -9,8 +9,7 @@ module Views::Controllers::Names
     prop :name_string, _Nilable(String), default: nil
     prop :approved_rank, _Nilable(String), default: nil
     prop :index_fungorum_conflicts,
-         _Array(::IndexFungorum::NameSuggestion::Conflict),
-         default: -> { [] }
+         _Array(::IndexFungorum::NameSuggestion::Conflict)
 
     def view_template
       add_new_title(:create_object, :name)
