@@ -4,6 +4,9 @@ module Location::Scopes
   # This is using Concern so we can define the scopes in this included module.
   extend ActiveSupport::Concern
 
+  SPECIFIC_SITE_AREA = 500
+  COUNTY = '\bCos?\.(?=[,\s]|$)|\bCount(y|ies)\b|\bParish\b'
+
   # NOTE: To improve Coveralls display, avoid one-line stabby lambda scopes.
   # Two line stabby lambdas are OK, it's just the declaration line that will
   # always show as covered.
@@ -35,6 +38,16 @@ module Location::Scopes
       escaped = sanitize_sql_like(target_location.name)
       where(Location[:name].matches("%, #{escaped}")).
         where.not(id: target_location.id)
+    }
+
+    # Narrow enough to stand for a collecting site: the name names a
+    # county, or the box is smaller than SPECIFIC_SITE_AREA km².
+    scope :specific_site, lambda {
+      names_county = Arel::Nodes::NamedFunction.new(
+        "REGEXP_LIKE", [Location[:name], Arel::Nodes.build_quoted(COUNTY),
+                        Arel::Nodes.build_quoted("c")]
+      )
+      where(Location[:box_area].lt(SPECIFIC_SITE_AREA)).or(where(names_county))
     }
 
     scope :name_has,

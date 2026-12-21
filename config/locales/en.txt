@@ -2811,6 +2811,27 @@
   add_dispatch_already_in: "Observation #[id] is already in [name]."
 
   # Project Aliases
+  project_analytics: Analytics
+  project_analytics_overview: Overview
+  project_analytics_observations: Distinct Observations
+  project_analytics_duplicates: Duplicate Observations
+  project_analytics_excluded: Excluded Observations
+  project_analytics_slips: Field Slips
+  project_analytics_location_data: Location Data
+  project_analytics_field_slip_data: Field Slip Data
+  project_analytics_field: Field
+  project_analytics_filled: Filled
+  project_analytics_empty: Empty
+  project_analytics_collector: Collector
+  project_analytics_specific_site: Specific site
+  project_analytics_gps: GPS
+  project_analytics_attached_records: Attached Records
+  project_analytics_images: Images
+  project_analytics_sequences: DNA Sequences
+  project_analytics_fungarium_records: Fungarium Records
+  project_analytics_with: With
+  project_analytics_without: Without
+  project_analytics_count: Count
   project_aliases_help: Short names members can use in place of a **user** or a **location** when filling in field slips.
   project_alias_created: Project Alias was successfully created.
   project_alias_destroyed: Project Alias was successfully deleted.
@@ -3878,6 +3899,7 @@
   observation_term_has_public_lat_lng: Are the [:observation.ti]'s [:latitude.ti] and [:longitude.ti] fields filled in, and public?
   observation_term_has_field: Has a given notes template field filled in.
   observation_term_has_notes_fields: "[:observation_term_has_field]"
+  observation_term_lacks_notes_fields: Lacks all of the given notes template fields.
   observation_term_has_comments: "[:query_term_has_comments]"
   observation_term_is_collection_location: Mushroom was growing at the location. ("[:form_observations_is_collection_location]" is checked.)
 
@@ -4658,6 +4680,15 @@
   query_has_notes: with notes
   query_has_occurrence: with occurrence
   query_has_notes_fields: with notes fields
+  query_lacks_notes_fields: without notes fields
+  query_occurrence_has_lat_lng: geolocation, public or hidden, on any duplicate
+  query_occurrence_has_specific_site: a specific site, on any duplicate
+  query_occurrence_has_slip_collector: collector read from a field slip, on any duplicate
+  query_occurrence_has_images: images, on any duplicate
+  query_occurrence_has_herbarium_records: fungarium records, on any duplicate
+  query_occurrence_has_sequences: sequences, on any duplicate
+  query_occurrence_has_notes_fields: notes fields, on any duplicate
+  query_occurrence_lacks_notes_fields: without notes fields, on every duplicate
   query_has_observations: with observations
   query_has_public_lat_lng: public geolocation
   query_has_sequences: with sequences

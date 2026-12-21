@@ -23,6 +23,8 @@ class Inat
         Occurrence.merge!(@native.occurrence, @reflection.occurrence, @user)
       else
         @reflection.update!(occurrence: @native.occurrence)
+        Occurrence.touch_primary(@native.occurrence, exclude: [@reflection],
+                                                     user: @user)
       end
       adopt_reflection_location
     end
