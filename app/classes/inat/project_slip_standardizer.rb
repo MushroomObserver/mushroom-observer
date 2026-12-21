@@ -160,6 +160,8 @@ class Inat
                           @import.user)
       else
         observation.update!(occurrence: native.occurrence)
+        Occurrence.touch_primary(native.occurrence, exclude: [observation],
+                                                    user: @import.user)
       end
       adopt_reflection_location(native, observation)
     end
