@@ -164,29 +164,31 @@ class SpeciesList < AbstractModel # rubocop:disable Metrics/ClassLength
     joins(:observations).subquery(:Observation, hash)
   }
 
-  # Loads the species_list's identity plus its observations
-  # association, defaulting its subtree to `observations: :user`
-  # (overridable via the `observations:` kwarg -- see
-  # `ProjectsController#find_species_list!`) for `SpeciesList#names`
-  # and `permission?`'s `Observation#can_edit?`. Still eager-loads
-  # every observation, so a caller that needs only the species_list's
-  # identity, with no observations, should use
-  # `find_or_goto_index_light` instead. Doesn't carry the show page's
-  # observations grid; that's a separate `Query::Observations` call.
+  # What the show page reads from the list itself. Its Observations
+  # come from a paginated `Query::Observations`, so none are loaded
+  # here: a list can hold tens of thousands.
+  def self.page_includes_tree
+    [{ comments: Comment.index_includes_tree },
+     :interests,
+     :location,
+     :project_species_lists,
+     { projects: Project.banner_includes_tree },
+     :rss_log,
+     :user]
+  end
+
+  scope :page_includes, -> { strict_loading.includes(page_includes_tree) }
+
+  # Adds every Observation on the list, with an `observations:` subtree
+  # (see `ProjectsController#find_species_list!`), for `SpeciesList#names`
+  # and `permission?`'s `Observation#can_edit?`. The join rows serve the
+  # destroy cascade and `observations.delete(obs)`, which matches
+  # through `.observation`.
   scope :show_includes, lambda { |observations: :user|
     strict_loading.includes(
-      { comments: Comment.index_includes_tree },
-      :interests,
-      :location,
+      *page_includes_tree,
       { observations: observations },
-      :project_species_lists,
-      # Join table for `species_list.destroy` cascade preload and
-      # `observations.delete(obs)` (which iterates loaded join rows
-      # and reaches `.observation` to match).
-      { species_list_observations: :observation },
-      { projects: Project.banner_includes_tree },
-      :rss_log,
-      :user
+      { species_list_observations: :observation }
     )
   }
 
