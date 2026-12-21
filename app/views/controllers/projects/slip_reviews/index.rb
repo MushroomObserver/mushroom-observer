@@ -105,14 +105,14 @@ module Views::Controllers::Projects::SlipReviews
     end
 
     def unreviewed_read_actions(read)
-      read_link(read.image_id)
+      read_button(read.image_id)
       whitespace
       mark_reviewed_button(read)
     end
 
     def item_actions(item)
       if item.image_id
-        read_link(item.image_id)
+        read_button(item.image_id)
         whitespace
       end
       settle_button(item)
@@ -144,9 +144,9 @@ module Views::Controllers::Projects::SlipReviews
       Link(type: :get, name: id.to_s, target: permanent_observation_path(id))
     end
 
-    def read_link(image_id)
-      Link(type: :get, name: :field_slip_review_open_read.l,
-           target: edit_image_field_slip_extract_path(image_id))
+    def read_button(image_id)
+      Button(type: :get, name: :field_slip_review_open_read.l,
+             target: edit_image_field_slip_extract_path(image_id))
     end
 
     def rescan_button(read)
