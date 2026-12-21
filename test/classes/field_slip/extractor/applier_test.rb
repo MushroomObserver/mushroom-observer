@@ -25,6 +25,16 @@ class FieldSlip::Extractor::ApplierTest < UnitTestCase
     assert_equal(was, @obs.when, "an unchosen field is left alone")
   end
 
+  def test_assign_leaves_the_observation_unsaved
+    FieldSlip::Extractor::Applier.new(
+      observation: @obs, chosen: { "Collector" => "Scott Shapiro" },
+      user: nil, template: FieldSlip::Template.for(:mo)
+    ).assign
+
+    assert_equal("Scott Shapiro", @obs.collector)
+    assert_not_equal("Scott Shapiro", @obs.reload.collector)
+  end
+
   def test_writes_notes_fields_under_their_keys
     apply_fields({ "Substrate" => "wood",
                    "MycoMap Voucher Number" => "N26-0290" })

@@ -29,10 +29,16 @@ class FieldSlip
       end
 
       def apply
+        assign
+        @observation.save!
+        @observation
+      end
+
+      # The values `apply` would save, left unsaved (see ReadScore).
+      def assign
         assign_columns
         assign_notes
         enforce_coordinate_pair
-        @observation.save!
         @observation
       end
 
