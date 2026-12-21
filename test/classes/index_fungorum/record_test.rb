@@ -44,6 +44,17 @@ class IndexFungorum::RecordTest < UnitTestCase
     )
   end
 
+  def test_citation_drops_markup
+    xml = index_fungorum_xml("name_by_key_amanita_muscaria").
+          sub("<pubIMIAbbr>Encycl. Méth. Bot.",
+              "<pubIMIAbbr>Encycl. Méth. &lt;i&gt;Bot.&lt;/i&gt;")
+    node = Nokogiri::XML(xml).at_xpath("/NewDataSet/IndexFungorum")
+
+    assert(IndexFungorum::Record.new(node).citation.
+             start_with?("\"Encycl. Méth. Bot. (Paris)"),
+           "Markup in the publication abbreviation should be dropped")
+  end
+
   def test_search_records_have_no_citation
     record = records("name_search_amanita_muscaria").first
 

@@ -66,7 +66,8 @@ class IndexFungorum::Record
   end
 
   def publication_reference
-    abbreviation = field("pubIMIAbbr")&.gsub(/<[^>]*>/, "")&.squish
+    abbreviation = field("pubIMIAbbr")&.
+                   then { |abbr| Nokogiri::HTML.fragment(abbr).text.squish }
     return nil if abbreviation.blank?
 
     reference = abbreviation
