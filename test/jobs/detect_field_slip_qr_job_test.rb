@@ -57,6 +57,42 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     end
   end
 
+  def test_an_import_copy_joins_the_occurrence_of_an_in_use_slip
+    native = slip_holder("OPEN-0900")
+    @obs.update!(reflected_at: Time.zone.now)
+
+    assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
+      perform_with_code("OPEN-0900")
+    end
+
+    assert_equal(native.reload.occurrence, @obs.reload.occurrence)
+    assert_equal(native.id, @obs.occurrence.primary_observation_id)
+  end
+
+  # The slip stays in its Project; the copy's date is the violation.
+  def test_an_import_copy_breaking_the_constraints_keeps_the_slip
+    native = slip_holder("OPEN-0903")
+    project = projects(:open_membership_project)
+    project.update!(start_date: Date.new(2000, 1, 1),
+                    end_date: Date.new(2100, 1, 1))
+    @obs.update!(reflected_at: Time.zone.now, when: Date.new(1990, 1, 1))
+
+    perform_with_code("OPEN-0903")
+
+    assert_equal(project, native.reload.field_slip.project)
+    assert_equal(native.occurrence, @obs.reload.occurrence)
+    assert_includes(project.observations.reload, @obs)
+    assert(project.violates_constraints?(@obs))
+  end
+
+  def test_anyone_else_leaves_an_in_use_slip_alone
+    slip_holder("OPEN-0901")
+
+    perform_with_code("OPEN-0901")
+
+    assert_nil(@obs.reload.occurrence)
+  end
+
   def test_leaves_the_observation_alone_when_the_photo_has_no_code
     perform_with_code(nil)
 
@@ -105,5 +141,15 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     assert_no_enqueued_jobs(only: ResolveFieldSlipCodeJob) do
       perform_with_reading(slip_code: nil, qr_present: false)
     end
+  end
+
+  private
+
+  def slip_holder(code)
+    native = observations(:coprinus_comatus_obs)
+    native.update!(occurrence: nil)
+    native.field_slip = FieldSlip.find_or_create_by_code(code, native.user)
+    native.save!
+    native
   end
 end

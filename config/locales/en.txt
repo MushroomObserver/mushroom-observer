@@ -2709,6 +2709,7 @@
   field_slip_extract_locality: Locality
   field_slip_extract_apply: Save this to the observation
   field_slip_extract_inat: is an iNat ID
+  field_slip_extract_inat_suggested: "Read from [field], possibly an iNaturalist number. Check it against the slip, then tick the box to keep it."
   field_slip_extract_currently: "Currently: [value]"
   field_slip_extract_location_guess: "The slip reads [written]. This project already uses [suggestion], which is filled in below — check it before saving."
   field_slip_extract_name_proposed: "Proposed [name] as a name for this observation."
@@ -2722,6 +2723,7 @@
   field_slip_extract_pending: Reading the field slip. This usually takes about 15 seconds; this page refreshes itself and will show the results when they are ready.
   field_slip_extract_retry: Try Again
   field_slip_extract_observation_link: Go to the observation
+  field_slip_extract_same_occurrence: "Same Occurrence:"
   field_slip_extract_attach_code: attach this field slip
   field_slip_extract_code_matches: matches the attached field slip
   field_slip_extract_none_yet: This photo has not been scanned for field slip data yet.

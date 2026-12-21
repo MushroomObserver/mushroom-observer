@@ -137,10 +137,11 @@ class InatImport < ApplicationRecord
   # The record a project's automatic imports reuse, which is what
   # tells a project admin turning them off whether one is running.
   # Told from an import they start by hand by having no iNat
-  # username of its own (#5853).
+  # username of its own (#5853), and from an import of the records a
+  # foray Observation cites (Inat::CitedImport) by listing no iNat ids.
   scope :automatic_for, lambda { |project|
     where(project_id: project, inat_username: nil,
-          import_others: true)
+          import_others: true, inat_ids: [nil, ""])
   }
 
   scope :running, -> { where(state: "Importing") }

@@ -18,11 +18,39 @@ module Views::Controllers::Images::FieldSlipExtracts
       container_class(:full)
 
       render_flags
+      render_observation_links
       render_main_row
       render_provenance
     end
 
     private
+
+    # Whether the slip landed in the right Occurrence is checked on the
+    # Observations, so they are one click away.
+    def render_observation_links
+      p(class: "mb-3") do
+        Link(type: :get, name: :field_slip_extract_observation_link.l,
+             target: permanent_observation_path(@observation.id))
+        render_sibling_links
+      end
+    end
+
+    def render_sibling_links
+      siblings = sibling_ids
+      return if siblings.empty?
+
+      whitespace
+      plain("| #{:field_slip_extract_same_occurrence.l}")
+      whitespace
+      siblings.each_with_index do |id, index|
+        plain(", ") if index.positive?
+        Link(type: :get, name: id.to_s, target: permanent_observation_path(id))
+      end
+    end
+
+    def sibling_ids
+      @observation.occurrence&.observation_ids.to_a.sort - [@observation.id]
+    end
 
     # The strongest signal that this image is not this observation's
     # slip: the printed code the model read is not the code attached.

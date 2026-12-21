@@ -87,7 +87,18 @@ module Views::Controllers::Images::FieldSlipExtracts
         plain(row.extracted.to_s)
       end
       render_inat_flag(row)
+      render_suggestion_source(row)
       render_confidence(row)
+    end
+
+    def render_suggestion_source(row)
+      return unless row.suggested_from
+
+      div do
+        small do
+          plain(:field_slip_extract_inat_suggested.l(field: row.suggested_from))
+        end
+      end
     end
 
     # A single-line input silently drops this value's newlines on

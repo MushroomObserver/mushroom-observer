@@ -263,6 +263,50 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_no_html(html, "input[name='inat']")
     end
 
+    # The slip read put the iNat number in Notes, broken up: it is
+    # offered in Other Codes, flagged as an iNat id, but not ticked.
+    def test_offers_a_misplaced_inat_number_unticked
+      html = render_page(fields: { "Notes" => "Photo 3873/4240" })
+
+      assert_html(html, "input[name='value[Other Codes]'][value='3873/4240']")
+      assert_html(html, "input[name='inat'][checked]")
+      assert_html(html, "input[name='use[Other Codes]']")
+      assert_no_html(html, "input[name='use[Other Codes]'][checked]")
+      assert_html(html, "small",
+                  text: :field_slip_extract_inat_suggested.l(field: "Notes"))
+    end
+
+    # ---------- links ----------
+
+    def test_links_the_observation_and_its_occurrence_siblings
+      other = observations(:coprinus_comatus_obs)
+      slip = FieldSlip.find_or_create_by_code("OPEN-0990", @user)
+      [@obs, other].each do |obs|
+        obs.update_column(:occurrence_id, nil)
+        obs.update!(field_slip: slip)
+      end
+
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      own = routes.permanent_observation_path(@obs.id)
+      sibling = routes.permanent_observation_path(other.id)
+      assert_html(html, "a[href='#{own}']",
+                  text: :field_slip_extract_observation_link.l)
+      assert_html(html, "a[href='#{sibling}']", text: other.id.to_s)
+    end
+
+    def test_no_sibling_links_outside_an_occurrence
+      @obs.update_column(:occurrence_id, nil)
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      assert_html(html,
+                  "a[href='#{routes.permanent_observation_path(@obs.id)}']")
+      links = Nokogiri::HTML(html).css("p").find do |para|
+        para.text.include?(:field_slip_extract_observation_link.l)
+      end
+      assert_not_includes(links.text, :field_slip_extract_same_occurrence.l)
+    end
+
     # ---------- template ----------
 
     # A slip on another event's layout was seen but not read; the page
