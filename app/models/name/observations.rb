@@ -42,7 +42,7 @@ class Name
 
     def has_images # rubocop:disable Naming/PredicatePrefix
       of_taxon_this_name.where.not(thumb_image_id: nil).
-        order(vote_cache: :desc)
+        order(vote_cache: :desc, id: :desc)
     end
 
     def best_images

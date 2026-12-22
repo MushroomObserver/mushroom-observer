@@ -48,6 +48,23 @@ class NameObservationTest < UnitTestCase
     assert_equal(1, obss.of_taxon_this_name.size)
   end
 
+  def test_best_images_are_the_six_highest_voted_thumbnails
+    name = names(:lactarius_alpigenes)
+    images = Image.order(:id).first(7)
+    obss = images.each_with_index.map do |image, votes|
+      obs = observed_as(name, proposed: name)
+      obs.update_columns(thumb_image_id: image.id, vote_cache: votes)
+      obs
+    end
+    observed_as(name, proposed: name) # no thumbnail, so left out
+
+    found = Name::Observations.new(name)
+
+    assert_equal(obss.reverse.map(&:id), found.has_images.ids)
+    assert_equal(images.last(6).map(&:id).sort,
+                 found.best_images.map(&:id).sort)
+  end
+
   private
 
   def observed_as(name, proposed:)
