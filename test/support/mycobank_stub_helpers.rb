@@ -22,14 +22,20 @@ module MycobankStubHelpers
 
   def stub_mycobank_search(text_name, file, status: 200)
     filter = "name startWith '#{text_name}'"
-    # A block, since the query repeats the "include" key.
-    stub_request(:get, %r{\A#{MB_BASE_URL}/mycobank/taxonnames\?}o).
-      with { |req| query_filter(req) == filter }.
-      to_return(status:, body: status == 200 ? mycobank_json(file) : "")
+    # A lambda, since the query repeats the "include" key.
+    stub_request(:get, lambda { |uri|
+      search_url?(uri) && query_filter(uri) == filter
+    }).to_return(status:, body: status == 200 ? mycobank_json(file) : "")
   end
 
-  def query_filter(request)
-    URI.decode_www_form(request.uri.query).assoc("filter")&.last
+  # WebMock adds the port, so compare host and path, not the whole URL.
+  def search_url?(uri)
+    base = URI(MB_BASE_URL)
+    uri.host == base.host && uri.path == "#{base.path}/mycobank/taxonnames"
+  end
+
+  def query_filter(uri)
+    URI.decode_www_form(uri.query.to_s).assoc("filter")&.last
   end
 
   # The record in name_search_amanita_muscaria.json.
