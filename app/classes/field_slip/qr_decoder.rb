@@ -53,13 +53,16 @@ class FieldSlip
     # code a QR names (nil when none does), and whether any QR decoded
     # at all. A non-slip QR -- a DNA-sticker code, a product label --
     # still means the photo holds something worth a model read (the
-    # QR-miss fallback, see ResolveFieldSlipCodeJob).
+    # QR-miss fallback, see ResolveFieldSlipCodeJob). So does a photo
+    # holding two different slips: zbar's order says nothing about
+    # which slip the photo is of, and the model picks the prominent one.
     Reading = Data.define(:slip_code, :qr_present)
 
     def self.reading(image)
       codes = raw_codes(image)
+      slip_codes = codes.filter_map { |text| slip_code_from(text) }.uniq
       Reading.new(
-        slip_code: codes.filter_map { |text| slip_code_from(text) }.first,
+        slip_code: (slip_codes.first if slip_codes.one?),
         qr_present: codes.any?
       )
     end
