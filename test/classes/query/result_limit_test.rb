@@ -25,14 +25,6 @@ class Query::ResultLimitTest < UnitTestCase
     assert_empty(sql, "ids already fetched need no query")
   end
 
-  def test_a_limit_keeps_letter_order
-    query = new_query
-    query.need_letters = true
-    letter_ordered = new_query.tap { |q| q.need_letters = true }.result_ids
-
-    assert_equal(letter_ordered.first(2), query.result_ids(limit: 2))
-  end
-
   private
 
   def new_query

@@ -18,8 +18,9 @@
 #  == Instance Methods:
 #
 #  num_results::        Number of results the query returns.
-#  results::            Array of all results, instantiated.
-#  result_ids::         Array of all results, just ids.
+#  results::            Array of all results, instantiated; limit: takes
+#                       only the first N.
+#  result_ids::         Array of all results, just ids; limit: as above.
 #  index::              Index of a given id or object in the results.
 #  paginate::           Array of subset of results, instantiated.
 #  paginate_ids::       Array of subset of results, just ids.
@@ -27,7 +28,7 @@
 #
 #  Add additional arguments to the three "global" Arrays immediately below:
 #
-#  RESULTS_ARGS::       Args passed to +select_values+ via +result_ids+.
+#  RESULTS_ARGS::       Args accepted by +result_ids+ (just limit:).
 #  INSTANTIATE_ARGS::   Args passed to +model.all+ via +instantiate_results+.
 #
 ##############################################################################
@@ -35,8 +36,7 @@
 module Query::Modules::Results
   attr_reader :need_letters
 
-  # Args accepted by +results+, +result_ids+, +num_results+.  (These are passed
-  # through into +select_values+.)
+  # Args accepted by +results+, +result_ids+, +num_results+.
   RESULTS_ARGS = [:limit].freeze
 
   # Long enough to cover paging through one set of search results, short
@@ -63,9 +63,9 @@ module Query::Modules::Results
   end
 
   # Asks the database for only that many rows, unless every id is already
-  # in hand or letter pagination needs them all to order by.
+  # in hand.
   def limited_result_ids(limit)
-    return result_ids.first(limit) if @result_ids || need_letters
+    return @result_ids.first(limit) if @result_ids
 
     @scopes.limit(limit).ids
   end
