@@ -24,6 +24,13 @@ class FieldSlip
 
     def from_list? = @project.present?
 
+    # What a link or button carries to stay on the list.
+    def list_params
+      return {} unless from_list?
+
+      { review: @project.id, page: @page }.compact
+    end
+
     # Opening a read from the list claims it, unless someone else has.
     def claim!
       FieldSlipClaim.take(observation_id: @observation.id, user: @user) if

@@ -113,6 +113,40 @@ module Images
       assert(extract.pending?, "the review page needs a status to show")
     end
 
+    def test_create_from_the_list_stays_on_the_list
+      join_project_as_admin(rolf)
+
+      post(:create,
+           params: { image_id: @image.id, review: @project.id, page: 2 })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(
+                             @image.id, review: @project.id, page: 2
+                           ))
+    end
+
+    def test_a_failed_read_from_the_list_keeps_the_way_back
+      FieldSlipExtract.fail!(image: @image, user: rolf, error: "quota")
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id, review: @project.id, page: 2 })
+
+      assert_select("a[href=?]",
+                    project_slip_reviews_path(@project.id, page: 2),
+                    text: :field_slip_review_back.l)
+      assert_select("form[action=?]",
+                    image_field_slip_extract_path(@image.id,
+                                                  review: @project.id, page: 2))
+    end
+
+    def test_a_photo_on_no_observation_reads_without_a_list
+      image = Image.create!(user: rolf, when: Time.zone.today)
+      login_as_site_admin
+
+      post(:create, params: { image_id: image.id, review: @project.id })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(image.id))
+    end
+
     def test_create_with_an_unknown_image_redirects
       login_as_site_admin
 

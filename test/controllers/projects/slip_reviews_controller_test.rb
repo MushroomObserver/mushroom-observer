@@ -40,7 +40,9 @@ module Projects
                     text: :field_slip_review_scan_problems.l(count: 1))
       assert_select("#slip_review td", text: "Timed out")
       assert_select("#slip_review form[action=?]",
-                    image_field_slip_extract_path(failed.image_id))
+                    image_field_slip_extract_path(
+                      failed.image_id, review: @project.id, page: 1
+                    ))
       assert_select("#slip_review a[href=?]",
                     edit_image_field_slip_extract_path(
                       read.image_id, review: @project.id, page: 1

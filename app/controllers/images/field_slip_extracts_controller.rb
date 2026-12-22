@@ -22,7 +22,9 @@ module Images
     # retry path when a read failed.
     def create
       ExtractFieldSlipJob.request(image: @image, user: @user)
-      redirect_to(edit_image_field_slip_extract_path(@image.id))
+      redirect_to(edit_image_field_slip_extract_path(
+                    @image.id, **status_context.list_params
+                  ))
     end
 
     # Three states: a completed extract renders the review form; a
@@ -79,8 +81,24 @@ module Images
     def review_context
       @review_context ||= FieldSlip::ReviewContext.for(
         user: @user, observation: @observation,
-        project_id: params[:review], page: params[:page]
+        project_id: safe_integer(params[:review]),
+        page: safe_integer(params[:page])
       )
+    end
+
+    # Before a read completes there is no extract to name the
+    # Observation, so the photo's one on the list stands in.
+    def status_context
+      @observation ||= listed_observation || @image.observations.first
+      return review_context if @observation
+
+      FieldSlip::ReviewContext.new(user: @user, observation: nil)
+    end
+
+    def listed_observation
+      project_id = safe_integer(params[:review])
+      listed = ProjectObservation.where(project_id:).select(:observation_id)
+      @image.observations.where(id: listed).first
     end
 
     def redirect_after_save
@@ -104,9 +122,8 @@ module Images
 
     # The review page of `image_id`, still on the Slip Review list.
     def listed_read_path(image_id)
-      edit_image_field_slip_extract_path(
-        image_id, review: review_context.project.id, page: review_context.page
-      )
+      edit_image_field_slip_extract_path(image_id,
+                                         **review_context.list_params)
     end
 
     # No return value: a `before_action` halts the chain when it
@@ -138,7 +155,8 @@ module Images
     # is where the no-slip-detected flash on observation create links.
     def render_status
       render(Views::Controllers::Images::FieldSlipExtracts::Status.new(
-               image: @image, extract: @extract, user: @user
+               image: @image, extract: @extract, user: @user,
+               context: status_context
              ))
     end
 

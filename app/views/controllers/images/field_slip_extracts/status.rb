@@ -12,6 +12,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     prop :image, ::Image
     prop :extract, _Nilable(::FieldSlipExtract), default: nil
     prop :user, ::User
+    prop :context, _Nilable(::FieldSlip::ReviewContext), default: nil
 
     def view_template
       add_page_title(:field_slip_extract_status_title.t)
@@ -39,7 +40,7 @@ module Views::Controllers::Images::FieldSlipExtracts
         end
       end
       Button(type: :post, name: :field_slip_extract_button.l,
-             target: image_field_slip_extract_path(@image.id))
+             target: read_path)
       render_all_photos_link
     end
 
@@ -72,7 +73,7 @@ module Views::Controllers::Images::FieldSlipExtracts
         plain(:field_slip_extract_failed.l(error: @extract.error.to_s))
       end
       Button(type: :post, name: :field_slip_extract_retry.l,
-             target: image_field_slip_extract_path(@image.id))
+             target: read_path)
     end
 
     def render_observation_link
@@ -80,9 +81,24 @@ module Views::Controllers::Images::FieldSlipExtracts
       return unless observation
 
       p(class: "mt-3") do
+        render_back_link
         Link(type: :get, name: :field_slip_extract_observation_link.l,
              target: permanent_observation_path(observation.id))
       end
+    end
+
+    def render_back_link
+      return unless @context&.from_list?
+
+      Link(type: :get, name: :field_slip_review_back.l,
+           target: project_slip_reviews_path(@context.project.id,
+                                             page: @context.page))
+      plain(" | ")
+    end
+
+    def read_path
+      list_params = @context ? @context.list_params : {}
+      image_field_slip_extract_path(@image.id, **list_params)
     end
   end
 end

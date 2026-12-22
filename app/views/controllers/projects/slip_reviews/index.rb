@@ -170,7 +170,9 @@ module Views::Controllers::Projects::SlipReviews
 
     def rescan_button(read)
       Button(type: :post, name: :field_slip_extract_retry.l,
-             target: image_field_slip_extract_path(read.image_id))
+             target: image_field_slip_extract_path(
+               read.image_id, review: @project.id, page: @page
+             ))
     end
 
     def mark_reviewed_button(read)
