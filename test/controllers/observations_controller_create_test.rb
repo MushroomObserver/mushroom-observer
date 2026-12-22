@@ -2217,7 +2217,8 @@ class ObservationsControllerCreateTest < FunctionalTestCase
       "OPEN-0910"
     end
     FieldSlip::QRDecoder.stub(:available?, true) do
-      FieldSlip::QRDecoder.stub(:slip_code_in, attach_during_decode) do
+      decode = ->(img) { qr_reading(attach_during_decode.call(img)) }
+      FieldSlip::QRDecoder.stub(:reading, decode) do
         post(:create, params: slip_photo_params(image))
       end
     end
@@ -2298,7 +2299,30 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     end
 
     assert_response(:redirect)
+    scan_path = field_slip_scan_observation_path(assigns(:observation).id)
+    assert_includes(get_last_flash.to_s, scan_path)
     assert_flash_warning
+  end
+
+  # Two slips in one photo: the QR names no single slip, and the model
+  # read is still running, so there is nothing to warn about yet.
+  def test_create_does_not_warn_while_a_two_slip_photo_is_read
+    image = images(:in_situ_image)
+    project = projects(:open_membership_project)
+    project.join(rolf)
+    make_slip_project_admin(rolf)
+    login("rolf")
+
+    params = slip_photo_params(image)
+    params[:observation] =
+      params[:observation].merge(project_ids: [project.id.to_s])
+    with_decoded_slip_code(nil, qr_present: true) do
+      post(:create, params: params)
+    end
+
+    assert_response(:redirect)
+    scan_path = field_slip_scan_observation_path(assigns(:observation).id)
+    assert_not_includes(get_last_flash.to_s, scan_path)
   end
 
   def test_create_does_not_warn_outside_prefix_projects
@@ -2479,10 +2503,15 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     )
   end
 
-  def with_decoded_slip_code(code, &block)
+  def with_decoded_slip_code(code, qr_present: !code.nil?, &block)
     FieldSlip::QRDecoder.stub(:available?, true) do
-      FieldSlip::QRDecoder.stub(:slip_code_in, code, &block)
+      FieldSlip::QRDecoder.stub(:reading, qr_reading(code, qr_present:),
+                                &block)
     end
+  end
+
+  def qr_reading(code, qr_present: !code.nil?)
+    FieldSlip::QRDecoder::Reading.new(slip_code: code, qr_present:)
   end
 
   def stub_update_field_slip(status)

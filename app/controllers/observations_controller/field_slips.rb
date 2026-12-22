@@ -40,7 +40,9 @@ module ObservationsController::FieldSlips
     return nil unless reviews_field_slips?
 
     images.each do |image|
-      code = FieldSlip::QRDecoder.slip_code_in(image)
+      reading = FieldSlip::QRDecoder.reading(image)
+      @qr_decoded ||= reading.qr_present
+      code = reading.slip_code
       next unless code && reviewable_slip_code?(code)
 
       start_extraction_for_linked_slip(image, code)
@@ -102,19 +104,22 @@ module ObservationsController::FieldSlips
   # slip, and a zbar miss is silent by design (no auto-escalation to
   # the paid scan -- see #5041) -- so the person who could fix it gets
   # told, with the scan page linked. Same gates as the scan itself, so
-  # this only fires when the scan actually ran and found nothing.
+  # this only fires when the scan ran and found nothing. A QR naming
+  # no single slip (two slips, a DNA sticker) is still being read in
+  # the background (see ResolveFieldSlipCodeJob), so it gets no warning.
   def warn_no_field_slip_detected
     return unless FieldSlip::QRDecoder.available?
-    return unless @observation.occurrence_id.nil?
-    return unless reviews_field_slips?
-    return if @observation.images.none?
-    return if @observation.projects.none? do |proj|
-      proj.field_slip_prefix.present?
-    end
+    return if @qr_decoded || !@observation.occurrence_id.nil?
+    return unless reviews_field_slips? && slip_photo_expected?
 
     flash_warning(:observation_no_field_slip_detected.t(
                     url: field_slip_scan_observation_path(@observation.id)
                   ))
+  end
+
+  def slip_photo_expected?
+    @observation.images.any? &&
+      @observation.projects.any? { |proj| proj.field_slip_prefix.present? }
   end
 
   # Cheap gate so ordinary uploads never run the QR scan at all: only

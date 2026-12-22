@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Pass one of the QR-miss fallback. When DetectFieldSlipQRJob decoded a
-# QR but not a slip code -- a DNA-sticker code, say -- the photo still
-# holds a slip zbar could not read. This reads the printed code off it
+# QR but no single slip code -- a DNA-sticker code, or two slips in one
+# photo -- the photo still holds a slip. This reads the printed code off it
 # with the model (FieldSlip::Extractor#read_slip_code, a small,
 # template-free call), attaches the slip that code names, and hands off
 # to ExtractFieldSlipJob for the full, correctly-templated read. Two

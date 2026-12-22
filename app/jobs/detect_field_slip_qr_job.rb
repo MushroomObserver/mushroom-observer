@@ -30,9 +30,9 @@ class DetectFieldSlipQRJob < ApplicationJob
     if reading.slip_code
       attach_and_read(observation, image, reading.slip_code)
     elsif reading.qr_present
-      # zbar decoded a QR but not a slip code (a DNA-sticker code, say):
-      # the photo still holds a slip it could not read, so hand off to
-      # the model-based read (see ResolveFieldSlipCodeJob).
+      # zbar decoded a QR but no single slip code (a DNA-sticker code,
+      # or two slips in one photo): the photo still holds a slip, so
+      # hand off to the model-based read (see ResolveFieldSlipCodeJob).
       escalate(observation, image)
     end
   end
