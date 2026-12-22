@@ -17,12 +17,23 @@ class ScoreSlipReads
 
   def self.parse(argv)
     args = argv.dup
-    csv = args.delete_at(args.index("--csv") + 1) if args.include?("--csv")
-    args.delete("--csv")
+    csv = csv_path(args)
     apply = args.delete("--apply").present?
     abort(USAGE) unless args.one? && args.first.match?(/\A\d+\z/)
 
     new(Project.find(args.first), apply: apply, csv: csv)
+  end
+
+  # Takes "--csv PATH" out of args; a missing PATH, or a flag in its
+  # place, aborts rather than quietly dropping the flag.
+  def self.csv_path(args)
+    index = args.index("--csv")
+    return unless index
+
+    path = args[index + 1]
+    abort(USAGE) if path.nil? || path.start_with?("--")
+    args.slice!(index, 2)
+    path
   end
 
   def initialize(project, apply: false, csv: nil)

@@ -50,7 +50,8 @@ class Project::SlipReview
 
   def reads
     FieldSlipExtract.where(reviewed_at: nil, image_id: project_image_ids).
-      includes(image: { observations: :occurrence }).order(:image_id)
+      includes(image: { observations: { occurrence: :observations } }).
+      order(:image_id)
   end
 
   def project_image_ids
@@ -61,6 +62,7 @@ class Project::SlipReview
 
   def items
     @project.field_slip_review_items.unsettled.
-      includes(observation: :occurrence).order(:observation_id, :code)
+      includes(observation: { occurrence: :observations }).
+      order(:observation_id, :code)
   end
 end

@@ -82,4 +82,12 @@ class ScoreSlipReadsTest < UnitTestCase
       capture_io { ScoreSlipReads.parse([@project.id.to_s, "--aply"]) }
     end
   end
+
+  def test_csv_without_a_path_aborts
+    [["--csv"], ["--csv", "--apply"]].each do |tail|
+      assert_raises(SystemExit, tail.inspect) do
+        capture_io { ScoreSlipReads.parse([@project.id.to_s, *tail]) }
+      end
+    end
+  end
 end
