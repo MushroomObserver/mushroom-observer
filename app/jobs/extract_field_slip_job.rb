@@ -16,30 +16,44 @@ class ExtractFieldSlipJob < ApplicationJob
   TIMEOUT_WAIT = 2.minutes
 
   # The one entry point: writes the pending row first, so the review
-  # page has a status to show from the moment the job is queued.
-  def self.request(image:, user:)
+  # page has a status to show from the moment the job is queued. A
+  # photo scan passes its Observation and the QR codes it decoded (see
+  # FieldSlip::ReadCodeAttacher).
+  def self.request(image:, user:, observation: nil, qr_codes: [])
     FieldSlipExtract.start!(image: image, user: user)
-    perform_later(image.id, user.id)
+    args = [image.id, user.id]
+    args += [observation.id, qr_codes] if observation
+    perform_later(*args)
   end
 
-  def perform(image_id, user_id)
+  def perform(image_id, user_id, observation_id = nil, qr_codes = [])
     image = Image.find_by(id: image_id)
     user = User.find_by(id: user_id)
     return unless image && user
 
-    extract(image, user)
+    observation = observation_id && Observation.find_by(id: observation_id)
+    # If the Observation a scan asked for was deleted while this waited,
+    # the read is still recorded, but its code is attached nowhere.
+    attach = observation_id.nil? || observation.present?
+    extract(image, user, observation, qr_codes, attach)
   end
 
   private
 
-  def extract(image, user)
-    context = FieldSlip::Extractor::Context.for_image(image)
+  def extract(image, user, observation, qr_codes, attach)
+    context = FieldSlip::Extractor::Context.for_image(
+      image, observation: observation, code: qr_codes.first
+    )
     result = FieldSlip::Extractor.default.extract(image, context: context)
     extract = FieldSlipExtract.record(
       image: image, user: user, result: result,
       prompt_version: FieldSlip::Extractor::PROMPT_VERSION
     )
-    attach_read_code(image, user, extract)
+    if attach
+      FieldSlip::ReadCodeAttacher.attach(extract: extract, user: user,
+                                         observation: observation,
+                                         qr_codes: qr_codes)
+    end
     extract
   rescue RestClient::Exceptions::Timeout => e
     return retry_job(wait: TIMEOUT_WAIT) if executions < TIMEOUT_ATTEMPTS
@@ -59,37 +73,5 @@ class ExtractFieldSlipJob < ApplicationJob
       "#{error.backtrace&.first(10)&.join("\n")}"
     )
     FieldSlipExtract.fail!(image: image, user: user, error: error.message)
-  end
-
-  # The read code is the fallback when the QR path missed: zbar failed
-  # to decode ~27% of the CMS fair's slip photos while the extraction
-  # read the printed code off nearly all of them -- and without this,
-  # the code the extraction knows goes nowhere. Attacher's own guards
-  # keep it safe for a background act: never an observation that has a
-  # slip, never somebody else's slip.
-  def attach_read_code(image, user, extract)
-    observation = sole_slipless_observation(image)
-    return unless observation
-
-    code = extract.value_for(extract.template.code_field).to_s.strip
-    return if code.blank?
-
-    result = FieldSlip::Attacher.attach(observation: observation,
-                                        code: code, user: user)
-    Rails.logger.info(
-      "ExtractFieldSlipJob: read code #{code} -> #{result} " \
-      "(observation #{observation.id}, image #{image.id})"
-    )
-  end
-
-  # An image on several observations makes "whose slip is this?"
-  # ambiguous, and a background guess would consume the slip for the
-  # right one. Only the review's human decides those.
-  def sole_slipless_observation(image)
-    observations = image.observations.to_a
-    return unless observations.one?
-
-    observation = observations.first
-    observation if observation.occurrence_id.nil?
   end
 end

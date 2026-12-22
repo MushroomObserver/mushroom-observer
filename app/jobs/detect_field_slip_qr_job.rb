@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 # Scans one newly attached photo for a field slip QR code and, when it
-# names a slip the observation can take, attaches it (see
-# FieldSlip::QRDecoder and FieldSlip::Attacher). One job per photo (see
-# ObservationImage), so a multi-photo upload costs one scan per image;
-# once any photo attaches the slip, the rest no-op on the occurrence
-# check.
+# finds one, has the model read the slip and attach the code it reads
+# (see FieldSlip::QRDecoder and FieldSlip::ReadCodeAttacher). One job
+# per photo (see ObservationImage), so a multi-photo upload costs one
+# scan per image; once any photo attaches the slip, the rest no-op on
+# the occurrence check.
 #
 # The photo of an import copy naming a slip already on an Occurrence
 # joins that Occurrence: the copy is the iNat record of a specimen
@@ -27,8 +27,8 @@ class DetectFieldSlipQRJob < ApplicationJob
     return unless FieldSlip::QRDecoder.available?
 
     reading = FieldSlip::QRDecoder.reading(image)
-    if reading.slip_code
-      attach_and_read(observation, image, reading.slip_code)
+    if reading.slip_codes.any?
+      read_slip(observation, image, reading.slip_codes)
     elsif reading.qr_present
       # zbar decoded a QR but not a slip code (a DNA-sticker code, say):
       # the photo still holds a slip it could not read, so hand off to
@@ -39,24 +39,25 @@ class DetectFieldSlipQRJob < ApplicationJob
 
   private
 
-  def attach_and_read(observation, image, code)
-    result = FieldSlip::Attacher.attach(
-      observation: observation, code: code, user: observation.user,
-      join_in_use: observation.reflection?
-    )
-    Rails.logger.info(
-      "DetectFieldSlipQRJob: #{code} -> #{result} " \
-      "(observation #{observation.id}, image #{image.id})"
-    )
-    return unless result == :attached
+  # zbar finds the slip photos and the model reads them: zbar's codes
+  # pick the slip template, and the code the read returns is the one
+  # attached (see FieldSlip::ReadCodeAttacher). A photo read before --
+  # an import copy rescanned, say -- attaches from that read, with no
+  # new model call and nothing a reviewer saw replaced. A read already
+  # running is left to finish.
+  def read_slip(observation, image, codes)
+    extract = FieldSlipExtract.find_by(image_id: image.id)
+    return if extract&.pending?
 
-    # This image just proved itself to be a slip photo, so read it now
-    # -- the ~15s provider call runs while the collector is still
-    # photographing, and the review page finds the extract waiting.
-    # Chained only on a fresh attach: adding more photos to an already-
-    # linked observation never re-reads a slip somebody may have
-    # reviewed (those runs exit above on the occurrence check).
-    ExtractFieldSlipJob.request(image: image, user: observation.user)
+    if extract&.complete?
+      FieldSlip::ReadCodeAttacher.attach(extract: extract,
+                                         user: observation.user,
+                                         observation: observation,
+                                         qr_codes: codes)
+    else
+      ExtractFieldSlipJob.request(image: image, user: observation.user,
+                                  observation: observation, qr_codes: codes)
+    end
   end
 
   def escalate(observation, image)

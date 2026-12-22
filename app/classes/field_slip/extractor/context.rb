@@ -12,14 +12,21 @@ class FieldSlip
     # enough to build a prompt -- the reviewer sees every value before
     # anything is saved.
     class Context
-      def self.for_image(image)
-        new(observation: image.observations.first)
+      # `observation`: the Observation to build the prompt for. If the
+      # scan is for an Observation (e.g., during an import), then that
+      # Observation.  Otherwise just use the first associated observation.
+      # `code`: a slip code from the photo's QR code. Before a slip is
+      # attached, its prefix ("NEMF" in "NEMF-12836") tells which event,
+      # and so which slip layout, the photo shows.
+      def self.for_image(image, observation: nil, code: nil)
+        new(observation: observation || image.observations.first, code:)
       end
 
       attr_reader :observation
 
-      def initialize(observation:)
+      def initialize(observation:, code: nil)
         @observation = observation
+        @code = code
       end
 
       # The attached slip's event is authoritative: an observation
@@ -29,7 +36,7 @@ class FieldSlip
       # it belongs to -- including a spare slip, whose printed prefix
       # still names it (see FieldSlip#event_project).
       def project
-        @project ||= observation&.field_slip&.event_project ||
+        @project ||= slip_project || code_project ||
                      observation&.projects&.first
       end
 
@@ -68,6 +75,13 @@ class FieldSlip
         when User then target.legal_name.presence || target.login
         else target.to_s
         end
+      end
+
+      def slip_project = observation&.field_slip&.event_project
+
+      def code_project
+        prefix = FieldSlip.prefix_for_code(@code)
+        prefix && Project.find_by(field_slip_prefix: prefix)
       end
     end
   end
