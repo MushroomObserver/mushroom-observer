@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-21 (deploy-2026-12-21-13-00)
+
+- Keep the start date in an automatic iNat import's search ([PR5897](https://github.com/MushroomObserver/mushroom-observer/pull/5897), @mo-nathan)
+- Show the iNat count that lands while the External Sites tab is reloading ([PR5899](https://github.com/MushroomObserver/mushroom-observer/pull/5899), @mo-nathan)
+- Let an observer destroy a sequence another user added ([PR5893](https://github.com/MushroomObserver/mushroom-observer/pull/5893), @AlanRockefeller)
+- Move an Occurrence up in Activity when an Observation joins it ([PR5903](https://github.com/MushroomObserver/mushroom-observer/pull/5903), @mo-nathan)
+- Add an Analytics tab to Projects ([PR5901](https://github.com/MushroomObserver/mushroom-observer/pull/5901), @mo-nathan)
+- Link imported iNat Observations to the foray Observation that holds their Field Slip ([PR5906](https://github.com/MushroomObserver/mushroom-observer/pull/5906), @mo-nathan)
+
 ## 2026-12-18 (deploy-2026-12-18-13-00)
 
 - Bump webmock from 4.3.0 to 5.1.0 ([PR5883](https://github.com/MushroomObserver/mushroom-observer/pull/5883), @app/dependabot)

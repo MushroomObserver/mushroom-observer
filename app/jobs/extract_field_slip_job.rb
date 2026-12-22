@@ -9,6 +9,12 @@
 class ExtractFieldSlipJob < ApplicationJob
   queue_as :default
 
+  # A timeout is the provider being busy -- most often a batch of reads
+  # queued at once -- and a later try usually reads the slip, so it is
+  # tried again before the read is marked failed.
+  TIMEOUT_ATTEMPTS = 3
+  TIMEOUT_WAIT = 2.minutes
+
   # The one entry point: writes the pending row first, so the review
   # page has a status to show from the moment the job is queued.
   def self.request(image:, user:)
@@ -35,15 +41,24 @@ class ExtractFieldSlipJob < ApplicationJob
     )
     attach_read_code(image, user, extract)
     extract
+  rescue RestClient::Exceptions::Timeout => e
+    return retry_job(wait: TIMEOUT_WAIT) if executions < TIMEOUT_ATTEMPTS
+
+    record_failure(image, user, e)
   rescue StandardError => e
+    record_failure(image, user, e)
+  end
+
+  def record_failure(image, user, error)
     # Not re-raised -- the failed extract row IS the retry mechanism
     # (the review page's Try Again button) -- so the details have to be
     # logged here or they exist nowhere.
     Rails.logger.error(
       "ExtractFieldSlipJob failed on image #{image.id}: " \
-      "#{e.class}: #{e.message}\n#{e.backtrace&.first(10)&.join("\n")}"
+      "#{error.class}: #{error.message}\n" \
+      "#{error.backtrace&.first(10)&.join("\n")}"
     )
-    FieldSlipExtract.fail!(image: image, user: user, error: e.message)
+    FieldSlipExtract.fail!(image: image, user: user, error: error.message)
   end
 
   # The read code is the fallback when the QR path missed: zbar failed

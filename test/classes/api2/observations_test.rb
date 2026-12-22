@@ -424,11 +424,16 @@ class API2::ObservationsTest < UnitTestCase
   def test_post_observation_with_used_field_slip
     fs = field_slips(:field_slip_one)
     assert(fs.observations.any?, "Test needs field_slip with observation")
+    primary = fs.occurrence.primary_observation
+    primary.update_column(:log_updated_at, 1.year.ago)
     params = params_post(location: "Anywhere", name: "Agaricus campestris",
                          code: fs.code)
     assert_api_pass(params)
-    obs = Observation.last
-    assert_equal(fs, obs.field_slip)
+    obs = fs.occurrence.observations.where.not(id: primary.id).
+          find_by(user: rolf)
+    assert_not_nil(obs, "Cannot find the posted Observation")
+    assert_operator(primary.reload.log_updated_at, :>, 1.minute.ago,
+                    "The primary moves up in Activity order")
   end
 
   def test_post_observation_with_free_field_slip

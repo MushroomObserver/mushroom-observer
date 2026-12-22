@@ -17,7 +17,8 @@ class FieldSlip
   # (the review form's ticked code): an in-use slip's occurrence is
   # joined instead of refused, the same act as editing the code onto
   # the observation, and the newly reviewed observation becomes the
-  # occurrence's primary.
+  # occurrence's primary. The photo scans pass it for an import copy
+  # too, which joins without becoming primary (see DetectFieldSlipQRJob).
   class Attacher
     def self.attach(observation:, code:, user:, join_in_use: false)
       new(observation: observation, code: code, user: user,
@@ -206,7 +207,8 @@ class FieldSlip
     # Constraint Violations page; otherwise the slip goes spare along
     # with its observation (invariant 2) -- the review's reconcile
     # restores both, via the printed prefix, once the slip's data
-    # lands.
+    # lands. An import copy always joins: its slip came from the
+    # foray, so a violation is the copy's place or date, for that page.
     def apply_project(slip)
       project = slip.project
       return unless project
@@ -215,7 +217,7 @@ class FieldSlip
       return unless project.member?(@user)
 
       if project.violates_constraints?(@observation) &&
-         !project.is_admin?(@user)
+         !project.is_admin?(@user) && !@observation.reflection?
         slip.update!(project: nil)
         return
       end

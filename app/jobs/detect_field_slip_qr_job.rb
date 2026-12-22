@@ -7,6 +7,12 @@
 # once any photo attaches the slip, the rest no-op on the occurrence
 # check.
 #
+# The photo of an import copy naming a slip already on an Occurrence
+# joins that Occurrence: the copy is the iNat record of a specimen
+# collected at the foray, and the slip in its photo says which one.
+# Anyone else's photo of an in-use slip is left alone, since nobody
+# is watching to confirm it.
+#
 # This restores the scan-first flow's automatic project filing for
 # photo-first observations: DBG-style voucher slips (#5024) encode only
 # the bare code, which a phone's camera app can't act on, so the first
@@ -34,8 +40,10 @@ class DetectFieldSlipQRJob < ApplicationJob
   private
 
   def attach_and_read(observation, image, code)
-    result = FieldSlip::Attacher.attach(observation: observation,
-                                        code: code, user: observation.user)
+    result = FieldSlip::Attacher.attach(
+      observation: observation, code: code, user: observation.user,
+      join_in_use: observation.reflection?
+    )
     Rails.logger.info(
       "DetectFieldSlipQRJob: #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"

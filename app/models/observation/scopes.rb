@@ -57,6 +57,87 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       where(conditions)
     }
 
+    # Observations missing every one of the given fields; the inverse of
+    # has_notes_fields for a single field.
+    scope :lacks_notes_fields, lambda { |fields|
+      return if (fields = [fields].flatten).empty?
+
+      missing = fields.map { |field| notes_field_presence_condition(field).not }
+      where(Observation[:notes].eq(nil).or(missing.reduce(:and)))
+    }
+
+    # The occurrence_ filters test each group of duplicates as a whole,
+    # as the index shows it: an Occurrence matches when any member does,
+    # and its "false" side is the Occurrences where no member does. An
+    # Observation in no Occurrence is a group by itself.
+    scope :occurrence_has_lat_lng, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.where.not(lat: nil), bool)
+    }
+
+    scope :occurrence_has_images, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.where.not(thumb_image_id: nil),
+                           bool)
+    }
+
+    # A machine read of a Field Slip photo shows a collector, which an
+    # unread slip does not, whatever collector the Observation carries.
+    scope :occurrence_has_slip_collector, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.with_slip_read("Collector"),
+                           bool)
+    }
+
+    scope :occurrence_has_herbarium_records, lambda { |bool = true|
+      occurrence_condition(
+        Observation.unscoped.joins(:observation_herbarium_records), bool
+      )
+    }
+
+    scope :occurrence_has_sequences, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.joins(:sequences), bool)
+    }
+
+    scope :occurrence_has_notes_fields, lambda { |fields|
+      members = Observation.unscoped.with_filled_notes_fields(fields)
+      occurrence_condition(members, true)
+    }
+
+    scope :occurrence_lacks_notes_fields, lambda { |fields|
+      members = Observation.unscoped.with_filled_notes_fields(fields)
+      occurrence_condition(members, false)
+    }
+
+    # Like has_notes_fields, but a key stored with an empty or nil value
+    # does not count.
+    scope :with_filled_notes_fields, lambda { |fields|
+      return if (fields = [fields].flatten).empty?
+
+      where(fields.map { |field| notes_field_filled_condition(field) }.
+            reduce(:or))
+    }
+
+    # A group with GPS, or with a member at a specific-site Location.
+    scope :occurrence_has_specific_site, lambda { |bool = true|
+      members = Observation.unscoped.where.not(lat: nil).or(
+        Observation.unscoped.where(location_id: Location.specific_site.
+                                                select(:id))
+      )
+      occurrence_condition(members, bool)
+    }
+
+    # Observations with a photo whose completed Field Slip read has the
+    # given slip field filled in.
+    scope :with_slip_read, lambda { |slip_field|
+      path = Arel::Nodes.build_quoted("$.fields.#{slip_field.to_json}")
+      value = Arel::Nodes::NamedFunction.new(
+        "JSON_UNQUOTE",
+        [Arel::Nodes::NamedFunction.new("JSON_EXTRACT",
+                                        [FieldSlipExtract[:data], path])]
+      )
+      joins(images: :field_slip_extracts).
+        where(FieldSlipExtract[:status].eq("complete")).
+        where(value.not_in(["", "null"])).distinct
+    }
+
     # FOR FUTURE REFERENCE
     # The "advanced search" scope for "content". Unexpectedly, merge/or is
     # faster than concatting the Obs and Comment columns together.
@@ -911,10 +992,37 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       [val, Name.guess_rank(val) || "Genus"]
     end
 
+    def occurrence_condition(members, bool)
+      condition = occurrence_member_condition(members)
+      bool.to_s.to_boolean ? where(condition) : where.not(condition)
+    end
+
+    # The occurrence_id test is guarded so a NULL cannot make the negation
+    # drop an Observation in no Occurrence.
+    def occurrence_member_condition(members)
+      in_occurrence = members.where.not(occurrence_id: nil).
+                      select(:occurrence_id)
+      Observation[:id].in(members.select(:id).arel).
+        or(Observation[:occurrence_id].not_eq(nil).
+           and(Observation[:occurrence_id].in(in_occurrence.arel)))
+    end
+
     # Notes are YAML, which writes a field name bare even when it holds
     # a quote or a backslash, so the name needs escaping only for LIKE.
     def notes_field_presence_condition(field)
       Observation[:notes].matches("%:#{sanitize_sql_like(field.to_s)}:%")
+    end
+
+    # YAML stores an empty value as `:key: ''` and a nil one as `:key:`
+    # ending its line, with or without a trailing space depending on the
+    # libyaml version.
+    def notes_field_filled_condition(field)
+      empty = ":#{Regexp.escape(field.to_s)}: *(''|\"\")? *(\n|$)"
+      notes_field_presence_condition(field).and(
+        Arel::Nodes::NamedFunction.new(
+          "REGEXP_LIKE", [Observation[:notes], Arel::Nodes.build_quoted(empty)]
+        ).not
+      )
     end
 
     def confidence_single_value(value)

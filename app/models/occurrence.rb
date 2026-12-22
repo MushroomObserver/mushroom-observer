@@ -30,6 +30,11 @@ class Occurrence < AbstractModel
 
   validates :field_slip_id, uniqueness: true, allow_nil: true
 
+  # A slip written onto an existing Occurrence leaves its Observations'
+  # occurrence_id unchanged, so their own citation callback does not run.
+  after_commit :link_inat_citations, on: :update,
+                                     if: :saved_change_to_field_slip_id?
+
   scope :observations, lambda { |obs|
     obs_ids = obs.is_a?(Array) ? obs.map(&:to_i) : [obs.to_i]
     joins(:observations).where(observations: { id: obs_ids }).distinct
@@ -264,6 +269,16 @@ class Occurrence < AbstractModel
   private_class_method :build_new
 
   private
+
+  def link_inat_citations
+    return unless field_slip_id
+
+    observations.where(reflected_at: nil).find_each do |obs|
+      next unless Inat::CitationLinker.cites?(obs.notes)
+
+      LinkInatCitationsJob.perform_later(obs.id)
+    end
+  end
 
   def primary_observation_must_belong_to_occurrence
     return if primary_observation_id.blank?

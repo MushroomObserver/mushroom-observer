@@ -217,8 +217,7 @@ class Inat
       return @records[source.project_id] if @records.key?(source.project_id)
 
       @records[source.project_id] =
-        InatImport.find_by(project_id: source.project_id,
-                           inat_username: nil, import_others: true)
+        InatImport.automatic_for(source.project_id).first
     end
 
     def scope
