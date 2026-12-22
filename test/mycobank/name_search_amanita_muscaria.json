@@ -1,0 +1,193 @@
+{
+  "count": 48,
+  "items": [
+    {
+      "id": 1133,
+      "name": "Amanita muscaria",
+      "rank": "sp.",
+      "mycobankNr": 161267,
+      "nameStatus": "Legitimate",
+      "authorsAbbreviation": "(L.) Lam.",
+      "classification": [
+        {
+          "id": 56034,
+          "name": "Amanita",
+          "rank": "gen.",
+          "mycobankNr": 17045,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Pers."
+        },
+        {
+          "id": 58806,
+          "name": "Agaricales",
+          "rank": "ordo",
+          "mycobankNr": 90508,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Underw."
+        },
+        {
+          "id": 92345,
+          "name": "Basidiomycota",
+          "rank": "div.",
+          "mycobankNr": 90050,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Whittaker ex R.T. Moore"
+        },
+        {
+          "id": 430993,
+          "name": "Agaricomycetes",
+          "rank": "cl.",
+          "mycobankNr": 501297,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Doweld"
+        },
+        {
+          "id": 431129,
+          "name": "Agaricomycotina",
+          "rank": "subdiv.",
+          "mycobankNr": 501465,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Doweld"
+        },
+        {
+          "id": 432186,
+          "name": "Dikarya",
+          "rank": "subregn.",
+          "mycobankNr": 501463,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Hibbett, T.Y. James & Vilgalys"
+        },
+        {
+          "id": 432192,
+          "name": "Agaricomycetidae",
+          "rank": "subcl.",
+          "mycobankNr": 501298,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Parmasto"
+        },
+        {
+          "id": 455206,
+          "name": "Fungi",
+          "rank": "regn.",
+          "mycobankNr": 90157,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Bartling"
+        },
+        {
+          "id": 547371,
+          "name": "Pluteineae",
+          "rank": "subordo",
+          "mycobankNr": 551140,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Aime, Dentinger & Gaya"
+        },
+        {
+          "id": 552955,
+          "name": "Amanitaceae",
+          "rank": "fam.",
+          "mycobankNr": 817322,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "E.-J. Gilbert"
+        }
+      ]
+    },
+    {
+      "id": 49410,
+      "name": "Amanita muscaria var. formosa",
+      "rank": "var.",
+      "mycobankNr": 116598,
+      "nameStatus": "Legitimate",
+      "authorsAbbreviation": "Pers.",
+      "classification": [
+        {
+          "id": 1133,
+          "name": "Amanita muscaria",
+          "rank": "sp.",
+          "mycobankNr": 161267,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "(L.) Lam."
+        },
+        {
+          "id": 56034,
+          "name": "Amanita",
+          "rank": "gen.",
+          "mycobankNr": 17045,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Pers."
+        },
+        {
+          "id": 58806,
+          "name": "Agaricales",
+          "rank": "ordo",
+          "mycobankNr": 90508,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Underw."
+        },
+        {
+          "id": 92345,
+          "name": "Basidiomycota",
+          "rank": "div.",
+          "mycobankNr": 90050,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Whittaker ex R.T. Moore"
+        },
+        {
+          "id": 430993,
+          "name": "Agaricomycetes",
+          "rank": "cl.",
+          "mycobankNr": 501297,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Doweld"
+        },
+        {
+          "id": 431129,
+          "name": "Agaricomycotina",
+          "rank": "subdiv.",
+          "mycobankNr": 501465,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Doweld"
+        },
+        {
+          "id": 432186,
+          "name": "Dikarya",
+          "rank": "subregn.",
+          "mycobankNr": 501463,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Hibbett, T.Y. James & Vilgalys"
+        },
+        {
+          "id": 432192,
+          "name": "Agaricomycetidae",
+          "rank": "subcl.",
+          "mycobankNr": 501298,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Parmasto"
+        },
+        {
+          "id": 455206,
+          "name": "Fungi",
+          "rank": "regn.",
+          "mycobankNr": 90157,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Bartling"
+        },
+        {
+          "id": 547371,
+          "name": "Pluteineae",
+          "rank": "subordo",
+          "mycobankNr": 551140,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "Aime, Dentinger & Gaya"
+        },
+        {
+          "id": 552955,
+          "name": "Amanitaceae",
+          "rank": "fam.",
+          "mycobankNr": 817322,
+          "nameStatus": "Legitimate",
+          "authorsAbbreviation": "E.-J. Gilbert"
+        }
+      ]
+    }
+  ]
+}

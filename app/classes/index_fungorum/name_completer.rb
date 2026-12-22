@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-# Fills a Name's blank ICN identifier, author and citation from its Index
-# Fungorum record, and its classification when MO has none. It does not
-# replace a value that is already there.
+# Fill a Name's blank ICN identifier, author and citation from its Index
+# Fungorum record, and its classification from MycoBank when
+# MB has the same record, else from Index Fungorum.
+# Does not replace existing value.
 #
 #   result = IndexFungorum::NameCompleter.new(name).complete
 #   result.outcome    # => :filled, :unchanged, :not_found, :ambiguous,
@@ -10,8 +11,8 @@
 #   result.candidates # => the IF records it could not choose between
 #   result.note       # => why, for :ambiguous and :failed
 #
-# It fills a Name only when one IF record fits. Anything less certain is
-# left blank and reported as :ambiguous.
+# Fill a Name from Index Fungorum if one IF record fits.
+# Else leave it blank and report as :ambiguous.
 class IndexFungorum::NameCompleter
   Result = Data.define(:outcome, :candidates, :note)
 
@@ -21,9 +22,11 @@ class IndexFungorum::NameCompleter
         any?(&:blank?)
   end
 
-  def initialize(name, client: IndexFungorum::Client.new)
+  def initialize(name, client: IndexFungorum::Client.new,
+                 mycobank: Mycobank::Client.from_credentials)
     @name = name
     @client = client
+    @mycobank = mycobank
   end
 
   def complete
@@ -90,18 +93,18 @@ class IndexFungorum::NameCompleter
            note: @name.errors.full_messages.join("; ").presence)
   end
 
-  # Classification lives on the genus for names below it, and the genus
-  # passes it down to its subtaxa.
   def apply_classification
     target = classification_target
     return nil if target.nil? || target.classification.present?
     return nil unless (str = classification_for(target.rank))
 
+    # A genus passes its classification down to its subtaxa.
     target.change_classification(str)
     str
   end
 
   def classification_target
+    # Classification lives on the genus for names below it.
     return @name.accepted_genus&.reload if @name.below_genus?
 
     @name.reload
@@ -109,12 +112,28 @@ class IndexFungorum::NameCompleter
 
   def classification_for(rank)
     floor = [Name.ranks[:Genus], Name.ranks[rank]].max
-    lines = @record.classification_lines.
+    lines = classification_lines.
             select { |line_rank, _| Name.ranks[line_rank] > floor }
     return nil if lines.empty?
 
     str = lines.map { |line_rank, name| "#{line_rank}: _#{name}_" }.
           unshift("Domain: _Eukarya_").join("\r\n")
     Name.validate_classification(rank, str)
+  end
+
+  def classification_lines
+    mycobank_classification_lines.presence || @record.classification_lines
+  end
+
+  def mycobank_classification_lines
+    return [] unless @mycobank.configured?
+
+    match = @mycobank.name_search(@record.text_name).
+            # MB number = IF record number (= registration #)
+            find { |rec| rec.mycobank_nr == @record.record_number }
+    match ? match.classification_lines : []
+  rescue Mycobank::Error => e
+    Rails.logger.warn("MycoBank lookup failed: #{e.message}")
+    []
   end
 end

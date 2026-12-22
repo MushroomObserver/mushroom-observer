@@ -149,6 +149,10 @@ MushroomObserver::Application.configure do
   # The Index Fungorum tests turn it back on.
   config.complete_names_from_index_fungorum = false
 
+  # Keeps MycoBank credentials in the shared credentials file from
+  # reaching tests. The MycoBank tests pass a client in.
+  config.classify_names_from_mycobank = false
+
   # Use :test adapter so we can assert on enqueued jobs.
   # Tests that need deliver_later to run synchronously should use
   # perform_enqueued_jobs { ... } block.

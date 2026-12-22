@@ -8,6 +8,17 @@ class IndexFungorum::Record
     Kingdom Phylum Subphylum Class Subclass Order Family
   ].freeze
 
+  # A name MO accepts as the value this rank in a classification --
+  def self.classifiable?(rank, name)
+    # One capitalized word
+    return false unless name&.match?(/\A[A-Z][a-z]+\z/)
+
+    # Guess the rank from the name for ranks other than Kingdom.
+    # Kingdom has no automatically typified suffix. ICN chapter III,
+    # https://www.iaptglobal.org/_functions/code/madrid?m=chIII
+    rank == "Kingdom" || Name.guess_rank(name) == rank
+  end
+
   def initialize(node)
     @node = node
   end
@@ -32,7 +43,7 @@ class IndexFungorum::Record
     status == "Orthographic variant"
   end
 
-  # IF treats this record as the accepted name, not a synonym of another.
+  # Is this IF's current name?
   def current?
     field("CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER")&.to_i ==
       record_number
@@ -55,7 +66,7 @@ class IndexFungorum::Record
   def classification_lines
     CLASSIFICATION_RANKS.filter_map do |rank|
       name = field("#{rank}_x0020_name")
-      [rank, name] if classifiable?(rank, name)
+      [rank, name] if self.class.classifiable?(rank, name)
     end
   end
 
@@ -91,12 +102,5 @@ class IndexFungorum::Record
   def protologue_url
     url = field("CORRECTION")
     url if url&.match?(%r{\Ahttps?://\S+\z})
-  end
-
-  # Kingdom names have no telltale ending, so only their form is checked.
-  def classifiable?(rank, name)
-    return false unless name&.match?(/\A[A-Z][a-z]+\z/)
-
-    rank == "Kingdom" || Name.guess_rank(name) == rank
   end
 end

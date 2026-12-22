@@ -4,6 +4,7 @@ require("test_helper")
 
 class IndexFungorum::NameCompleterTest < UnitTestCase
   include IndexFungorumStubHelpers
+  include MycobankStubHelpers
 
   def create_name(str)
     params = Name.parse_name(str).params.merge(user: rolf)
@@ -12,8 +13,8 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
     name
   end
 
-  def complete(name)
-    IndexFungorum::NameCompleter.new(name).complete
+  def complete(name, mycobank: Mycobank::Client.from_credentials)
+    IndexFungorum::NameCompleter.new(name, mycobank:).complete
   end
 
   def muscaria_record
@@ -56,6 +57,70 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
                  "The genus should get IF's classification")
     assert_equal(expected, name.reload.classification,
                  "The genus should pass its classification to the species")
+  end
+
+  def test_classification_comes_from_mycobank
+    stub_if_amanita_muscaria
+    stub_mycobank_amanita_muscaria
+    genus = names(:amanita)
+    name = create_name("Amanita muscaria")
+
+    complete(name, mycobank: mycobank_client)
+
+    expected = "Domain: _Eukarya_\r\nKingdom: _Fungi_\r\n" \
+               "Phylum: _Basidiomycota_\r\nSubphylum: _Agaricomycotina_\r\n" \
+               "Class: _Agaricomycetes_\r\nSubclass: _Agaricomycetidae_\r\n" \
+               "Order: _Agaricales_\r\nSuborder: _Pluteineae_\r\n" \
+               "Family: _Amanitaceae_"
+    assert_equal(expected, genus.reload.classification,
+                 "The genus should get MycoBank's classification, which " \
+                 "has a suborder Index Fungorum lacks")
+    assert_equal(muscaria_record.author, name.reload.author,
+                 "The author should still come from Index Fungorum")
+  end
+
+  def test_mycobank_failure_falls_back_to_index_fungorum
+    stub_if_amanita_muscaria
+    stub_mycobank_login
+    stub_mycobank_search("Amanita muscaria", nil, status: 503)
+    genus = names(:amanita)
+    name = create_name("Amanita muscaria")
+
+    log = with_captured_logger do
+      complete(name, mycobank: mycobank_client)
+    end
+
+    assert_no_match("Suborder", genus.reload.classification,
+                    "Index Fungorum's classification should be used")
+    assert_match("Family: _Amanitaceae_", genus.classification,
+                 "The genus should still be classified")
+    assert_includes(log, "MycoBank lookup failed",
+                    "The failure should be logged")
+  end
+
+  def test_mycobank_without_the_record_falls_back
+    stub_if_amanita_muscaria
+    stub_mycobank_login
+    stub_request(:get, %r{/mycobank/taxonnames}).
+      to_return(status: 200, body: { count: 0, items: [] }.to_json)
+    genus = names(:amanita)
+    name = create_name("Amanita muscaria")
+
+    complete(name, mycobank: mycobank_client)
+
+    assert_match(/Family: _Amanitaceae_\z/, genus.reload.classification,
+                 "Index Fungorum's classification should be used")
+  end
+
+  def test_mycobank_without_credentials_is_not_asked
+    stub_if_amanita_muscaria
+    name = create_name("Amanita muscaria")
+
+    complete(name,
+             mycobank: Mycobank::Client.new(email: nil, password: nil))
+
+    assert_not_requested(:post, %r{connect/token})
+    assert_not_requested(:get, %r{/mycobank/})
   end
 
   def test_existing_values_are_kept
