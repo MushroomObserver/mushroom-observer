@@ -2706,7 +2706,7 @@
   field_slip_extract_vote: Confidence for the proposed name
   field_slip_extract_id: ID written on the slip
   field_slip_extract_propose: Propose this as a name for the observation
-  field_slip_extract_name_proposed: Already proposed on this observation.
+  field_slip_extract_name_already_proposed: "[name] already proposed for this observation"
   field_slip_extract_locality: Locality
   field_slip_extract_apply: Save this to the observation
   field_slip_extract_inat: is an iNat ID

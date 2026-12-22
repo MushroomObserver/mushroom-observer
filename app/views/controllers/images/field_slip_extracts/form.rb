@@ -234,7 +234,7 @@ module Views::Controllers::Images::FieldSlipExtracts
       Panel(id: "field_slip_extract_name") do |p|
         p.with_body do
           render_name_field(row)
-          render_name_proposed_note
+          render_name_proposed_note(row)
           render_name_feedback if @name_feedback.present?
           render_name_use(row)
           render_vote_field
@@ -260,13 +260,21 @@ module Views::Controllers::Images::FieldSlipExtracts
       autocompleter_field("value[#{row.field}]",
                           type: :name, value: row.extracted,
                           label: :field_slip_extract_id.l,
-                          help: :field_slip_extract_id_help.l)
+                          help: :field_slip_extract_id_help.l,
+                          help_collapse: true, help_placement: :above,
+                          wrap_class: model.name_proposed ? "mb-1" : nil)
     end
 
-    def render_name_proposed_note
+    def render_name_proposed_note(row)
       return unless model.name_proposed
 
-      div { small { plain(:field_slip_extract_name_proposed.l) } }
+      div do
+        small do
+          plain(:field_slip_extract_name_already_proposed.l(
+                  name: row.extracted.to_s.strip
+                ))
+        end
+      end
     end
 
     # Ticked by default only when the ID already resolves to a name MO

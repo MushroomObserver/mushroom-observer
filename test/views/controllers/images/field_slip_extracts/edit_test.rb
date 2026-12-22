@@ -104,6 +104,10 @@ module Views::Controllers::Images::FieldSlipExtracts
 
       assert_html(html, "input[name='use[ID]']")
       assert_no_html(html, "input[name='use[ID]'][checked]")
+      # The help is collapsed behind a (?) and opens above the text box.
+      assert_html(html, "a[aria-controls='value_ID_help']")
+      assert_html(html, "#value_ID_help.collapse + .input-group " \
+                        "input[name='value[ID]']")
     end
 
     # Pins the SELECTED option, not just the menu's presence: a
@@ -154,7 +158,9 @@ module Views::Controllers::Images::FieldSlipExtracts
       html = render_page(fields: { "ID" => name.text_name })
 
       assert_html(html, "#field_slip_extract_name small",
-                  text: :field_slip_extract_name_proposed.l)
+                  text: :field_slip_extract_name_already_proposed.l(
+                    name: name.text_name
+                  ))
       assert_html(html, "input[name='use[ID]']")
       assert_no_html(html, "input[name='use[ID]'][checked]")
     end
