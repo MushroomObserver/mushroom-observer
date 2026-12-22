@@ -67,6 +67,16 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     assert_equal("OPEN-0219", @obs.reload.field_slip.code)
   end
 
+  # A second scan of the photo (one per Observation sharing it) leaves
+  # the read already running to finish.
+  def test_a_running_read_is_not_started_again
+    FieldSlipExtract.start!(image: @image, user: @obs.user)
+
+    assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
+      perform_with_code("OPEN-0219")
+    end
+  end
+
   def test_leaves_the_observation_alone_when_the_photo_has_no_code
     assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
       perform_with_code(nil)

@@ -12,8 +12,11 @@ class FieldSlip
     # enough to build a prompt -- the reviewer sees every value before
     # anything is saved.
     class Context
-      # A photo scan names the Observation, and the slip code its QR
-      # held picks the project when the Observation has no slip yet.
+      # `observation`: the Observation to build the prompt for. A photo
+      # scan passes the one it was scanning; otherwise the photo's first.
+      # `code`: a slip code from the photo's QR code. Before a slip is
+      # attached, its prefix ("NEMF" in "NEMF-12836") tells which event,
+      # and so which slip layout, the photo shows.
       def self.for_image(image, observation: nil, code: nil)
         new(observation: observation || image.observations.first, code:)
       end

@@ -43,10 +43,13 @@ class DetectFieldSlipQRJob < ApplicationJob
   # pick the slip template, and the code the read returns is the one
   # attached (see FieldSlip::ReadCodeAttacher). A photo read before --
   # an import copy rescanned, say -- attaches from that read, with no
-  # new model call and nothing a reviewer saw replaced.
+  # new model call and nothing a reviewer saw replaced. A read already
+  # running is left to finish.
   def read_slip(observation, image, codes)
-    extract = FieldSlipExtract.find_by(image_id: image.id, status: "complete")
-    if extract
+    extract = FieldSlipExtract.find_by(image_id: image.id)
+    return if extract&.pending?
+
+    if extract&.complete?
       FieldSlip::ReadCodeAttacher.attach(extract: extract,
                                          user: observation.user,
                                          observation: observation,

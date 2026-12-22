@@ -32,12 +32,15 @@ class ExtractFieldSlipJob < ApplicationJob
     return unless image && user
 
     observation = observation_id && Observation.find_by(id: observation_id)
-    extract(image, user, observation, qr_codes)
+    # If the Observation a scan asked for was deleted while this waited,
+    # the read is still recorded, but its code is attached nowhere.
+    attach = observation_id.nil? || observation.present?
+    extract(image, user, observation, qr_codes, attach)
   end
 
   private
 
-  def extract(image, user, observation, qr_codes)
+  def extract(image, user, observation, qr_codes, attach)
     context = FieldSlip::Extractor::Context.for_image(
       image, observation: observation, code: qr_codes.first
     )
@@ -46,9 +49,11 @@ class ExtractFieldSlipJob < ApplicationJob
       image: image, user: user, result: result,
       prompt_version: FieldSlip::Extractor::PROMPT_VERSION
     )
-    FieldSlip::ReadCodeAttacher.attach(extract: extract, user: user,
-                                       observation: observation,
-                                       qr_codes: qr_codes)
+    if attach
+      FieldSlip::ReadCodeAttacher.attach(extract: extract, user: user,
+                                         observation: observation,
+                                         qr_codes: qr_codes)
+    end
     extract
   rescue RestClient::Exceptions::Timeout => e
     return retry_job(wait: TIMEOUT_WAIT) if executions < TIMEOUT_ATTEMPTS
