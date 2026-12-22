@@ -12,8 +12,9 @@ class FieldSlip
     # enough to build a prompt -- the reviewer sees every value before
     # anything is saved.
     class Context
-      # `observation`: the Observation to build the prompt for. A photo
-      # scan passes the one it was scanning; otherwise the photo's first.
+      # `observation`: the Observation to build the prompt for. If the
+      # scan is for an Observation (e.g., during an import), then that
+      # Observation.  Otherwise just use the first associated observation.
       # `code`: a slip code from the photo's QR code. Before a slip is
       # attached, its prefix ("NEMF" in "NEMF-12836") tells which event,
       # and so which slip layout, the photo shows.
