@@ -60,6 +60,20 @@ class FieldSlip::Extractor::ContextTest < UnitTestCase
                  "the EOL prefix names the event")
   end
 
+  # A photo scan's QR code names the event before any slip is attached,
+  # and it outranks a membership the form pre-checked.
+  def test_a_scanned_code_picks_the_project_of_a_slipless_observation
+    join_project
+    @obs.update!(occurrence: nil)
+
+    context = FieldSlip::Extractor::Context.for_image(
+      @image, observation: @obs.reload, code: "OPEN-0219"
+    )
+
+    assert_equal(@obs, context.observation)
+    assert_equal(projects(:open_membership_project), context.project)
+  end
+
   # The abbreviation table is the project's own aliases rather than
   # anything written into the prompt -- that is what lets an alias added
   # during review improve the next slip.

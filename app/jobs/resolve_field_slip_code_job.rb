@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Pass one of the QR-miss fallback. When DetectFieldSlipQRJob decoded a
-# QR but no single slip code -- a DNA-sticker code, or two slips in one
-# photo -- the photo still holds a slip. This reads the printed code off it
+# QR but not a slip code -- a DNA-sticker code, say -- the photo still
+# holds a slip zbar could not read. This reads the printed code off it
 # with the model (FieldSlip::Extractor#read_slip_code, a small,
 # template-free call), attaches the slip that code names, and hands off
 # to ExtractFieldSlipJob for the full, correctly-templated read. Two
@@ -17,7 +17,7 @@ class ResolveFieldSlipCodeJob < ApplicationJob
     user = User.find_by(id: user_id)
     return unless observation && image && user
     return unless observation.occurrence_id.nil?
-    return if FieldSlipExtract.exists?(image_id: image.id)
+    return if read_in_hand?(image)
 
     resolve(observation, image, user)
   rescue StandardError => e
@@ -27,6 +27,12 @@ class ResolveFieldSlipCodeJob < ApplicationJob
   end
 
   private
+
+  # A failed read is no reason to skip: nothing came of it.
+  def read_in_hand?(image)
+    FieldSlipExtract.where(image_id: image.id).where.not(status: "failed").
+      exists?
+  end
 
   def log_failure(image_id, error)
     Rails.logger.error(

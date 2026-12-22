@@ -56,14 +56,19 @@ class FieldSlip
     # QR-miss fallback, see ResolveFieldSlipCodeJob). So does a photo
     # holding two different slips: zbar's order says nothing about
     # which slip the photo is of, and the model picks the prominent one.
-    Reading = Data.define(:slip_code, :qr_present)
+    Reading = Data.define(:slip_code, :qr_present, :slip_codes) do
+      def initialize(slip_code:, qr_present:,
+                     slip_codes: [slip_code].compact)
+        super
+      end
+    end
 
     def self.reading(image)
       codes = raw_codes(image)
       slip_codes = codes.filter_map { |text| slip_code_from(text) }.uniq
       Reading.new(
         slip_code: (slip_codes.first if slip_codes.one?),
-        qr_present: codes.any?
+        qr_present: codes.any?, slip_codes: slip_codes
       )
     end
 
