@@ -165,6 +165,19 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_no_html(html, "input[name='use[ID]'][checked]")
     end
 
+    def test_an_id_with_another_ending_names_the_naming_proposed
+      name = names(:coprinus_comatus)
+      Naming.create!(observation: @obs, name: name, user: @obs.user)
+
+      html = render_page(fields: { "ID" => "Coprinus comata" })
+
+      assert_html(html, "#field_slip_extract_name small",
+                  text: :field_slip_extract_name_already_proposed.l(
+                    name: name.text_name
+                  ))
+      assert_no_html(html, "input[name='use[ID]'][checked]")
+    end
+
     def test_empty_current_value_ticks_by_default
       @obs.update!(collector: nil)
 

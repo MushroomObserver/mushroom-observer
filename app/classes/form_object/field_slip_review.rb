@@ -48,9 +48,9 @@ class FormObject::FieldSlipReview < FormObject::Base
   # the name tick box: a known name is safe to propose unreviewed, an
   # unknown one is an explicit decision to create something.
   attribute :name_known, default: false
-  # Whether the ID as read is already a Naming on the Observation (or a
-  # synonym of one), so proposing it again would change nothing.
-  attribute :name_proposed, default: false
+  # The Naming on the Observation the ID as read names, when it names
+  # one, so proposing it again would change nothing.
+  attribute :name_proposed, default: nil
   # The Location the written abbreviation obviously means, when the
   # project is already using exactly one that matches.
   attribute :location_suggestion, default: nil
@@ -69,7 +69,7 @@ class FormObject::FieldSlipReview < FormObject::Base
     suggestion = misplaced_inat_id(extract, template)
     score = FieldSlip::ReadScore.new(extract)
     new(name_known: name_known?(extract, template, user),
-        name_proposed: name_proposed?(score, extract, template),
+        name_proposed: score.proposed_name,
         location_suggestion: extract.location_suggestion,
         inat_code: suggestion.present? || template.inat_code?(
           extract.value_for(template.inat_codes_field)
@@ -83,12 +83,6 @@ class FormObject::FieldSlipReview < FormObject::Base
   # ReadScore finds other than the same value written another way.
   def self.changing_fields(score)
     score.differences.reject { |diff| diff.kind == :format }.map(&:field)
-  end
-
-  def self.name_proposed?(score, extract, template)
-    return false if extract.value_for(template.name_field).blank?
-
-    score.differences.none? { |diff| diff.field == template.name_field }
   end
 
   def self.rows_for(extract, template, observation, changing)

@@ -218,6 +218,19 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_empty(score({ "ID" => "Fungi" }).differences)
   end
 
+  def test_the_proposed_name_with_another_latin_ending_is_proposed
+    @obs.update_columns(name_id: names(:coprinus_comatus).id)
+    read = score({ "ID" => "Coprinus comata" })
+
+    assert_equal({ "ID" => :near }, kinds(read))
+    assert_equal("Coprinus comatus", read.proposed_name)
+
+    other = score({ "ID" => "Coprinus comatulus" })
+
+    assert_equal({ "ID" => :differs }, kinds(other))
+    assert_nil(other.proposed_name)
+  end
+
   def test_a_misread_slip_code_is_a_near_miss
     code = @obs.field_slip.code
     misread = code.sub(/\d\z/) { |digit| ((digit.to_i + 1) % 10).to_s }

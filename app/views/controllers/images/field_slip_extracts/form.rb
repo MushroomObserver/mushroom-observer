@@ -248,7 +248,7 @@ module Views::Controllers::Images::FieldSlipExtracts
       Panel(id: "field_slip_extract_name") do |p|
         p.with_body do
           render_name_field(row)
-          render_name_proposed_note(row)
+          render_name_proposed_note
           render_name_feedback if @name_feedback.present?
           render_name_use(row)
           render_vote_field
@@ -279,13 +279,13 @@ module Views::Controllers::Images::FieldSlipExtracts
                           wrap_class: model.name_proposed ? "mb-1" : nil)
     end
 
-    def render_name_proposed_note(row)
+    def render_name_proposed_note
       return unless model.name_proposed
 
       div do
         small do
           plain(:field_slip_extract_name_already_proposed.l(
-                  name: row.extracted.to_s.strip
+                  name: model.name_proposed
                 ))
         end
       end

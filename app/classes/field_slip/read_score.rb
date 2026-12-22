@@ -47,6 +47,7 @@ class FieldSlip
     # Coordinates are stored to four places.
     SAME_DEGREES = 0.0002
     NEAR_TEXT = 0.8
+    LATIN_ENDING = /(?:rum|us|um|is|er|ra|a|e)\z/
 
     attr_reader :extract
 
@@ -77,6 +78,21 @@ class FieldSlip
     def differences
       @differences ||= [*field_differences, code_difference,
                         name_difference].compact
+    end
+
+    # The Name on the Observation that the ID read names: one of its
+    # Namings, a synonym of one, a genus it falls in, or the same Name
+    # with another Latin ending. Nil when the read names something else.
+    def proposed_name
+      read = name_read
+      return nil if read.blank? || !observation
+
+      bare = bare_name(read)
+      proposed_names.find do |name|
+        name_forms(name).any? do |form|
+          form.start_with?(bare) || same_but_ending?(form, bare)
+        end
+      end&.text_name
     end
 
     private
@@ -296,8 +312,9 @@ class FieldSlip
       bare = bare_name(read)
       return nil if known_names.any? { |name| name.start_with?(bare) }
 
+      kind = proposed_name ? :near : name_kind(bare)
       difference(@template.name_field, read, observation.name&.text_name,
-                 name_kind(bare), weight: NAME_WEIGHT)
+                 kind, weight: NAME_WEIGHT)
     end
 
     def name_read = @extract.value_for(@template.name_field).to_s.strip
@@ -321,10 +338,21 @@ class FieldSlip
 
     # The Observation's Names and their synonyms: a slip may use an
     # older name for what was proposed.
-    def known_names
-      names = [observation.name, *observation.namings.map(&:name)].compact
-      names.flat_map(&:synonyms).push(*names).
-        map { |name| loose(name.text_name) }.uniq
+    def known_names = proposed_names.flat_map { |name| name_forms(name) }.uniq
+
+    def proposed_names
+      [observation.name, *observation.namings.map(&:name)].compact.uniq
+    end
+
+    def name_forms(name)
+      [name, *name.synonyms].map { |each| loose(each.text_name) }.uniq
+    end
+
+    # "rubissimus" and "rubissima", "ruber" and "rubra": an epithet
+    # agrees with its genus, and a slip may use the other gender.
+    def same_but_ending?(was, read)
+      stems = [was, read].map { |text| text.sub(LATIN_ENDING, "") }
+      was != read && stems.first == stems.last && stems.first.length > 5
     end
 
     def difference(field, read, current, kind, weight: nil)
