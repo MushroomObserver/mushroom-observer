@@ -10,7 +10,7 @@ class FieldSlip::ReadScoreTest < UnitTestCase
                                               "https://www.inaturalist.org/" \
                                               "observations/386670839",
                                  MycoMap_Voucher_Number: "N26-9079" })
-    @image = images(:in_situ_image)
+    @image = Image.create!(user: rolf, when: Time.zone.today)
     @obs.images << @image unless @obs.images.include?(@image)
   end
 
@@ -175,6 +175,17 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_equal(mary.textile_name, @obs.reload.notes[:Field_Slip_ID_By])
     assert_predicate(read.extract.reload, :reviewed?)
     assert_nil(read.extract.reviewed_by)
+  end
+
+  def test_a_photo_on_two_observations_needs_a_person
+    observations(:coprinus_comatus_obs).images << @image
+    read = score({})
+
+    assert_predicate(read, :matches?)
+    assert_not(read.settles_itself?)
+    read.settle!
+
+    assert_not(read.extract.reload.reviewed?)
   end
 
   def test_initials_nobody_knows_need_a_person

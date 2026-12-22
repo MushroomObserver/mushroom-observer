@@ -47,9 +47,10 @@ class Inat
       end.to_h
     end
 
-    # The ids cited by `native` that would be or were imported.
+    # The ids cited by `native` that would be or were imported for it.
     def matching_for(native)
-      @citations.fetch(native, []) & @matching
+      (@citations.fetch(native, []) & @matching) -
+        rejections_for(native).keys
     end
 
     # The import record, or nil when nothing was imported or could be.
@@ -105,19 +106,19 @@ class Inat
       end
     end
 
-    # Taken when any foray Observation citing the record passes;
-    # otherwise each one citing it records why it failed.
+    # Taken when any foray Observation citing the record passes. Each
+    # one it fails for records why, so a citation the import used for
+    # another Observation still shows up for review.
     def take?(obs)
       id = obs[:id].to_s
-      return true if citing(id).any? { |native| rejection(native, obs).nil? }
-
       reject(id, ->(native) { rejection(native, obs) })
-      false
+      citing(id).any? { |native| !@rejections.key?([native, id]) }
     end
 
     def reject(id, reason)
       citing(id).each do |native|
-        @rejections[[native, id]] = reason.call(native)
+        why = reason.call(native)
+        @rejections[[native, id]] = why if why
       end
     end
 

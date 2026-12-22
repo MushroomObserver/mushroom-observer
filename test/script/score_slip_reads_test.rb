@@ -9,7 +9,8 @@ class ScoreSlipReadsTest < UnitTestCase
     super
     @project = projects(:eol_project)
     @matching = read_on(observations(:minimal_unknown_obs),
-                        images(:in_situ_image), "Date" => "2006-05-11")
+                        Image.create!(user: rolf, when: Time.zone.today),
+                        "Date" => "2006-05-11")
     @differing = read_on(observations(:detailed_unknown_obs),
                          images(:turned_over_image), "Date" => "1999-01-01")
     @csv = Rails.root.join("tmp/score_slip_reads_test_#{Process.pid}.csv").

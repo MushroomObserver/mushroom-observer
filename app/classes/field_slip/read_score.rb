@@ -58,8 +58,12 @@ class FieldSlip
     def score = differences.sum(&:points)
     def matches? = score.zero?
 
-    # Nothing for a person to check: every difference is a safe addition.
-    def settles_itself? = differences.all? { |diff| safe_addition?(diff) }
+    # Nothing for a person to check: every difference is a safe addition,
+    # onto the one Observation the photo belongs to. A photo shared by
+    # several Observations was scored against only the first of them.
+    def settles_itself?
+      sole_observation? && differences.all? { |diff| safe_addition?(diff) }
+    end
 
     # Applies the safe additions and marks the read reviewed, with no
     # reviewer.
@@ -76,6 +80,10 @@ class FieldSlip
     end
 
     private
+
+    def sole_observation?
+      ObservationImage.where(image_id: @extract.image_id).count == 1
+    end
 
     # An ID By onto an Observation holding none, which the save stores as
     # a User link (scoring leaves that on the unsaved copy): the initials

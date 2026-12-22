@@ -122,7 +122,11 @@ class Inat::CitedImportTest < UnitTestCase
 
     assert_equal("1,2,3", import.inat_ids)
     assert_equal(%w[1 2], importer.matching_for(@native))
-    assert_equal(%w[3 2], importer.matching_for(other))
+    assert_equal(%w[3], importer.matching_for(other))
+    assert_equal({ "2" => :seen_too_far_apart_in_time },
+                 importer.rejections_for(other))
+    assert_equal(%w[2], FieldSlipReviewItem.where(observation: other).
+                        pluck(:code))
     assert_requested(:get, "#{API_BASE}/observations",
                      query: hash_including({}), times: 2)
   end
