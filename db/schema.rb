@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_21_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -152,6 +152,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_21_120000) do
     t.bigint "bytes_in_per_day_limit"
     t.text "media_hosts"
     t.datetime "last_alert_poll_at"
+  end
+
+  create_table "field_slip_claims", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.integer "observation_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["observation_id"], name: "index_field_slip_claims_on_observation_id", unique: true
   end
 
   create_table "field_slip_extracts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

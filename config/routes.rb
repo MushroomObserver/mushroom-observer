@@ -756,7 +756,11 @@ MushroomObserver::Application.routes.draw do
     resources :slip_reviews, only: [:index],
                              controller: "projects/slip_reviews" do
       member { post :settle }
-      collection { post :mark_reviewed }
+      collection do
+        post :mark_reviewed
+        post :claim
+        post :release
+      end
     end
     resources :updates, only: [:index],
                         controller: "projects/updates" do

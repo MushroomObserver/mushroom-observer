@@ -2745,6 +2745,13 @@
   field_slip_review_open_read: Review the read
   field_slip_review_settle: Settled
   field_slip_review_mark_reviewed: Mark reviewed
+  field_slip_review_th_claimed: Claimed
+  field_slip_review_claimed_by: "Claimed by [user] until [time]"
+  field_slip_review_claimed_flash: "[user] has claimed Observation [id] until [time]."
+  field_slip_review_release: Release
+  field_slip_review_back: Back to Slip Review
+  field_slip_review_save_and_next: Save and next
+  field_slip_review_none_left: No unclaimed reads are left to review.
   field_slip_review_scan_in_use: The slip is in another Occurrence, and this Observation is not an iNat import copy.
   field_slip_review_scan_occurrence_full: The slip's Occurrence is full.
   field_slip_review_scan_closed_project: The slip's Project is closed to this Observation.

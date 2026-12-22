@@ -35,6 +35,7 @@ module Images
       return render_status unless @extract&.complete?
       return unless extract_or_redirect!
 
+      review_context.claim!
       render_edit_view
     end
 
@@ -53,8 +54,9 @@ module Images
       return rerender_for_name_approval(outcome) if outcome.needs_approval?
 
       @extract.mark_reviewed!(@user)
+      FieldSlipClaim.release(observation_id: @observation.id, user: @user)
       flash_extract_saved(outcome)
-      redirect_to(permanent_observation_path(@observation.id))
+      redirect_after_save
     end
 
     private
@@ -68,9 +70,43 @@ module Images
                          **render_opts)
       render(Views::Controllers::Images::FieldSlipExtracts::Edit.new(
                extract: @extract, observation: @observation, user: @user,
-               name_feedback: name_feedback, given_name: given_name
+               name_feedback: name_feedback, given_name: given_name,
+               context: review_context
              ),
              status: status, **render_opts)
+    end
+
+    def review_context
+      @review_context ||= FieldSlip::ReviewContext.for(
+        user: @user, observation: @observation,
+        project_id: params[:review], page: params[:page]
+      )
+    end
+
+    def redirect_after_save
+      if params[:next].present? && review_context.from_list?
+        redirect_to_next_read
+      else
+        redirect_to(permanent_observation_path(@observation.id))
+      end
+    end
+
+    def redirect_to_next_read
+      project = review_context.project
+      read = Project::SlipReview.new(project).
+             claim_next_read(user: @user, except_image_id: @image.id)
+      return redirect_to(listed_read_path(read.image_id)) if read
+
+      flash_notice(:field_slip_review_none_left.t)
+      redirect_to(project_slip_reviews_path(project.id,
+                                            page: review_context.page))
+    end
+
+    # The review page of `image_id`, still on the Slip Review list.
+    def listed_read_path(image_id)
+      edit_image_field_slip_extract_path(
+        image_id, review: review_context.project.id, page: review_context.page
+      )
     end
 
     # No return value: a `before_action` halts the chain when it

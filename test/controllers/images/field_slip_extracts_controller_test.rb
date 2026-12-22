@@ -29,6 +29,16 @@ module Images
       make_admin
     end
 
+    def another_unreviewed_read
+      obs = observations(:detailed_unknown_obs)
+      @project.observations << obs
+      image = Image.create!(user: rolf, when: Time.zone.today)
+      obs.images << image
+      FieldSlipExtract.create!(image: image, user: rolf, provider: "gemini",
+                               model: "test", status: "complete")
+      [obs, image]
+    end
+
     def join_project_as_admin(user)
       @project.observations << @obs unless @project.observations.include?(@obs)
       login(user.login)
@@ -217,6 +227,116 @@ module Images
     end
 
     # ---------- update ----------
+
+    # ---------- opened from the Slip Review list ----------
+
+    def test_edit_from_the_list_claims_the_read
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id, review: @project.id, page: 2 })
+
+      assert_equal(rolf, FieldSlipClaim.holder(@obs.id).user)
+      assert_select("a[href=?]",
+                    project_slip_reviews_path(@project.id, page: 2),
+                    text: :field_slip_review_back.l)
+      assert_select("input[name='review'][value=?]", @project.id.to_s)
+      assert_select("button[name='next']",
+                    text: :field_slip_review_save_and_next.l)
+      assert_select("form[action=?]",
+                    release_project_slip_reviews_path(
+                      @project.id, observation_id: @obs.id, page: 2
+                    ))
+    end
+
+    # From the image page there is no list to go on to.
+    def test_edit_from_elsewhere_offers_no_next_and_claims_nothing
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+      assert_select("button[name='next']", count: 0)
+      assert_select("a", text: :field_slip_review_back.l, count: 0)
+    end
+
+    # A user's claim made on the list can be let go from the image page.
+    def test_edit_from_elsewhere_offers_release_of_the_users_claim
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_select("form[action=?]",
+                    release_project_slip_reviews_path(@project.id,
+                                                      observation_id: @obs.id))
+    end
+
+    def test_edit_warns_about_someone_elses_claim
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      FieldSlipClaim.take(observation_id: @obs.id, user: dick)
+
+      get(:edit, params: { image_id: @image.id, review: @project.id })
+
+      assert_equal(dick, FieldSlipClaim.holder(@obs.id).user)
+      assert_select(".alert-warning", text: /\AClaimed by dick until/)
+      assert_select("button[name='next']")
+    end
+
+    def test_edit_ignores_a_list_the_user_cannot_admin
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id,
+                           review: projects(:bolete_project).id })
+
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+      assert_select("button[name='next']", count: 0)
+    end
+
+    def test_update_lets_go_of_the_users_claim
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
+
+      put(:update, params: { image_id: @image.id,
+                             use: { "Collector" => "1" },
+                             value: { "Collector" => "A" } })
+
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+      assert_redirected_to(permanent_observation_path(@obs.id))
+    end
+
+    def test_save_and_next_opens_the_next_unclaimed_read
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      next_obs, next_image = another_unreviewed_read
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             page: 2, next: "1",
+                             use: { "Collector" => "1" },
+                             value: { "Collector" => "A" } })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(
+                             next_image.id, review: @project.id, page: 2
+                           ))
+      assert_equal(rolf, FieldSlipClaim.holder(next_obs.id).user)
+    end
+
+    def test_save_and_next_with_nothing_left_returns_to_the_list
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             next: "1", use: { "Collector" => "1" },
+                             value: { "Collector" => "A" } })
+
+      assert_redirected_to(project_slip_reviews_path(@project.id))
+      assert_flash_success
+    end
 
     def test_update_applies_only_ticked_fields
       record_extract(fields: { "Collector" => "Scott Shapiro",

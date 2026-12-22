@@ -42,7 +42,9 @@ module Projects
       assert_select("#slip_review form[action=?]",
                     image_field_slip_extract_path(failed.image_id))
       assert_select("#slip_review a[href=?]",
-                    edit_image_field_slip_extract_path(read.image_id))
+                    edit_image_field_slip_extract_path(
+                      read.image_id, review: @project.id, page: 1
+                    ))
       assert_select("#slip_review form[action=?]",
                     mark_reviewed_project_slip_reviews_path(
                       @project.id, image_id: read.image_id, page: 1
@@ -150,6 +152,97 @@ module Projects
                                      image_id: image.id })
 
       assert_not(read.reload.reviewed?)
+    end
+
+    # ---------- claims ----------
+
+    def test_the_claimed_box_shows_who_holds_each_row
+      add_read(@read_image, "complete")
+      login("dick")
+
+      get(:index, params: { project_id: @project.id })
+      assert_select("#slip_review form[action=?] input[type=checkbox]" \
+                    "[name='slip_review_claim[claimed]']",
+                    claim_project_slip_reviews_path(@project.id))
+      assert_select("#slip_review input[type=checkbox][checked]", count: 0)
+
+      FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
+      get(:index, params: { project_id: @project.id })
+      assert_select("#slip_review form[action=?] " \
+                    "input[type=checkbox][checked]",
+                    release_project_slip_reviews_path(@project.id))
+      assert_select("#slip_review input[type=checkbox][disabled]", count: 0)
+
+      FieldSlipClaim.where(observation_id: @obs.id).
+        update_all(user_id: users(:rolf).id)
+      get(:index, params: { project_id: @project.id })
+      assert_select("#slip_review input[type=checkbox][checked][disabled]")
+      assert_select("#slip_review small", text: /\AClaimed by rolf until/)
+    end
+
+    def test_claim
+      login("dick")
+
+      post(:claim, params: { project_id: @project.id,
+                             observation_id: @obs.id, page: 2 })
+
+      assert_redirected_to(project_slip_reviews_path(@project.id, page: 2))
+      assert_equal(users(:dick), FieldSlipClaim.holder(@obs.id).user)
+    end
+
+    def test_claim_refused_while_someone_else_holds_it
+      FieldSlipClaim.take(observation_id: @obs.id, user: users(:rolf))
+      login("dick")
+
+      post(:claim, params: { project_id: @project.id, observation_id: @obs.id })
+
+      assert_flash_warning
+      assert_equal(users(:rolf), FieldSlipClaim.holder(@obs.id).user)
+    end
+
+    def test_claim_ignores_an_observation_off_the_project
+      login("dick")
+
+      post(:claim, params: {
+             project_id: @project.id,
+             observation_id: observations(:minimal_unknown_obs).id
+           })
+
+      assert_equal(0, FieldSlipClaim.count)
+    end
+
+    def test_release
+      FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
+      login("dick")
+
+      post(:release, params: { project_id: @project.id,
+                               observation_id: @obs.id })
+
+      assert_redirected_to(project_slip_reviews_path(@project.id))
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+    end
+
+    def test_settle_refused_while_someone_else_holds_the_row
+      item = add_item("citation", "395041744", "not_a_fungus")
+      FieldSlipClaim.take(observation_id: @obs.id, user: users(:rolf))
+      login("dick")
+
+      post(:settle, params: { project_id: @project.id, id: item.id })
+
+      assert_flash_warning
+      assert_nil(item.reload.settled_at)
+    end
+
+    def test_mark_reviewed_lets_go_of_the_users_claim
+      read = add_read(@read_image, "complete")
+      FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
+      login("dick")
+
+      post(:mark_reviewed, params: { project_id: @project.id,
+                                     image_id: read.image_id })
+
+      assert(read.reload.reviewed?)
+      assert_nil(FieldSlipClaim.holder(@obs.id))
     end
 
     private

@@ -17,6 +17,8 @@ module Views::Controllers::Projects::SlipReviews
     prop :user, ::User
     prop :counts, _Hash(Symbol, Integer)
     prop :rows, _Array(Row)
+    # Live claims on the rows' Observations, by Observation id.
+    prop :claims, _Hash(Integer, ::FieldSlipClaim), default: -> { {} }
     prop :pagination_data, ::PaginationData
     prop :page, Integer
 
@@ -59,6 +61,16 @@ module Views::Controllers::Projects::SlipReviews
       table.column(:field_slip_review_th_code.l) { |row| code(row) }
       table.column(:field_slip_review_th_problem.l) { |row| problem(row) }
       table.column(:field_slip_review_th_actions.l) { |row| actions(row) }
+      table.column(:field_slip_review_th_claimed.l) { |row| claim_box(row) }
+    end
+
+    def claim_box(row)
+      id = row.observation&.id
+      return unless id
+
+      render(ClaimForm.new(project: @project, user: @user, observation_id: id,
+                           claim: @claims[id], page: @page,
+                           row_key: "#{row.kind}_#{row.record.id}"))
     end
 
     def kind_label(row) = :"field_slip_review_kind_#{row.kind}".l
@@ -146,7 +158,9 @@ module Views::Controllers::Projects::SlipReviews
 
     def read_button(image_id)
       Button(type: :get, name: :field_slip_review_open_read.l,
-             target: edit_image_field_slip_extract_path(image_id))
+             target: edit_image_field_slip_extract_path(
+               image_id, review: @project.id, page: @page
+             ))
     end
 
     def rescan_button(read)

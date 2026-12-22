@@ -19,6 +19,10 @@ module Views::Controllers::Images::FieldSlipExtracts
     # rendered outside the form, the choice is dropped on submit.
     prop :name_feedback, _Nilable(Hash), default: nil
 
+    # Set when the page was opened from a Slip Review list, which adds
+    # "Save and next" and carries the list's Project and page along.
+    prop :context, _Nilable(::FieldSlip::ReviewContext), default: nil
+
     # The review IS Superform's model object, so it goes to `super`
     # rather than a separate prop -- `model` reaches it everywhere below.
     def initialize(image:, extract:, review:, approved_name: nil, **attrs)
@@ -31,7 +35,7 @@ module Views::Controllers::Images::FieldSlipExtracts
         render_table
         render_location_section
         render_name_section
-        submit(:field_slip_extract_save.l)
+        render_submits
       end
     end
 
@@ -43,6 +47,16 @@ module Views::Controllers::Images::FieldSlipExtracts
     end
 
     private
+
+    def render_submits
+      submit(:field_slip_extract_save.l)
+      return unless @context&.from_list?
+
+      hidden_field("review", value: @context.project.id)
+      hidden_field("page", value: @context.page) if @context.page
+      whitespace
+      submit(:field_slip_review_save_and_next.l, name: "next")
+    end
 
     def render_table
       return render_no_data_message if model.rows_to_show.empty?
