@@ -13,6 +13,10 @@ module Views::Controllers::Projects::SlipReviews
                    unreviewed_read: :field_slip_review_unreviewed_reads }.
                  freeze
 
+    # Bootstrap's narrow-screen table stops cells wrapping, which turns
+    # each row into one long line to scroll along.
+    WRAP = { class: "text-wrap" }.freeze
+
     prop :project, ::Project
     prop :user, ::User
     prop :counts, _Hash(Symbol, Integer)
@@ -49,8 +53,10 @@ module Views::Controllers::Projects::SlipReviews
 
     def render_table
       Table(@rows, variant: :striped, id: "slip_review") do |t|
-        t.column(:field_slip_review_th_type.l) { |row| plain(kind_label(row)) }
-        t.column(:field_slip_review_th_observation.l) do |row|
+        t.column(:field_slip_review_th_type.l, **WRAP) do |row|
+          plain(kind_label(row))
+        end
+        t.column(:field_slip_review_th_observation.l, **WRAP) do |row|
           observation_links(observations(row))
         end
         detail_columns(t)
@@ -58,9 +64,13 @@ module Views::Controllers::Projects::SlipReviews
     end
 
     def detail_columns(table)
-      table.column(:field_slip_review_th_code.l) { |row| code(row) }
-      table.column(:field_slip_review_th_problem.l) { |row| problem(row) }
-      table.column(:field_slip_review_th_actions.l) { |row| actions(row) }
+      table.column(:field_slip_review_th_code.l, **WRAP) { |row| code(row) }
+      table.column(:field_slip_review_th_problem.l, **WRAP) do |row|
+        problem(row)
+      end
+      table.column(:field_slip_review_th_actions.l, **WRAP) do |row|
+        div(class: "d-flex flex-wrap gap-2") { actions(row) }
+      end
       table.column(:field_slip_review_th_claimed.l) { |row| claim_box(row) }
     end
 
@@ -112,21 +122,16 @@ module Views::Controllers::Projects::SlipReviews
 
     def failed_read_actions(read)
       rescan_button(read)
-      whitespace
       mark_reviewed_button(read)
     end
 
     def unreviewed_read_actions(read)
       read_button(read.image_id)
-      whitespace
       mark_reviewed_button(read)
     end
 
     def item_actions(item)
-      if item.image_id
-        read_button(item.image_id)
-        whitespace
-      end
+      read_button(item.image_id) if item.image_id
       settle_button(item)
     end
 
