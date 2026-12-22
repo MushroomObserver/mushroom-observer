@@ -190,6 +190,23 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
                  "The author should come from the known record")
   end
 
+  # MO writes "subg."; IF writes "subgen.".
+  def test_subgenus_matches_index_fungorum_spelling
+    stub_if_name_search("Rhizopogon subgen. Villosuli",
+                        "name_search_rhizopogon_subgen_villosuli")
+    stub_if_name_by_key(700_859, "name_by_key_rhizopogon_subgen_villosuli")
+    name = create_name("Rhizopogon subg. Villosuli")
+    assert_equal("Subgenus", name.rank, "Fixture should parse as a subgenus")
+
+    result = complete(name)
+    name.reload
+
+    assert_equal(:filled, result.outcome, "The subgenus should be filled")
+    assert_equal(700_859, name.icn_id, "Wrong icn_id")
+    assert_equal("(A.H. Sm.) Grubisha & Trappe", name.author,
+                 "Wrong author")
+  end
+
   def test_icn_id_of_another_name_is_not_found
     stub_if_name_by_key(161_267, "name_by_key_amanita_muscaria")
     name = names(:amanita_boudieri)

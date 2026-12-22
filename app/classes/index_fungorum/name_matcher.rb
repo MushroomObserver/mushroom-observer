@@ -23,6 +23,11 @@ class IndexFungorum::NameMatcher
       !name.author.to_s.match?(/\bsensu\b/i)
   end
 
+  # IF abbreviates subgenus as "subgen." where MO writes "subg.".
+  def self.index_fungorum_spelling(text_name)
+    text_name.sub(" subg. ", " subgen. ")
+  end
+
   def self.same_author?(one, other)
     normalize_author(one) == normalize_author(other)
   end
@@ -57,14 +62,18 @@ class IndexFungorum::NameMatcher
     choice && found(@client.name_by_key(choice.record_number) || choice)
   end
 
+  def text_name
+    @text_name ||= self.class.index_fungorum_spelling(@name.text_name)
+  end
+
   def record_by_icn_id
     record = @client.name_by_key(@name.icn_id)
-    record if record&.text_name == @name.text_name
+    record if record&.text_name == text_name
   end
 
   def exact_matches
-    @client.name_search(@name.text_name).
-      select { |rec| rec.text_name == @name.text_name }
+    @client.name_search(text_name).
+      select { |rec| rec.text_name == text_name }
   end
 
   def choose(matches)
