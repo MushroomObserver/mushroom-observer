@@ -134,9 +134,8 @@ module Views::Controllers::Images::FieldSlipExtracts
       end
     end
 
-    # Every row ticks by default (see `FieldSlipReview::Row#default_use?`
-    # for why), so a disagreement is marked here rather than signalled by
-    # an empty box.
+    # A disagreement still ticks (see `FieldSlipReview::Row#default_use?`),
+    # so it is marked here rather than signalled by an empty box.
     def render_current_cell(row)
       current = row.current.to_s
       if current.blank?
@@ -235,6 +234,7 @@ module Views::Controllers::Images::FieldSlipExtracts
       Panel(id: "field_slip_extract_name") do |p|
         p.with_body do
           render_name_field(row)
+          render_name_proposed_note
           render_name_feedback if @name_feedback.present?
           render_name_use(row)
           render_vote_field
@@ -263,12 +263,20 @@ module Views::Controllers::Images::FieldSlipExtracts
                           help: :field_slip_extract_id_help.l)
     end
 
+    def render_name_proposed_note
+      return unless model.name_proposed
+
+      div { small { plain(:field_slip_extract_name_proposed.l) } }
+    end
+
     # Ticked by default only when the ID already resolves to a name MO
-    # holds. An unrecognized one -- "Lumpy Bracket" -- starts clear, so
-    # creating a Name is always something the reviewer chose to do.
+    # holds and is not proposed yet. An unrecognized one -- "Lumpy
+    # Bracket" -- starts clear, so creating a Name is always something
+    # the reviewer chose to do.
     def render_name_use(row)
-      checkbox_field("use[#{row.field}]", checked: model.name_known,
-                                          label: :field_slip_extract_propose.l)
+      checkbox_field("use[#{row.field}]",
+                     checked: model.name_known && !model.name_proposed,
+                     label: :field_slip_extract_propose.l)
     end
 
     # "Promising" -- a slip's ID is the collector's determination, worth

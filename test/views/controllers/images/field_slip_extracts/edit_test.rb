@@ -135,13 +135,28 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_includes(html, "Someone Else")
     end
 
-    def test_agreeing_row_is_not_marked_as_a_conflict
+    # Saving a value the Observation already holds changes nothing, so it
+    # starts clear.
+    def test_agreeing_row_is_not_marked_and_starts_clear
       @obs.update!(collector: "Scott Shapiro")
 
       html = render_page(fields: { "Collector" => "Scott Shapiro" })
 
-      assert_html(html, "input[name='use[Collector]'][checked]")
+      assert_html(html, "input[name='use[Collector]']")
+      assert_no_html(html, "input[name='use[Collector]'][checked]")
       assert_no_html(html, ".field-slip-extract-conflict")
+    end
+
+    def test_an_id_already_proposed_says_so_and_starts_clear
+      name = names(:coprinus_comatus)
+      Naming.create!(observation: @obs, name: name, user: @obs.user)
+
+      html = render_page(fields: { "ID" => name.text_name })
+
+      assert_html(html, "#field_slip_extract_name small",
+                  text: :field_slip_extract_name_proposed.l)
+      assert_html(html, "input[name='use[ID]']")
+      assert_no_html(html, "input[name='use[ID]'][checked]")
     end
 
     def test_empty_current_value_ticks_by_default
