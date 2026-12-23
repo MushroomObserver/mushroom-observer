@@ -13,7 +13,7 @@ class IndexFungorum::Protologue
   MARKER = "(**Protologue**)"
   # matches what MO's Textile renderer treats as a link,
   # finds bare URLs and the URL half of "text":url
-  URL = %r{[a-z]+://[^\s<>"]+}i
+  URL = %r{\b[a-z]{2,10}://[^\s<>"]+}i
 
   def initialize(record:, mycobank:, citation:)
     @record = record
@@ -59,7 +59,12 @@ class IndexFungorum::Protologue
   end
 
   def links_in(text)
-    text.to_s.scan(URL).map { |url| url.sub(%r{[^\w/]+\z}, "") }
+    text.to_s.scan(URL).map { |url| strip_trailing_punctuation(url) }
+  end
+
+  # Anchored at the start of the reversed link, so it runs once.
+  def strip_trailing_punctuation(url)
+    url.reverse.sub(%r{\A[^\w/]+}, "").reverse
   end
 
   # Keeps the existing lines' links.

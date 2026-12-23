@@ -79,6 +79,15 @@ class IndexFungorum::ProtologueTest < UnitTestCase
                  "A protologue line for another work should come second")
   end
 
+  def test_long_runs_in_references_stay_fast
+    refs = "#{"a" * 100_000} https://example.org/p#{"." * 100_000}"
+
+    merged = Timeout.timeout(2) { protologue.merge(refs) }
+
+    assert(merged.start_with?(protologue.reference),
+           "Long runs of letters or punctuation should merge quickly")
+  end
+
   def test_merge_is_unchanged_once_present
     refs = protologue.merge("Other ref")
 
