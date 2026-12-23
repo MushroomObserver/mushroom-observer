@@ -98,13 +98,22 @@ class IndexFungorum::NameCompleter
   end
 
   def apply_classification
-    target = classification_target
-    return nil if target.nil? || target.classification.present?
+    return nil unless (target = classification_target)
+
+    if target.classification.present?
+      create_classification_names(target.classification)
+      return nil
+    end
     return nil unless (str = classification_for(target.rank))
 
     # A genus passes its classification down to its subtaxa.
     target.change_classification(str)
+    create_classification_names(str)
     str
+  end
+
+  def create_classification_names(classification)
+    IndexFungorum::ClassificationNames.new(classification).create_missing
   end
 
   def classification_target

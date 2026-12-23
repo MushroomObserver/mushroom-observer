@@ -42,16 +42,39 @@ class NameCompletionJobTest < ActiveJob::TestCase
     end
   end
 
-  def test_filled_name_sends_no_email
+  def test_filled_name_sends_no_ambiguity_email
     stub_if_amanita_muscaria
     name = new_name("Amanita muscaria")
     name.skip_notify = true
     name.save!
 
-    assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
       NameCompletionJob.perform_now(name.id)
     end
+    unclear = ActionMailer::Base.deliveries.select do |mail|
+      mail.subject.include?("Index Fungorum match unclear")
+    end
+
+    assert_empty(unclear, "A filled Name should send no ambiguity email")
     assert_not_nil(name.reload.icn_id, "The Name should be filled")
+  end
+
+  # Fixtures lack Agaricomycetes and Amanitaceae.
+  def test_new_classification_names_email_the_webmaster
+    stub_if_amanita_muscaria
+    name = new_name("Amanita muscaria")
+    name.skip_notify = true
+    name.save!
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      NameCompletionJob.perform_now(name.id)
+    end
+    subjects = ActionMailer::Base.deliveries.map(&:subject)
+
+    %w[Agaricomycetes Amanitaceae].each do |text_name|
+      assert(subjects.any? { |subject| subject.include?(text_name) },
+             "The webmaster should hear that #{text_name} was created")
+    end
   end
 
   def test_ambiguous_name_emails_the_webmaster

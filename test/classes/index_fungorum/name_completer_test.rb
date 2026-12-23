@@ -136,6 +136,19 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
                  "A blank author should still be filled")
   end
 
+  def test_existing_genus_classification_gets_missing_names
+    stub_if_amanita_muscaria
+    genus = names(:amanita)
+    genus.update_column(:classification,
+                        "Kingdom: _Fungi_\r\nSuborder: _Zzyxineae_")
+    name = create_name("Amanita muscaria")
+
+    complete(name)
+
+    assert(Name.exists?(text_name: "Zzyxineae", rank: "Suborder"),
+           "A rank in the genus's classification should get a Name")
+  end
+
   def test_existing_genus_classification_is_kept
     stub_if_amanita_muscaria
     genus = names(:amanita)
