@@ -18,6 +18,26 @@ class Mycobank::RecordTest < UnitTestCase
     assert_equal("Amanita muscaria", record.text_name, "Wrong name")
   end
 
+  def test_synonymy
+    record = Mycobank::Record.new(
+      "mycobankNr" => 186_238,
+      "synonymy" => {
+        "currentName" => { "mycobankNr" => 843_211,
+                           "yearOfEffectivePublication" => "2022" },
+        "basionym" => { "mycobankNr" => 186_238 },
+        "obligateSynonyms" => [{ "mycobankNr" => 100_185 }],
+        "taxonSynonyms" => [{ "mycobankNr" => 101_484,
+                              "secondLevel" => [{ "mycobankNr" => 450_473 }] }]
+      }
+    )
+
+    assert_equal(843_211, record.current_name_nr, "Wrong current name")
+    assert_equal({ 843_211 => "2022", 100_185 => nil, 101_484 => nil,
+                   450_473 => nil },
+                 record.synonyms,
+                 "Synonyms should list every linked name but this one")
+  end
+
   def test_classification_uses_stated_ranks
     lines = records.first.classification_lines.to_h
 

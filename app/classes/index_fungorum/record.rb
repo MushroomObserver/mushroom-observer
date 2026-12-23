@@ -49,13 +49,17 @@ class IndexFungorum::Record
       record_number
   end
 
+  # IF's "year of publication", not "year on publication".
+  def year
+    field("YEAR_x0020_OF_x0020_PUBLICATION")
+  end
+
   # MO's citation form, e.g.
   #   "Encycl. Méth. Bot. (Paris) 1(1): 111":https://... (1783)
   # The link, when IF has one, goes to the protologue.
   def citation
     return nil unless (publication = publication_reference)
 
-    year = field("YEAR_x0020_OF_x0020_PUBLICATION")
     url = protologue_url
     publication = "\"#{publication}\":#{url}" if url
     if year

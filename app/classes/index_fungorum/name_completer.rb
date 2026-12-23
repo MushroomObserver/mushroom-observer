@@ -4,6 +4,7 @@
 # Fungorum record, and its classification from MycoBank when
 # MB has the same record, else from Index Fungorum.
 # Does not replace existing value.
+# Deprecate it or its MO synonyms as MB's synonymy says.
 #
 #   result = IndexFungorum::NameCompleter.new(name).complete
 #   result.outcome    # => :filled, :unchanged, :not_found, :ambiguous,
@@ -73,7 +74,8 @@ class IndexFungorum::NameCompleter
     return failed if saving && !save_changes
 
     classified = apply_classification.present?
-    if saving || classified
+    resolved = resolve_synonyms.any?
+    if saving || classified || resolved
       result(outcome: :filled)
     else
       result(outcome: :unchanged)
@@ -135,22 +137,31 @@ class IndexFungorum::NameCompleter
   end
 
   def classification_lines
-    mycobank_classification_lines.presence || @record.classification_lines
+    mycobank_record&.classification_lines.presence ||
+      @record.classification_lines
   end
 
-  def mycobank_classification_lines
-    return [] unless @mycobank.configured?
+  def resolve_synonyms
+    IndexFungorum::SynonymResolver.new(
+      name: @name, record: @record, mycobank: mycobank_record,
+      client: @client
+    ).resolve
+  end
 
-    match = @mycobank.name_search(@record.text_name).
-            # MB number = IF record number (= registration #)
-            find { |rec| rec.mycobank_nr == @record.record_number }
-    if match
-      match.classification_lines
-    else
-      []
-    end
+  def mycobank_record
+    return @mycobank_record if defined?(@mycobank_record)
+
+    @mycobank_record = find_mycobank_record
+  end
+
+  def find_mycobank_record
+    return nil unless @mycobank.configured?
+
+    @mycobank.name_search(@record.text_name).
+      # MB number = IF record number (= registration #)
+      find { |rec| rec.mycobank_nr == @record.record_number }
   rescue Mycobank::Error => e
     Rails.logger.warn("MycoBank lookup failed: #{e.message}")
-    []
+    nil
   end
 end

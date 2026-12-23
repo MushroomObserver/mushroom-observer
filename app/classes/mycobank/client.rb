@@ -53,7 +53,9 @@ class Mycobank::Client
        # Sorted by name, so records with only the searched name come before
        # longer names that share it as a prefix.
        %w[sortBy name], ["pageSize", SEARCH_LIMIT],
-       %w[include mycobankNr], %w[include classification]]
+       %w[include mycobankNr], %w[include classification],
+       %w[include synonymy], %w[include bibliographyinfo],
+       %w[include yearOfEffectivePublication]]
     )
   end
 

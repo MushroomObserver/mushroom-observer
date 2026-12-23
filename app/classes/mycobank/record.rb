@@ -42,6 +42,31 @@ class Mycobank::Record
     @data["name"]&.squish
   end
 
+  def year
+    @data["yearOfEffectivePublication"].presence
+  end
+
+  # The full reference to the work holding the protologue.
+  def bibliography
+    Array(@data["bibliographyinfo"]).first&.dig("name")&.squish.presence
+  end
+
+  # The MycoBank number of the name MB accepts for this one.
+  def current_name_nr
+    synonymy.dig("currentName", "mycobankNr")
+  end
+
+  # {mycobank_nr => year} for the names MB links to this one.
+  # MB gives no usable name for them.
+  def synonyms
+    synonym_entries.filter_map do |entry|
+      number = entry["mycobankNr"]
+      next if number.nil? || number == mycobank_nr
+
+      [number, entry["yearOfEffectivePublication"].presence]
+    end.to_h
+  end
+
   # [[rank, name], ...], one name per rank, leaving out ranks MO lacks
   # and anything MO would not accept at that rank.
   def classification_lines
@@ -50,5 +75,19 @@ class Mycobank::Record
       name = entry["name"]&.squish
       [rank, name] if rank && IndexFungorum::Record.classifiable?(rank, name)
     end.uniq(&:first)
+  end
+
+  private
+
+  def synonymy
+    @data["synonymy"] || {}
+  end
+
+  # Its current name, basionym, and synonyms.
+  def synonym_entries
+    second = Array(synonymy["taxonSynonyms"]).
+             flat_map { |entry| [entry, *Array(entry["secondLevel"])] }
+    [synonymy["currentName"], synonymy["basionym"],
+     *Array(synonymy["obligateSynonyms"]), *second].compact
   end
 end
