@@ -56,7 +56,7 @@ class Mycobank::Record
   # The title between the year and the volume, e.g.
   # "Encyclopédie Méthodique, Botanique".
   def bibliography_journal
-    bibliography&.[](/\b\d{4}\.\s{1,5}(.{1,300}?)\.\s{1,5}[\dIVXL(]/, 1)
+    bibliography&.[](/\b\d{4}\.\s+(.+?)\.\s+[\dIVXL(]/, 1)
   end
 
   # [[rank, name], ...], one name per rank, leaving out ranks MO lacks

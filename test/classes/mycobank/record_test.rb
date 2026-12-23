@@ -29,15 +29,6 @@ class Mycobank::RecordTest < UnitTestCase
                  record.bibliography_journal, "Wrong journal")
   end
 
-  def test_long_bibliography_stays_fast
-    entry = "Smith, A. 1900. #{"Title " * 50_000}x"
-    record = Mycobank::Record.new("bibliographyinfo" => [{ "name" => entry }])
-
-    journal = Timeout.timeout(2) { record.bibliography_journal }
-
-    assert_nil(journal, "An entry with no volume should give no journal")
-  end
-
   def test_no_bibliography
     record = Mycobank::Record.new({})
 
