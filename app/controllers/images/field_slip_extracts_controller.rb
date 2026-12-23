@@ -200,24 +200,30 @@ module Images
 
     # The join decision at slip-attach time ran against the
     # observation's PRE-review data -- the create form's default date
-    # and leftover locality. The review applies the slip's real date
-    # and locality: exactly the fields the decision used, so
-    # re-evaluate in BOTH directions. An observation now satisfying
-    # the constraints joins the slip's project (and a slip that went
-    # spare re-claims it); one now violating them leaves, together
-    # with the slip -- the slip and its observations are in the
-    # project together or not at all (#4932 invariant 2).
+    # and leftover locality. The review applies the slip's date and
+    # locality, so an observation now satisfying the constraints joins
+    # the slip's project (and a slip that went spare re-claims it).
+    # One now violating them stays where it is, with its slip and
+    # occurrence: a violation means its location or date wants
+    # correcting, which the warning asks for.
     def reconcile_slip_project
       @observation.reload
       slip = @observation.field_slip
       project = slip&.event_project
       return unless project
 
-      if project.violates_constraints?(@observation)
-        leave_slip_project(slip, project)
-      else
-        rejoin_slip_project(slip, project)
-      end
+      kinds = project.violation_kinds_for(@observation)
+      return rejoin_slip_project(slip, project) if kinds.empty?
+
+      flash_warning(:field_slip_extract_violation.t(
+                      title: project.title, code: slip.code,
+                      problems: violation_labels(kinds)
+                    ))
+    end
+
+    def violation_labels(kinds)
+      kinds.map { |kind| :"form_observations_projects_kind_#{kind}".l }.
+        join("; ")
     end
 
     def rejoin_slip_project(slip, project)
@@ -230,44 +236,6 @@ module Images
                      ))
       end
       slip.update!(project: project) unless slip.project
-    end
-
-    # A violation with siblings in the occurrence is a data conflict
-    # only a person can resolve -- the slip is legitimately claimed by
-    # another observation there -- so the saved values stay, and this
-    # observation leaves the occurrence and the project. With no
-    # siblings the slip simply goes spare along with its observation
-    # (`Project#remove_observation` releases the slip; a never-joined
-    # observation just needs the slip stripped directly).
-    def leave_slip_project(slip, project)
-      occurrence = @observation.occurrence
-      if occurrence&.observations&.many?
-        detach_from_occurrence(occurrence)
-        key = :field_slip_extract_conflict
-      else
-        release_spare_slip(slip)
-        key = :field_slip_project_constraint_violation
-      end
-      project.remove_observation(@observation)
-      flash_warning(key.t(code: slip.code, title: project.title))
-    end
-
-    def release_spare_slip(slip)
-      slip.reload.update!(project: nil) if slip.reload.project
-    end
-
-    # Primary is handed to a sibling first: the occurrence's
-    # primary-must-belong validation would otherwise reject the update.
-    def detach_from_occurrence(occurrence)
-      if occurrence.primary_observation_id == @observation.id
-        sibling = occurrence.observations.where.not(id: @observation.id).
-                  first
-        occurrence.update!(primary_observation_id: sibling.id)
-      end
-      @observation.update!(occurrence: nil)
-      occurrence.reload
-      occurrence.recompute_has_specimen!
-      occurrence.recalculate_consensus!(@user)
     end
 
     def flash_extract_saved(outcome)
@@ -288,10 +256,17 @@ module Images
     end
 
     def apply_chosen_fields
-      FieldSlip::Extractor::Applier.new(
+      applier = FieldSlip::Extractor::Applier.new(
         observation: @observation, chosen: chosen_fields, user: @user,
         template: @extract.template, inat_code: params[:inat] == "1"
-      ).apply
+      ).keeping_location
+      applier.apply
+      return unless applier.unrecognized_place
+
+      flash_warning(:field_slip_extract_place_kept.t(
+                      place: applier.unrecognized_place,
+                      location: @observation.where
+                    ))
     end
 
     # A ticked code row attaches the slip -- the manual path for what

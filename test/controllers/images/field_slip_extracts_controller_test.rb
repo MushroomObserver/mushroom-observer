@@ -29,6 +29,19 @@ module Images
       make_admin
     end
 
+    # A project bounded by Albion, the observation's user a member, and
+    # the observation on a slip of the project.
+    def located_slip_project(code)
+      project = projects(:open_membership_project)
+      project.update!(location: locations(:albion))
+      project.join(@obs.user)
+      @obs.update!(occurrence: nil)
+      slip = FieldSlip.find_or_create_by_code(code, @obs.user)
+      @obs.field_slip = slip
+      @obs.save!
+      [project, slip]
+    end
+
     def another_unreviewed_read
       obs = observations(:detailed_unknown_obs)
       @project.observations << obs
@@ -748,16 +761,15 @@ module Images
                              value: { "Collector" => "A. W. Wilson" } })
 
       assert_not_includes(project.observations.reload, @obs.reload)
-      assert_nil(slip.reload.project,
-                 "the slip goes spare along with its observation")
+      assert_equal(project, slip.reload.project,
+                   "the slip keeps its project")
       assert_flash_warning
     end
 
-    # The other reconcile direction: an observation that joined the
-    # project on pre-review data and violates it once the real values
-    # land leaves the project -- and the slip leaves with it (#4932
-    # invariant 2).
-    def test_update_removes_obs_and_slip_when_review_data_violates
+    # An observation that joined the project on pre-review data and
+    # violates it once the reviewed values land stays in it, with its
+    # slip: the warning asks for its location or date to be fixed.
+    def test_update_keeps_obs_and_slip_when_review_data_violates
       project = projects(:open_membership_project)
       project.join(@obs.user)
       @obs.update!(occurrence: nil)
@@ -778,8 +790,8 @@ module Images
 
       assert_equal(Date.parse("2026-07-01"), @obs.when,
                    "the reviewed values still apply")
-      assert_not_includes(project.observations.reload, @obs)
-      assert_nil(slip.reload.project)
+      assert_includes(project.observations.reload, @obs)
+      assert_equal(project, slip.reload.project)
       assert_equal(slip, @obs.field_slip, "the slip stays attached")
       assert_flash_warning
     end
@@ -810,11 +822,9 @@ module Images
                    "the slip re-claims the prefix's project")
     end
 
-    # A violation against an occurrence with siblings is a data
-    # conflict only a person can sort: the values stay, but this
-    # observation leaves the occurrence and the project -- the slip is
-    # legitimately claimed by the sibling.
-    def test_update_detaches_from_a_shared_occurrence_on_violation
+    # A violation in an occurrence with siblings leaves the
+    # observation in the occurrence and the project.
+    def test_update_keeps_a_shared_occurrence_on_violation
       project = projects(:open_membership_project)
       project.join(@obs.user)
       other = observations(:coprinus_comatus_obs)
@@ -841,12 +851,58 @@ module Images
 
       assert_equal(Date.parse("2026-07-01"), @obs.when,
                    "the reviewed values still apply")
-      assert_nil(@obs.occurrence, "detached from the shared occurrence")
-      assert_not_includes(project.observations.reload, @obs)
-      assert_equal(other.id, occurrence.reload.primary_observation_id,
-                   "primary handed to the sibling")
-      assert_equal(slip, other.reload.field_slip,
-                   "the sibling keeps the slip")
+      assert_equal(occurrence, @obs.occurrence)
+      assert_includes(project.observations.reload, @obs)
+      assert_equal(@obs.id, occurrence.reload.primary_observation_id)
+      assert_equal(slip, @obs.field_slip)
+      assert_flash_warning
+    end
+
+    # A slip locality MO does not know keeps a Location that fits the
+    # slip's project, rather than leaving the observation outside it.
+    def test_update_keeps_a_fitting_location_for_an_unknown_place
+      project, slip = located_slip_project("OPEN-0955")
+      @obs.update!(location: locations(:albion),
+                   where: locations(:albion).name)
+      project.add_observation(@obs)
+      record_extract(fields: { "Location" => "Old Forge Rd." })
+      login_as_site_admin
+
+      put(:update, params: { image_id: @image.id,
+                             use: { "Location" => "1" },
+                             value: { "Location" => "Old Forge Rd." } })
+
+      @obs.reload
+
+      assert_equal(locations(:albion), @obs.location)
+      assert_equal(locations(:albion).name, @obs.where)
+      assert_includes(project.observations.reload, @obs)
+      assert_equal(slip, @obs.field_slip)
+      assert_flash_warning
+    end
+
+    # With no fitting Location of its own, the observation takes one
+    # from its occurrence.
+    def test_update_takes_the_occurrence_location_for_an_unknown_place
+      _, slip = located_slip_project("OPEN-0956")
+      other = observations(:coprinus_comatus_obs)
+      other.update!(occurrence: nil, location: locations(:albion),
+                    where: locations(:albion).name)
+      other.field_slip = slip
+      other.save!
+      @obs.update!(occurrence: nil, location: locations(:burbank),
+                   where: locations(:burbank).name)
+      @obs.field_slip = slip
+      @obs.save!
+      record_extract(fields: { "Location" => "Old Forge Rd." })
+      login_as_site_admin
+
+      put(:update, params: { image_id: @image.id,
+                             use: { "Location" => "1" },
+                             value: { "Location" => "Old Forge Rd." } })
+
+      assert_equal(locations(:albion), @obs.reload.location)
+      assert_equal(slip.reload.occurrence, @obs.occurrence)
       assert_flash_warning
     end
 
