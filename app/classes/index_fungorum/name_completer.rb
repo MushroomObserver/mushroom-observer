@@ -2,8 +2,9 @@
 
 # Fill a Name's blank ICN identifier, author and citation from its Index
 # Fungorum record, and its classification from MycoBank when
-# MB has the same record, else from Index Fungorum.
+# MB has the same record, else from IF.
 # Does not replace existing value.
+# Put its protologue first among its default Description's References.
 #
 #   result = IndexFungorum::NameCompleter.new(name).complete
 #   result.outcome    # => :filled, :unchanged, :not_found, :ambiguous,
@@ -73,7 +74,12 @@ class IndexFungorum::NameCompleter
     return failed if saving && !save_changes
 
     classified = apply_classification.present?
-    result(outcome: saving || classified ? :filled : :unchanged)
+    described = record_protologue.present?
+    if saving || classified || described
+      result(outcome: :filled)
+    else
+      result(outcome: :unchanged)
+    end
   end
 
   def assign_blank_fields
@@ -122,18 +128,31 @@ class IndexFungorum::NameCompleter
   end
 
   def classification_lines
-    mycobank_classification_lines.presence || @record.classification_lines
+    mycobank_record&.classification_lines.presence ||
+      @record.classification_lines
   end
 
-  def mycobank_classification_lines
-    return [] unless @mycobank.configured?
+  def record_protologue
+    protologue = IndexFungorum::Protologue.new(
+      record: @record, mycobank: mycobank_record, citation: @name.citation
+    )
+    IndexFungorum::ProtologueWriter.new(@name, protologue).write
+  end
 
-    match = @mycobank.name_search(@record.text_name).
-            # MB number = IF record number (= registration #)
-            find { |rec| rec.mycobank_nr == @record.record_number }
-    match ? match.classification_lines : []
+  def mycobank_record
+    return @mycobank_record if defined?(@mycobank_record)
+
+    @mycobank_record = find_mycobank_record
+  end
+
+  def find_mycobank_record
+    return nil unless @mycobank.configured?
+
+    @mycobank.name_search(@record.text_name).
+      # MB number = IF record number (= registration #)
+      find { |rec| rec.mycobank_nr == @record.record_number }
   rescue Mycobank::Error => e
     Rails.logger.warn("MycoBank lookup failed: #{e.message}")
-    []
+    nil
   end
 end

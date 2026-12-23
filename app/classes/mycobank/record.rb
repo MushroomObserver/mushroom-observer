@@ -42,6 +42,23 @@ class Mycobank::Record
     @data["name"]&.squish
   end
 
+  # The full reference to the work holding the protologue, e.g.
+  #   Lamarck, J.B.A.P. de. 1783. Encyclopédie Méthodique, Botanique.
+  #   1(1):1-344
+  def bibliography
+    Array(@data["bibliographyinfo"]).first&.dig("name")&.squish.presence
+  end
+
+  def bibliography_year
+    bibliography&.[](/\b(1[5-9]\d\d|20\d\d)\b/, 1)
+  end
+
+  # The title between the year and the volume, e.g.
+  # "Encyclopédie Méthodique, Botanique".
+  def bibliography_journal
+    bibliography&.[](/\b\d{4}\.\s+(.+?)\.\s+[\dIVXL(]/, 1)
+  end
+
   # [[rank, name], ...], one name per rank, leaving out ranks MO lacks
   # and anything MO would not accept at that rank.
   def classification_lines

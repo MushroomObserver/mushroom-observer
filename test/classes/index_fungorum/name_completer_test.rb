@@ -79,6 +79,31 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
                  "The author should still come from Index Fungorum")
   end
 
+  def test_protologue_from_mycobank_goes_in_the_description
+    stub_if_amanita_muscaria
+    stub_mycobank_amanita_muscaria
+    name = create_name("Amanita muscaria")
+
+    complete(name, mycobank: mycobank_client)
+    refs = name.reload.description&.refs.to_s
+
+    assert(refs.start_with?("Lamarck, J.B.A.P. de. 1783. Encyclopédie " \
+                            "Méthodique, Botanique. 1(1):1-344 " \
+                            "#{muscaria_record.protologue_url}"),
+           "The first Reference should be MB's entry with IF's link")
+  end
+
+  def test_protologue_without_mycobank_uses_the_citation
+    stub_if_amanita_muscaria
+    name = create_name("Amanita muscaria")
+
+    complete(name)
+    refs = name.reload.description&.refs.to_s
+
+    assert(refs.start_with?(muscaria_record.citation),
+           "Without MB, the first Reference should be the Name's citation")
+  end
+
   def test_mycobank_failure_falls_back_to_index_fungorum
     stub_if_amanita_muscaria
     stub_mycobank_login
