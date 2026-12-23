@@ -162,6 +162,18 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
                  "An existing genus classification should not be replaced")
   end
 
+  def test_complete_name_is_unchanged
+    stub_if_name_by_key(161_267, "name_by_key_amanita_muscaria")
+    record = muscaria_record
+    names(:amanita).update_column(:classification, "Kingdom: _Fungi_")
+    name = create_name("Amanita muscaria")
+    name.update_columns(icn_id: record.record_number, author: record.author,
+                        citation: record.citation, classification: "")
+
+    assert_equal(:unchanged, complete(name).outcome,
+                 "A Name with nothing left to fill should be unchanged")
+  end
+
   def test_genus_picks_the_current_homonym
     stub_if_name_search("Amanita", "name_search_amanita")
     stub_if_name_by_key(17_045, "name_by_key_amanita")

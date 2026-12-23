@@ -18,6 +18,19 @@ class Mycobank::RecordTest < UnitTestCase
     assert_equal("Amanita muscaria", record.text_name, "Wrong name")
   end
 
+  def test_year_and_bibliography
+    record = Mycobank::Record.new(
+      "yearOfEffectivePublication" => "2010",
+      "bibliographyinfo" => [{ "name" => " Stud. Mycol.  65:1-60 " }]
+    )
+
+    assert_equal("2010", record.year, "Wrong year")
+    assert_equal("Stud. Mycol. 65:1-60", record.bibliography,
+                 "The bibliography should be the first reference, squished")
+    assert_nil(Mycobank::Record.new({}).bibliography,
+               "A record without a reference has no bibliography")
+  end
+
   def test_synonymy
     record = Mycobank::Record.new(
       "mycobankNr" => 186_238,

@@ -115,6 +115,16 @@ class NamesControllerIndexFungorumTest < FunctionalTestCase
     assert_equal("L.", created_name.author, "The typed author should stand")
   end
 
+  def test_name_not_in_index_fungorum
+    stub_if_name_search("Amanita muscaria", "name_search_none")
+
+    post(:create, params: create_params(author: "L."))
+
+    assert(created_name, "The Name should be created")
+    assert_equal("L.", created_name.author, "The typed author should stand")
+    assert_nil(created_name.icn_id, "Nothing should be filled")
+  end
+
   def test_turned_off
     MO.complete_names_from_index_fungorum = false
 

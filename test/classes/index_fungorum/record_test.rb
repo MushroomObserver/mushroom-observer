@@ -55,6 +55,19 @@ class IndexFungorum::RecordTest < UnitTestCase
            "Markup in the publication abbreviation should be dropped")
   end
 
+  def test_citation_without_year
+    xml = index_fungorum_xml("name_by_key_amanita_muscaria").
+          sub(%r{<YEAR_x0020_OF_x0020_PUBLICATION>\d+</[^>]+>}, "")
+    node = Nokogiri::XML(xml).at_xpath("/NewDataSet/IndexFungorum")
+
+    assert_equal(
+      "\"Encycl. Méth. Bot. (Paris) 1(1): 111\":" \
+      "https://www.biodiversitylibrary.org/page/716703",
+      IndexFungorum::Record.new(node).citation,
+      "A citation without a year should end with the publication"
+    )
+  end
+
   def test_search_records_have_no_citation
     record = records("name_search_amanita_muscaria").first
 

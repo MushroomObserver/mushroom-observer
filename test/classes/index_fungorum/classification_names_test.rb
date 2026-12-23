@@ -34,4 +34,30 @@ class IndexFungorum::ClassificationNamesTest < UnitTestCase
     assert_empty(create_missing,
                  "Names MO already has should not be created again")
   end
+
+  def test_unsavable_name_is_logged_and_skipped
+    new_name = Name.method(:new_name)
+    log = with_captured_logger do
+      Name.stub(:new_name, ->(params) { unsavable(new_name.call(params)) }) do
+        assert_empty(create_missing,
+                     "A Name that fails to save should not be returned")
+      end
+    end
+
+    order = @unsaved.find { |name| name.text_name == "Zzyxales" }
+    assert_includes(log, "Classification Name Zzyxales not created: " \
+                         "#{order.errors.full_messages.join("; ")}",
+                    "The failure should be logged with its errors")
+  end
+
+  private
+
+  def unsavable(name)
+    name.define_singleton_method(:save_with_log) do |*|
+      errors.add(:text_name, :blank)
+      false
+    end
+    (@unsaved ||= []) << name
+    name
+  end
 end

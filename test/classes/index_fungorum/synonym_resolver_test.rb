@@ -101,6 +101,19 @@ class IndexFungorum::SynonymResolverTest < UnitTestCase
                  "Deprecating the new Name should post no comment")
   end
 
+  def test_deprecated_synonym_is_approved_when_mb_accepts_it
+    accepted = create_name("Phoma hedericola")
+    accepted.change_deprecated(true)
+    accepted.save!
+    added = create_name("Boeremia hedericola")
+
+    resolve(added, current: OLD_NR)
+
+    assert_not(accepted.reload.deprecated,
+               "The synonym MB accepts should be approved")
+    assert(added.reload.deprecated, "The new Name should be deprecated")
+  end
+
   def test_locked_synonym_is_left_alone
     old = create_name("Phoma hedericola")
     old.update!(locked: true)
