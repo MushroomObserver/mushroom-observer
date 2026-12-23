@@ -22,10 +22,15 @@ module MycobankStubHelpers
 
   def stub_mycobank_search(text_name, file, status: 200)
     filter = "name startWith '#{text_name}'"
+    body = if status == 200
+             mycobank_json(file)
+           else
+             ""
+           end
     # A lambda, since the query repeats the "include" key.
     stub_request(:get, lambda { |uri|
       search_url?(uri) && query_filter(uri) == filter
-    }).to_return(status:, body: status == 200 ? mycobank_json(file) : "")
+    }).to_return(status:, body:)
   end
 
   # WebMock adds the port, so compare host and path, not the whole URL.

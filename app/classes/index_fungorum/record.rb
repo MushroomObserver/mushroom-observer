@@ -58,7 +58,11 @@ class IndexFungorum::Record
     year = field("YEAR_x0020_OF_x0020_PUBLICATION")
     url = protologue_url
     publication = "\"#{publication}\":#{url}" if url
-    year ? "#{publication} (#{year})" : publication
+    if year
+      "#{publication} (#{year})"
+    else
+      publication
+    end
   end
 
   # [[rank, name], ...] from Kingdom down to Family, leaving out what IF
@@ -98,8 +102,8 @@ class IndexFungorum::Record
     str
   end
 
-  # IF keeps the protologue link in the CORRECTION field.
   def protologue_url
+    # IF keeps the protologue link in the CORRECTION field.
     url = field("CORRECTION")
     url if url&.match?(%r{\Ahttps?://\S+\z})
   end

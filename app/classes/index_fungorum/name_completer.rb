@@ -73,7 +73,11 @@ class IndexFungorum::NameCompleter
     return failed if saving && !save_changes
 
     classified = apply_classification.present?
-    result(outcome: saving || classified ? :filled : :unchanged)
+    if saving || classified
+      result(outcome: :filled)
+    else
+      result(outcome: :unchanged)
+    end
   end
 
   def assign_blank_fields
@@ -131,7 +135,11 @@ class IndexFungorum::NameCompleter
     match = @mycobank.name_search(@record.text_name).
             # MB number = IF record number (= registration #)
             find { |rec| rec.mycobank_nr == @record.record_number }
-    match ? match.classification_lines : []
+    if match
+      match.classification_lines
+    else
+      []
+    end
   rescue Mycobank::Error => e
     Rails.logger.warn("MycoBank lookup failed: #{e.message}")
     []

@@ -53,7 +53,11 @@ class IndexFungorum::NameSuggestion
 
     record = IndexFungorum::NameMatcher.new(@name, client: @client,
                                                    loose: true).record
-    record ? values_from(record) : {}
+    if record
+      values_from(record)
+    else
+      {}
+    end
   rescue IndexFungorum::Error => e
     Rails.logger.warn("Index Fungorum lookup failed: #{e.message}")
     {}
