@@ -51,10 +51,9 @@ class Mycobank::Client
     URI.encode_www_form(
       [["filter", "name startWith '#{text_name.delete("'")}'"],
        # Sorted by name, so records with only the searched name come before
-       # longer names that share it as their first part.
+       # longer names that share it as a prefix.
        %w[sortBy name], ["pageSize", SEARCH_LIMIT],
-       %w[include mycobankNr], %w[include classification],
-       %w[include bibliographyinfo]]
+       %w[include mycobankNr], %w[include classification]]
     )
   end
 

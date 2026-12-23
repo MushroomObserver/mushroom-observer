@@ -55,29 +55,10 @@ class IndexFungorum::Record
   def citation
     return nil unless (publication = publication_reference)
 
+    year = field("YEAR_x0020_OF_x0020_PUBLICATION")
     url = protologue_url
     publication = "\"#{publication}\":#{url}" if url
     year ? "#{publication} (#{year})" : publication
-  end
-
-  def year
-    field("YEAR_x0020_OF_x0020_PUBLICATION")
-  end
-
-  def journal_abbreviation
-    plain_text(field("pubIMIAbbr"))
-  end
-
-  # The journal's full titles, which can carry markup such as <i>.
-  def journal_titles
-    [field("pubAcceptedTitle"), field("pubOriginalTitle")].
-      filter_map { |title| plain_text(title) }.uniq
-  end
-
-  def protologue_url
-    # IF keeps the protologue link in the CORRECTION field.
-    url = field("CORRECTION")
-    url if url&.match?(%r{\Ahttps?://\S+\z})
   end
 
   # [[rank, name], ...] from Kingdom down to Family, leaving out what IF
@@ -96,7 +77,8 @@ class IndexFungorum::Record
   end
 
   def publication_reference
-    abbreviation = journal_abbreviation
+    abbreviation = field("pubIMIAbbr")&.
+                   then { |abbr| Nokogiri::HTML.fragment(abbr).text.squish }
     return nil if abbreviation.blank?
 
     reference = abbreviation
@@ -116,7 +98,9 @@ class IndexFungorum::Record
     str
   end
 
-  def plain_text(html)
-    html && Nokogiri::HTML.fragment(html).text.squish.presence
+  # IF keeps the protologue link in the CORRECTION field.
+  def protologue_url
+    url = field("CORRECTION")
+    url if url&.match?(%r{\Ahttps?://\S+\z})
   end
 end

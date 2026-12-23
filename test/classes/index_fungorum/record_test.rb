@@ -22,18 +22,6 @@ class IndexFungorum::RecordTest < UnitTestCase
     assert_not(record.orthographic_variant?, "The record is no variant")
   end
 
-  def test_publication_details
-    record = records("name_by_key_amanita_muscaria").first
-
-    assert_equal("1783", record.year, "Wrong year")
-    assert_equal("Encycl. Méth. Bot.", record.journal_abbreviation,
-                 "Wrong journal abbreviation")
-    assert_equal(["Encyclopédie Méthodique Botanique"], record.journal_titles,
-                 "Full titles should be plain text, without repeats")
-    assert_equal("https://www.biodiversitylibrary.org/page/716703",
-                 record.protologue_url, "Wrong protologue link")
-  end
-
   def test_citation_links_the_protologue
     record = records("name_by_key_amanita_muscaria").first
 

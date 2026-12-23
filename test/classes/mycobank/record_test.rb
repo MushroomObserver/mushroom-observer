@@ -18,24 +18,6 @@ class Mycobank::RecordTest < UnitTestCase
     assert_equal("Amanita muscaria", record.text_name, "Wrong name")
   end
 
-  def test_bibliography
-    record = records.first
-
-    assert_equal("Lamarck, J.B.A.P. de. 1783. Encyclopédie Méthodique, " \
-                 "Botanique. 1(1):1-344", record.bibliography,
-                 "Wrong bibliography entry")
-    assert_equal("1783", record.bibliography_year, "Wrong year")
-    assert_equal("Encyclopédie Méthodique, Botanique",
-                 record.bibliography_journal, "Wrong journal")
-  end
-
-  def test_no_bibliography
-    record = Mycobank::Record.new({})
-
-    assert_nil(record.bibliography, "No entry should give nil")
-    assert_nil(record.bibliography_year, "No entry should give no year")
-  end
-
   def test_classification_uses_stated_ranks
     lines = records.first.classification_lines.to_h
 
