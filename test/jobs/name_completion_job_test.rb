@@ -47,8 +47,19 @@ class NameCompletionJobTest < ActiveJob::TestCase
                          args: [name.id, { resolve_synonyms: false }])
   end
 
-  def test_editing_other_fields_queues_nothing
+  def test_editing_an_incomplete_name_queues_the_job
     name = saved_name("Amanita muscaria")
+
+    name.update!(notes: "Edited notes")
+
+    assert_enqueued_with(job: NameCompletionJob,
+                         args: [name.id, { resolve_synonyms: false }])
+  end
+
+  def test_editing_other_fields_of_a_complete_name_queues_nothing
+    name = saved_name("Amanita muscaria")
+    name.update_columns(icn_id: 161_267, author: "(L.) Lam.",
+                        citation: "Encycl. Méth. Bot. 1(1): 111 (1783)")
 
     assert_no_enqueued_jobs(only: NameCompletionJob) do
       name.update!(notes: "Edited notes")

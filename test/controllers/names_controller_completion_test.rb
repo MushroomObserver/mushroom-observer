@@ -49,6 +49,7 @@ class NamesControllerCompletionTest < FunctionalTestCase
   def update_params(name, author:, **extra)
     params = create_params(author:, **extra)
     params[:name][:citation] = name.citation.to_s
+    params[:name][:icn_id] = name.icn_id.to_s
     params.merge(id: name.id)
   end
 
@@ -196,10 +197,27 @@ class NamesControllerCompletionTest < FunctionalTestCase
                  "A citation the user left alone should be kept")
   end
 
-  def test_edit_of_other_fields_skips_the_lookup
+  def test_edit_of_other_fields_fills_an_incomplete_name
     name = stored_name
 
     params = update_params(name, author: "")
+    params[:name][:notes] = "Edited"
+    put(:update, params:)
+    name.reload
+
+    assert_redirected_to(name_path(name.id))
+    assert_equal("Edited", name.notes, "The notes should be saved")
+    assert_equal(muscaria_record.author, name.author,
+                 "The blank author should be filled")
+  end
+
+  def test_edit_of_other_fields_of_a_complete_name_skips_the_lookup
+    record = muscaria_record
+    name = stored_name(citation: record.citation)
+    name.change_author(record.author)
+    name.update!(icn_id: record.record_number)
+
+    params = update_params(name, author: record.author)
     params[:name][:notes] = "Edited"
     put(:update, params:)
 

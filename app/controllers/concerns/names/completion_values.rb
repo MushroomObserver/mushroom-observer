@@ -6,8 +6,6 @@
 # typed value over the source's is taken at their word, and the
 # webmaster is told.
 module Names::CompletionValues
-  EDIT_TRIGGERS = Name::Completion::EDIT_TRIGGERS
-
   private
 
   # True when some typed value differs from the source's and the user
@@ -49,7 +47,7 @@ module Names::CompletionValues
     # Check a copy carrying the typed values: the update steps after this
     # compare against the stored Name, and some of them send email or save.
     draft = edited_copy
-    return false unless draft.changed.intersect?(EDIT_TRIGGERS)
+    return false unless draft.completion_wanted?
 
     typed = completion_fields(draft)
     pending = completion_choice_pending?(draft)

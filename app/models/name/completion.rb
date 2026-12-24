@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 # Queues NameCompletionJob when a Name is created, or when an edit
-# changes its name, author, citation or identifier.
+# changes its name, author, citation or identifier, or leaves the Name
+# incomplete.
 module Name::Completion
   EDIT_TRIGGERS = %w[text_name author citation icn_id].freeze
+  FILLABLE = %w[icn_id author citation].freeze
 
   extend ActiveSupport::Concern
 
@@ -19,11 +21,21 @@ module Name::Completion
     @skip_completion || false
   end
 
+  # Missing an identifier, author or citation.
+  def incomplete?
+    FILLABLE.any? { |field| self[field].blank? }
+  end
+
+  # An edit that should look the Name up again.
+  def completion_wanted?
+    incomplete? || changed.intersect?(EDIT_TRIGGERS)
+  end
+
   private
 
   def complete_after_edit
     return if skip_completion
-    return unless saved_changes.keys.intersect?(EDIT_TRIGGERS)
+    return unless incomplete? || saved_changes.keys.intersect?(EDIT_TRIGGERS)
 
     NameCompletionJob.complete_later(self, resolve_synonyms: false)
   end
