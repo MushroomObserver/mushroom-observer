@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<NewDataSet>
+  <IndexFungorum>
+    <NAME_x0020_OF_x0020_FUNGUS>Amanita</NAME_x0020_OF_x0020_FUNGUS>
+    <AUTHORS>Pers.</AUTHORS>
+    <INFRASPECIFIC_x0020_RANK>gen.</INFRASPECIFIC_x0020_RANK>
+    <TYPIFICATION_x0020_DETAILS>161267$Amanita muscaria (L.) Lam. 1783</TYPIFICATION_x0020_DETAILS>
+    <PAGE>65</PAGE>
+    <YEAR_x0020_OF_x0020_PUBLICATION>1797</YEAR_x0020_OF_x0020_PUBLICATION>
+    <NOMENCLATURAL_x0020_COMMENT>Nom. cons., see Art. 14</NOMENCLATURAL_x0020_COMMENT>
+    <CORRECTION>https://www.biodiversitylibrary.org/page/29568291</CORRECTION>
+    <LITERATURE_x0020_LINK>7353</LITERATURE_x0020_LINK>
+    <STS_x0020_FLAG>g</STS_x0020_FLAG>
+    <RECORD_x0020_NUMBER>17045</RECORD_x0020_NUMBER>
+    <BASIONYM_x0020_RECORD_x0020_NUMBER>17045</BASIONYM_x0020_RECORD_x0020_NUMBER>
+    <PROTONYM_x0020_RECORD_x0020_NUMBER>17045</PROTONYM_x0020_RECORD_x0020_NUMBER>
+    <NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>17045</NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME>Amanita</CURRENT_x0020_NAME>
+    <CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>17045</CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>17045</CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <UpdatedBy />
+    <AddedBy />
+    <UpdatedDate>2025-08-27T10:35:45.823+01:00</UpdatedDate>
+    <AddedDate>2006-11-20T14:07:00+00:00</AddedDate>
+    <UUID>1cb17d3a-36b9-11d5-9548-00d0592d548c</UUID>
+    <NAME_x0020_STATUS>Legitimate</NAME_x0020_STATUS>
+    <pubLink>7353</pubLink>
+    <pubType />
+    <pubOriginalTitle>Tentamen dispositionis methodicae fungorum</pubOriginalTitle>
+    <pubTransTitle />
+    <pubOtherTitle />
+    <pubEdition />
+    <pubISBN />
+    <pubISSN />
+    <pubTransSupTitle />
+    <pubTransOther />
+    <pubPublishers />
+    <pubEditors />
+    <pubNotes />
+    <pubAcceptedTitle>Tent. disp. meth. Fung.</pubAcceptedTitle>
+    <pubIMIAbbr>Tent. disp. meth. fung.</pubIMIAbbr>
+    <pubIMIAbbrLoc>Lipsiae</pubIMIAbbrLoc>
+    <pubIMIAbbrSts>OK</pubIMIAbbrSts>
+    <pubAddBy />
+    <pubAddDate>2000-01-13T00:00:00+00:00</pubAddDate>
+    <pubUpdateBy />
+    <pubUpdateDate>2000-01-13T00:00:00+00:00</pubUpdateDate>
+    <Genus_x0020_name>Amanita</Genus_x0020_name>
+    <Family_x0020_name>Amanitaceae</Family_x0020_name>
+    <Order_x0020_name>Agaricales</Order_x0020_name>
+    <Subclass_x0020_name>Agaricomycetidae</Subclass_x0020_name>
+    <Class_x0020_name>Agaricomycetes</Class_x0020_name>
+    <Subphylum_x0020_name>Agaricomycotina</Subphylum_x0020_name>
+    <Phylum_x0020_name>Basidiomycota</Phylum_x0020_name>
+    <Kingdom_x0020_name>Fungi</Kingdom_x0020_name>
+    <Authors1>Pers.</Authors1>
+    <Page1>65</Page1>
+    <Year_x0020_of_x0020_Publication1>1797</Year_x0020_of_x0020_Publication1>
+    <Literature_x0020_Link1>7353</Literature_x0020_Link1>
+    <Fundic_x0020_Record_x0020_Number>17045</Fundic_x0020_Record_x0020_Number>
+    <ING-NCU_x0020_Flag>X</ING-NCU_x0020_Flag>
+    <Current_x0020_Use>X</Current_x0020_Use>
+    <IsUnique>n</IsUnique>
+    <FUNINDEX_x0020_Record_x0020_Number_x0020_of_x0020_type_x0020_species>161267</FUNINDEX_x0020_Record_x0020_Number_x0020_of_x0020_type_x0020_species>
+    <UpdatedBy1 />
+    <UpdatedDate1>2002-03-12T11:48:41+00:00</UpdatedDate1>
+    <AddedBy1 />
+    <timestamp>AAAAAAhmmwk=</timestamp>
+  </IndexFungorum>
+</NewDataSet>

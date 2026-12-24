@@ -8,6 +8,8 @@ module Views::Controllers::Names
     prop :user, ::User
     prop :name_string, _Nilable(String), default: nil
     prop :approved_rank, _Nilable(String), default: nil
+    prop :completion_conflicts,
+         _Array(::NameCompletion::Suggestion::Conflict)
 
     def view_template
       add_new_title(:create_object, :name)
@@ -15,7 +17,8 @@ module Views::Controllers::Names
 
       render(Form.new(
                @name, user: @user, name_string: @name_string,
-                      approved_rank: @approved_rank
+                      approved_rank: @approved_rank,
+                      completion_conflicts: @completion_conflicts
              ))
     end
   end

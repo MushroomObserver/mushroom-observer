@@ -2,6 +2,8 @@
 
 # rubocop:disable-next Metrics/ClassLength
 class NamesController < ApplicationController
+  include Names::CompletionValues
+
   self.create_button_in_rubric = true
 
   class RankWarning < RuntimeError; end
@@ -336,7 +338,8 @@ class NamesController < ApplicationController
              name: @name, user: @user,
              name_string: @name_string,
              misspelling: @misspelling,
-             correct_spelling: @correct_spelling
+             correct_spelling: @correct_spelling,
+             completion_conflicts: @completion_conflicts || []
            ),
            status: status, **render_opts)
   end
@@ -344,7 +347,8 @@ class NamesController < ApplicationController
   def phlex_new_form
     Views::Controllers::Names::New.new(
       name: @name, user: @user,
-      name_string: @name_string, approved_rank: @approved_rank
+      name_string: @name_string, approved_rank: @approved_rank,
+      completion_conflicts: @completion_conflicts || []
     )
   end
 
@@ -383,10 +387,13 @@ class NamesController < ApplicationController
     @name = Name.new_name_from_parsed_name(@parse)
     @name.user ||= @user
     set_unparsed_attrs
+    return render_completion_choice if completion_choice_pending?
+
     unless @name.save_with_log(@user, :log_name_updated)
       raise(:runtime_unable_to_save_changes.t)
     end
 
+    email_webmaster_completion_overrides
     flash_notice(:runtime_create_name_success.t(
                    name: @name.real_search_name(@user)
                  ))
@@ -452,7 +459,10 @@ class NamesController < ApplicationController
   end
 
   def change_existing_name
+    return render_edit_completion_choice if edit_completion_choice_pending?
+
     any_changes = perform_change_existing_name
+    email_webmaster_completion_overrides
     if status_changing?
       redirect_to_approve_or_deprecate
     else
@@ -481,6 +491,7 @@ class NamesController < ApplicationController
     spelling_changed = update_correct_spelling
     set_name_author_and_rank
     set_unparsed_attrs
+    apply_completion_fills
     any_changes = if @name.changed?
                     save_name_and_flash_success
                   else
