@@ -147,6 +147,71 @@ class GlossaryTermTest < UnitTestCase
     assert(term.invalid?, "GlossaryTerm must have description or image")
   end
 
+  def test_image_macro_stripped_and_image_attached
+    term = glossary_terms(:no_images_glossary_term)
+    image = images(:conic_image)
+    term.description = "Some text.<br><br><br>!image #{image.id}!"
+    term.current_user = term.user
+
+    assert(term.save)
+    assert_equal("Some text.", term.description)
+    assert_equal([image.id], term.recovered_image_ids)
+    assert(term.images.member?(image))
+    assert_equal(image, term.thumb_image)
+  end
+
+  def test_image_macro_with_size_prefix_stripped
+    term = glossary_terms(:no_images_glossary_term)
+    image = images(:conic_image)
+    term.description = "Some text.!image 640/#{image.id}!"
+    term.current_user = term.user
+
+    assert(term.save)
+    assert_equal("Some text.", term.description)
+    assert(term.images.member?(image))
+  end
+
+  def test_image_macro_does_not_overwrite_existing_thumb
+    term = glossary_terms(:conic_glossary_term)
+    existing_thumb = term.thumb_image
+    other_image = images(:convex_image)
+    term.description = "#{term.description}<br>!image #{other_image.id}!"
+    term.current_user = term.user
+
+    assert(term.save)
+    assert(term.images.member?(other_image))
+    assert_equal(existing_thumb, term.thumb_image)
+  end
+
+  def test_image_macro_unknown_image_id_strips_without_attaching
+    term = glossary_terms(:no_images_glossary_term)
+    term.description = "Some text.<br>!image 999999999!"
+    term.current_user = term.user
+
+    assert(term.save)
+    assert_equal("Some text.", term.description)
+    assert_empty(term.images)
+  end
+
+  def test_image_macro_check_skips_blank_description
+    term = glossary_terms(:conic_glossary_term)
+    term.description = nil
+    term.current_user = term.user
+
+    assert(term.save)
+    assert_empty(term.recovered_image_ids)
+  end
+
+  def test_no_image_macro_leaves_description_untouched
+    term = glossary_terms(:no_images_glossary_term)
+    original = term.description
+    term.current_user = term.user
+
+    assert(term.save)
+    assert_equal(original, term.description)
+    assert_empty(term.recovered_image_ids)
+  end
+
   def test_destroy_orphans_log
     term = glossary_terms(:conic_glossary_term)
     log = term.rss_log

@@ -29,6 +29,16 @@ class GlossaryTerm < AbstractModel
   }
   # rubocop:enable Rails/UniqueValidationWithoutIndex
   validate :must_have_description_or_image
+  before_validation :strip_image_macro_from_description
+  after_save :attach_images_recovered_from_macro
+
+  # One editor's historical workaround (#5682) for the lack of a
+  # proper image-attach UI: an inline Textile `!image ID!` macro
+  # (parsed by Textile#convert_embedded_image_links_to_textile!),
+  # almost always preceded by a run of literal `<br>` tags for manual
+  # spacing. Captures the image id.
+  IMAGE_MACRO = %r{!image\s+(?:\w+/)?(\d+)!}
+  IMAGE_MACRO_WITH_BR = %r{(?:<br\s*/?>\s*)*#{IMAGE_MACRO}\s*}i
 
   ALL_TERM_FIELDS = [:name, :description].freeze
   acts_as_versioned(
@@ -81,6 +91,11 @@ class GlossaryTerm < AbstractModel
   # Automatically log standard events.
   self.autolog_events = [:created!, :updated!, :destroyed!]
 
+  # Image ids this save recovered from an `!image!` macro in
+  # `description` and attached -- empty unless the macro was present.
+  # The controller flashes about it when non-empty.
+  attr_reader :recovered_image_ids
+
   def text_name
     name
   end
@@ -129,5 +144,29 @@ class GlossaryTerm < AbstractModel
     return if description.present? || thumb_image.present?
 
     errors.add(:base, :glossary_error_description_or_image)
+  end
+
+  def strip_image_macro_from_description
+    @recovered_image_ids = []
+    return if description.blank?
+
+    self.description = description.gsub(IMAGE_MACRO_WITH_BR) do
+      @recovered_image_ids << Regexp.last_match(1).to_i
+      ""
+    end.rstrip
+  end
+
+  # Runs after the strip above, once the term itself has an id to
+  # attach images to. `add_image` already writes the join row
+  # directly; only a changed `thumb_image_id` still needs persisting,
+  # done via `update_column` (not `save`) to avoid a second pass
+  # through these same callbacks.
+  def attach_images_recovered_from_macro
+    return if recovered_image_ids.blank?
+
+    thumb_was_nil = thumb_image_id.nil?
+    Image.where(id: recovered_image_ids).find_each { |image| add_image(image) }
+    update_column(:thumb_image_id, thumb_image_id) if
+      thumb_was_nil && thumb_image_id
   end
 end

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# "Reuse an existing image" action link on the glossary term show page.
+# "Reuse Images" action link on the glossary term edit form.
 class Tab::GlossaryTerm::ReuseImages < Tab::Base
   def initialize(term:)
     super()
@@ -8,7 +8,7 @@ class Tab::GlossaryTerm::ReuseImages < Tab::Base
   end
 
   def title
-    :show_glossary_term_reuse_image.t
+    :image_reuse_images.t
   end
 
   def path

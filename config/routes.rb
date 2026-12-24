@@ -365,11 +365,9 @@ MushroomObserver::Application.routes.draw do
 
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
+    resources :images, only: [:create, :destroy],
+                       controller: "glossary_terms/images"
     member do
-      get("images/remove", to: "glossary_terms/images#remove",
-                           as: "remove_images_from")
-      put("images/detach", to: "glossary_terms/images#detach",
-                           as: "detach_image_from")
       get("versions", to: "glossary_terms/versions#show", as: "version_of")
     end
   end
@@ -615,12 +613,17 @@ MushroomObserver::Application.routes.draw do
     resources :downloads, only: [:new, :create]
     resource :search, only: [:show, :new, :create]
 
-    # uploads are not under resources because the obs doesn't have an id yet
+    # Not under resources because the obs doesn't have an id yet.
+    # Just the carousel-slide template; the upload itself posts to
+    # the shared Images::UploadsController route below.
     get("images/uploads/new", to: "images/uploads#new",
                               as: "new_image_upload_for")
-    post("images/uploads", to: "images/uploads#create",
-                           as: "upload_image_for")
   end
+
+  # Builds a standalone Image from a raw file upload, with no other
+  # association yet -- shared by every form that uploads a new image
+  # before the record it will attach to exists or is saved.
+  post("images/uploads", to: "images/uploads#create", as: "upload_image")
 
   resources :observations do
     resources :namings, only: [:index, :new, :create, :edit, :update, :destroy],
