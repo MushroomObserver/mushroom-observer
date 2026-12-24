@@ -338,7 +338,8 @@ class NamesController < ApplicationController
              name: @name, user: @user,
              name_string: @name_string,
              misspelling: @misspelling,
-             correct_spelling: @correct_spelling
+             correct_spelling: @correct_spelling,
+             completion_conflicts: @completion_conflicts || []
            ),
            status: status, **render_opts)
   end
@@ -458,7 +459,10 @@ class NamesController < ApplicationController
   end
 
   def change_existing_name
+    return render_edit_completion_choice if edit_completion_choice_pending?
+
     any_changes = perform_change_existing_name
+    email_webmaster_completion_overrides
     if status_changing?
       redirect_to_approve_or_deprecate
     else
@@ -487,6 +491,7 @@ class NamesController < ApplicationController
     spelling_changed = update_correct_spelling
     set_name_author_and_rank
     set_unparsed_attrs
+    apply_completion_fills
     any_changes = if @name.changed?
                     save_name_and_flash_success
                   else

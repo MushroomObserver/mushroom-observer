@@ -1,16 +1,19 @@
 # frozen_string_literal: true
 
-# For NamesController#create: fills a new Name's blank identifier, author
-# and citation from Index Fungorum, and asks the user to choose where
-# what they typed differs. A user who keeps the typed value over Index
-# Fungorum's is taken at their word, and the webmaster is told.
+# For NamesController#create and #update: fills a Name's blank
+# identifier, author and citation from a nomenclature source, and asks
+# the user to choose where what they typed differs. A user who keeps the
+# typed value over the source's is taken at their word, and the
+# webmaster is told.
 module Names::CompletionValues
+  EDIT_TRIGGERS = Name::Completion::EDIT_TRIGGERS
+
   private
 
-  # True when some typed value differs from Index Fungorum's and the user
+  # True when some typed value differs from the source's and the user
   # has not yet chosen between them.
-  def completion_choice_pending?
-    suggestion = NameCompletion::Suggestion.new(@name)
+  def completion_choice_pending?(name = @name)
+    suggestion = NameCompletion::Suggestion.new(name)
     suggestion.fill_blanks
     @completion_overrides = []
     @completion_conflicts = suggestion.conflicts.reject do |conflict|
@@ -38,6 +41,50 @@ module Names::CompletionValues
   def render_completion_choice
     @name_string = params[:name][:text_name]
     render_new_view_invalid
+  end
+
+  def edit_completion_choice_pending?
+    return false unless editable_in_session?
+
+    # Check a copy carrying the typed values: the update steps after this
+    # compare against the stored Name, and some of them send email or save.
+    draft = edited_copy
+    return false unless draft.changed.intersect?(EDIT_TRIGGERS)
+
+    typed = completion_fields(draft)
+    pending = completion_choice_pending?(draft)
+    @completion_draft = draft
+    @completion_fills = completion_fields(draft).reject do |field, value|
+      typed[field] == value
+    end
+    pending
+  end
+
+  def edited_copy
+    copy = Name.find(@name.id)
+    copy.attributes = @parse.params
+    copy.icn_id = params[:name][:icn_id]
+    copy.citation = params[:name][:citation].to_s.strip_squeeze
+    copy
+  end
+
+  def completion_fields(name)
+    NameCompletion::Suggestion::FIELDS.index_with do |field|
+      name.public_send(field)
+    end
+  end
+
+  # The values completion filled or the user chose on the copy.
+  def apply_completion_fills
+    @completion_fills&.each do |field, value|
+      NameCompletion::Suggestion.assign(@name, field, value)
+    end
+  end
+
+  def render_edit_completion_choice
+    @name = @completion_draft
+    @name_string = params[:name][:text_name]
+    render_edit_view_invalid
   end
 
   def email_webmaster_completion_overrides

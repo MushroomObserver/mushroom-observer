@@ -49,7 +49,7 @@ module Views::Controllers::Names
       return if @completion_conflicts.empty?
 
       Alert(level: :warning) do
-        trusted_html(:form_names_index_fungorum_differs.tp)
+        trusted_html(:form_names_index_fungorum_differs.tp(button: button_text))
         @completion_conflicts.each do |conflict|
           render_completion_choice(conflict)
         end

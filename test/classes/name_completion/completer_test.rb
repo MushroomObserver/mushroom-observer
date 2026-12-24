@@ -123,6 +123,18 @@ class NameCompletion::CompleterTest < UnitTestCase
     assert_not_requested(:get, %r{/mycobank/})
   end
 
+  def test_synonyms_left_alone_when_asked
+    stub_if_amanita_muscaria
+    name = create_name("Amanita muscaria")
+    resolver = ->(**) { flunk("The synonym resolver should not run") }
+
+    NameCompletion::SynonymResolver.stub(:new, resolver) do
+      NameCompletion::Completer.new(name, resolve_synonyms: false).complete
+    end
+
+    assert_not_nil(name.reload.icn_id, "The Name should still be filled")
+  end
+
   def test_existing_values_are_kept
     stub_if_amanita_muscaria
     name = create_name("Amanita muscaria")

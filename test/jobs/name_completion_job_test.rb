@@ -20,12 +20,52 @@ class NameCompletionJobTest < ActiveJob::TestCase
     Name.new_name(Name.parse_name(str).params.merge(user: users(:rolf)))
   end
 
+  # A saved Name, with the job its creation queued cleared.
+  def saved_name(str)
+    name = new_name(str)
+    name.skip_notify = true
+    name.save!
+    clear_enqueued_jobs
+    name
+  end
+
   def test_creating_a_name_queues_the_job
     name = new_name("Amanita muscaria")
 
     assert(name.save, "Could not create #{name.search_name}")
 
-    assert_enqueued_with(job: NameCompletionJob, args: [name.id])
+    assert_enqueued_with(job: NameCompletionJob,
+                         args: [name.id, { resolve_synonyms: true }])
+  end
+
+  def test_editing_a_lookup_field_queues_the_job_without_synonyms
+    name = saved_name("Amanita muscaria")
+
+    name.update!(author: "L.")
+
+    assert_enqueued_with(job: NameCompletionJob,
+                         args: [name.id, { resolve_synonyms: false }])
+  end
+
+  def test_editing_other_fields_queues_nothing
+    name = saved_name("Amanita muscaria")
+
+    assert_no_enqueued_jobs(only: NameCompletionJob) do
+      name.update!(notes: "Edited notes")
+    end
+  end
+
+  def test_the_completer_save_queues_nothing
+    stub_if_amanita_muscaria
+    name = saved_name("Amanita muscaria")
+
+    NameCompletionJob.perform_now(name.id)
+
+    queued = enqueued_jobs.select do |job|
+      job[:job] == NameCompletionJob && job[:args].first == name.id
+    end
+    assert_not_nil(name.reload.icn_id, "The Name should be filled")
+    assert_empty(queued, "Filling the Name should not queue it again")
   end
 
   def test_nothing_queued_when_turned_off

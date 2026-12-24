@@ -37,6 +37,21 @@ class NamesControllerCompletionTest < FunctionalTestCase
     Name.find_by(text_name: "Amanita muscaria")
   end
 
+  # A stored Amanita muscaria with no author, identifier or citation.
+  def stored_name(citation: "")
+    name = Name.new_name(Name.parse_name("Amanita muscaria").params.
+                         merge(user: rolf, citation:))
+    name.skip_notify = true
+    name.save!
+    name
+  end
+
+  def update_params(name, author:, **extra)
+    params = create_params(author:, **extra)
+    params[:name][:citation] = name.citation.to_s
+    params.merge(id: name.id)
+  end
+
   def override_emails
     ActionMailer::Base.deliveries.select do |mail|
       mail.subject.include?("Index Fungorum values overridden")
@@ -123,6 +138,74 @@ class NamesControllerCompletionTest < FunctionalTestCase
     assert(created_name, "The Name should be created")
     assert_equal("L.", created_name.author, "The typed author should stand")
     assert_nil(created_name.icn_id, "Nothing should be filled")
+  end
+
+  def test_edit_fills_blank_fields
+    name = stored_name
+    record = muscaria_record
+
+    put(:update, params: update_params(name, author: record.author))
+    name.reload
+
+    assert_redirected_to(name_path(name.id))
+    assert_equal(record.record_number, name.icn_id,
+                 "The blank identifier should be filled")
+    assert_equal(record.citation, name.citation,
+                 "The blank citation should be filled")
+  end
+
+  def test_edit_differing_value_asks_the_user
+    name = stored_name
+
+    put(:update, params: update_params(name, author: "L."))
+
+    assert_unprocessable
+    assert_select("form[action='#{name_path(name.id)}']", { count: 1 },
+                  "The Edit form should come back")
+    assert_select("input[name='completion[author]'][value='auto']" \
+                  "[checked]", { count: 1 },
+                  "Index Fungorum's author should be the default choice")
+    assert_select("input[name='completion[author]'][value='mine']",
+                  { count: 1 }, "The typed author should be offered")
+    assert(name.reload.author.blank?, "Nothing should be saved yet")
+  end
+
+  def test_edit_keeping_the_typed_value_emails_the_webmaster
+    name = stored_name
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      put(:update, params: update_params(name, author: "L.",
+                                               completion: { author: "mine" }))
+    end
+
+    assert_redirected_to(name_path(name.id))
+    assert_equal("L.", name.reload.author, "The typed author should stand")
+    assert_equal(muscaria_record.record_number, name.icn_id,
+                 "The blank identifier should still be filled")
+    assert_equal(1, override_emails.size, "The webmaster should be told")
+  end
+
+  def test_edit_does_not_ask_about_unchanged_fields
+    stored = "Somewhere 1: 1 (1900)"
+    name = stored_name(citation: stored)
+
+    put(:update, params: update_params(name, author: muscaria_record.author))
+
+    assert_redirected_to(name_path(name.id))
+    assert_equal(stored, name.reload.citation,
+                 "A citation the user left alone should be kept")
+  end
+
+  def test_edit_of_other_fields_skips_the_lookup
+    name = stored_name
+
+    params = update_params(name, author: "")
+    params[:name][:notes] = "Edited"
+    put(:update, params:)
+
+    assert_redirected_to(name_path(name.id))
+    assert_not_requested(:get, %r{fungus\.asmx/})
+    assert_equal("Edited", name.reload.notes, "The notes should be saved")
   end
 
   def test_turned_off

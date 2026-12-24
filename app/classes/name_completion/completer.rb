@@ -4,7 +4,8 @@
 # Fungorum record, and its classification from MycoBank when
 # MB has the same record, else from Index Fungorum.
 # Does not replace existing value.
-# Deprecate it or its MO synonyms as MB's synonymy says.
+# With resolve_synonyms, deprecate it or its MO synonyms as MB's synonymy
+# says.
 #
 #   result = NameCompletion::Completer.new(name).complete
 #   result.outcome    # => :filled, :unchanged, :not_found, :ambiguous,
@@ -17,17 +18,19 @@
 class NameCompletion::Completer
   Result = Data.define(:outcome, :candidates, :note)
 
+  def initialize(name, client: IndexFungorum::Client.new,
+                 mycobank: Mycobank::Client.from_credentials,
+                 resolve_synonyms: true)
+    @name = name
+    @resolve_synonyms = resolve_synonyms
+    @client = client
+    @mycobank = mycobank
+  end
+
   def self.applicable?(name)
     IndexFungorum::NameMatcher.applicable?(name) &&
       [name.icn_id, name.author, name.citation, name.classification].
         any?(&:blank?)
-  end
-
-  def initialize(name, client: IndexFungorum::Client.new,
-                 mycobank: Mycobank::Client.from_credentials)
-    @name = name
-    @client = client
-    @mycobank = mycobank
   end
 
   def complete
@@ -74,7 +77,7 @@ class NameCompletion::Completer
     return failed if saving && !save_changes
 
     classified = apply_classification.present?
-    resolved = resolve_synonyms.any?
+    resolved = @resolve_synonyms && resolve_synonyms.any?
     if saving || classified || resolved
       result(outcome: :filled)
     else
@@ -91,6 +94,7 @@ class NameCompletion::Completer
 
   def save_changes
     @name.skip_notify = true
+    @name.skip_completion = true
     @name.save_with_log(User.admin, :log_name_updated)
   end
 
