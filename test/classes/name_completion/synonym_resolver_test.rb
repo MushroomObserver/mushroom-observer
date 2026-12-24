@@ -2,7 +2,7 @@
 
 require("test_helper")
 
-class IndexFungorum::SynonymResolverTest < UnitTestCase
+class NameCompletion::SynonymResolverTest < UnitTestCase
   IFRecord = Struct.new(:record_number, :text_name, :author, :year,
                         :citation, keyword_init: true)
   MBRecord = Struct.new(:current_name_nr, :synonyms, :year, :bibliography,
@@ -46,7 +46,7 @@ class IndexFungorum::SynonymResolverTest < UnitTestCase
     synonyms = { OLD_NR => nil, NEW_NR => nil }.except(record.record_number)
     mycobank = MBRecord.new(current_name_nr: current, synonyms:,
                             bibliography: BIBLIOGRAPHY)
-    IndexFungorum::SynonymResolver.new(
+    NameCompletion::SynonymResolver.new(
       name:, record:, mycobank:,
       client: FakeClient.new({ OLD_NR => old_record })
     ).resolve
@@ -126,7 +126,7 @@ class IndexFungorum::SynonymResolverTest < UnitTestCase
 
   def test_nothing_without_mycobank
     added = create_name("Boeremia hedericola")
-    resolver = IndexFungorum::SynonymResolver.new(
+    resolver = NameCompletion::SynonymResolver.new(
       name: added, record: new_record, mycobank: nil,
       client: FakeClient.new({})
     )

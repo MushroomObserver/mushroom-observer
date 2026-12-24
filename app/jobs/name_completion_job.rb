@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Fills a newly created Name's blank ICN identifier, author, citation and
-# classification from Index Fungorum. See IndexFungorum::NameCompleter.
+# classification from Index Fungorum. See NameCompletion::Completer.
 # When more than one IF record could be the Name, the webmaster gets an
 # email listing them, and the Name is left as it was.
 class NameCompletionJob < ApplicationJob
@@ -17,8 +17,8 @@ class NameCompletionJob < ApplicationJob
   end
 
   def self.complete_later(name)
-    return unless MO.complete_names_from_index_fungorum
-    return unless IndexFungorum::NameCompleter.applicable?(name)
+    return unless MO.complete_names
+    return unless NameCompletion::Completer.applicable?(name)
 
     perform_later(name.id)
   end
@@ -27,7 +27,7 @@ class NameCompletionJob < ApplicationJob
   def perform(name_id)
     return unless (name = Name.find_by(id: name_id))
 
-    result = IndexFungorum::NameCompleter.new(name).complete
+    result = NameCompletion::Completer.new(name).complete
     log("#{name.search_name}: #{result.outcome} #{result.note}".strip)
     email_webmaster(name, result) if result.outcome == :ambiguous
   end

@@ -6,7 +6,7 @@
 # Does not replace existing value.
 # Deprecate it or its MO synonyms as MB's synonymy says.
 #
-#   result = IndexFungorum::NameCompleter.new(name).complete
+#   result = NameCompletion::Completer.new(name).complete
 #   result.outcome    # => :filled, :unchanged, :not_found, :ambiguous,
 #                     #    :failed or :skipped
 #   result.candidates # => the IF records it could not choose between
@@ -14,7 +14,7 @@
 #
 # Fill a Name from Index Fungorum if one IF record fits.
 # Else leave it blank and report as :ambiguous.
-class IndexFungorum::NameCompleter
+class NameCompletion::Completer
   Result = Data.define(:outcome, :candidates, :note)
 
   def self.applicable?(name)
@@ -115,7 +115,7 @@ class IndexFungorum::NameCompleter
   end
 
   def create_classification_names(classification)
-    IndexFungorum::ClassificationNames.new(classification).create_missing
+    NameCompletion::ClassificationNames.new(classification).create_missing
   end
 
   def classification_target
@@ -142,7 +142,7 @@ class IndexFungorum::NameCompleter
   end
 
   def resolve_synonyms
-    IndexFungorum::SynonymResolver.new(
+    NameCompletion::SynonymResolver.new(
       name: @name, record: @record, mycobank: mycobank_record,
       client: @client
     ).resolve

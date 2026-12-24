@@ -7,10 +7,10 @@
 # - MB accepts an MO synonym: deprecate the new Name in its favor.
 # Edits are credited to the admin user.
 #
-#   IndexFungorum::SynonymResolver.new(
+#   NameCompletion::SynonymResolver.new(
 #     name:, record: if_record, mycobank: mb_record
 #   ).resolve # => the Names deprecated
-class IndexFungorum::SynonymResolver
+class NameCompletion::SynonymResolver
   # MB can list many synonyms; each unidentified one costs an IF request.
   LOOKUP_LIMIT = 25
 

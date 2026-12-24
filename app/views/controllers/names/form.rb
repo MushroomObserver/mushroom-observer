@@ -11,14 +11,14 @@ module Views::Controllers::Names
     prop :misspelling, _Nilable(_Boolean), default: nil
     prop :correct_spelling, _Nilable(String), default: nil
     prop :approved_rank, _Nilable(String), default: nil
-    prop :index_fungorum_conflicts,
-         _Array(::IndexFungorum::NameSuggestion::Conflict),
+    prop :completion_conflicts,
+         _Array(::NameCompletion::Suggestion::Conflict),
          default: -> { [] }
 
     def view_template
       super do
         render_approved_rank_field
-        render_index_fungorum_conflicts
+        render_completion_conflicts
         render_admin_locked_checkbox if in_admin_mode?
 
         if !@model.locked || in_admin_mode?
@@ -45,22 +45,22 @@ module Views::Controllers::Names
 
     # The user's value and Index Fungorum's differ for these fields;
     # the controller applies whichever is chosen.
-    def render_index_fungorum_conflicts
-      return if @index_fungorum_conflicts.empty?
+    def render_completion_conflicts
+      return if @completion_conflicts.empty?
 
       Alert(level: :warning) do
         trusted_html(:form_names_index_fungorum_differs.tp)
-        @index_fungorum_conflicts.each do |conflict|
-          render_index_fungorum_choice(conflict)
+        @completion_conflicts.each do |conflict|
+          render_completion_choice(conflict)
         end
       end
     end
 
-    def render_index_fungorum_choice(conflict)
+    def render_completion_choice(conflict)
       div(class: "mt-3") do
-        strong { index_fungorum_label(conflict.field) }
+        strong { completion_label(conflict.field) }
         radio_field(
-          "index_fungorum[#{conflict.field}]",
+          "completion[#{conflict.field}]",
           ["auto", :form_names_index_fungorum_value.
             l(value: ERB::Util.html_escape(conflict.auto))],
           ["mine", :form_names_entered_value.
@@ -70,7 +70,7 @@ module Views::Controllers::Names
       end
     end
 
-    def index_fungorum_label(field)
+    def completion_label(field)
       { icn_id: :form_names_icn_id.l, author: :authority.ti,
         citation: :citation.ti }[field]
     end

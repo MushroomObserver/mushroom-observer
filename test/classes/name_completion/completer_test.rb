@@ -2,7 +2,7 @@
 
 require("test_helper")
 
-class IndexFungorum::NameCompleterTest < UnitTestCase
+class NameCompletion::CompleterTest < UnitTestCase
   include IndexFungorumStubHelpers
   include MycobankStubHelpers
 
@@ -14,7 +14,7 @@ class IndexFungorum::NameCompleterTest < UnitTestCase
   end
 
   def complete(name, mycobank: Mycobank::Client.from_credentials)
-    IndexFungorum::NameCompleter.new(name, mycobank:).complete
+    NameCompletion::Completer.new(name, mycobank:).complete
   end
 
   def muscaria_record

@@ -73,7 +73,9 @@ class Mycobank::Record
     Array(@data["classification"]).filter_map do |entry|
       rank = RANKS[entry["rank"]]
       name = entry["name"]&.squish
-      [rank, name] if rank && IndexFungorum::Record.classifiable?(rank, name)
+      next unless rank
+
+      [rank, name] if NameCompletion::Classification.classifiable?(rank, name)
     end.uniq(&:first)
   end
 

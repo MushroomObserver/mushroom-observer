@@ -8,11 +8,11 @@ class NameCompletionJobTest < ActiveJob::TestCase
 
   def setup
     super
-    MO.complete_names_from_index_fungorum = true
+    MO.complete_names = true
   end
 
   def teardown
-    MO.complete_names_from_index_fungorum = false
+    MO.complete_names = false
     super
   end
 
@@ -29,7 +29,7 @@ class NameCompletionJobTest < ActiveJob::TestCase
   end
 
   def test_nothing_queued_when_turned_off
-    MO.complete_names_from_index_fungorum = false
+    MO.complete_names = false
 
     assert_no_enqueued_jobs(only: NameCompletionJob) do
       new_name("Amanita muscaria").save

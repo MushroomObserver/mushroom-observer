@@ -8,17 +8,6 @@ class IndexFungorum::Record
     Kingdom Phylum Subphylum Class Subclass Order Family
   ].freeze
 
-  # A name MO accepts as the value this rank in a classification --
-  def self.classifiable?(rank, name)
-    # One capitalized word
-    return false unless name&.match?(/\A[A-Z][a-z]+\z/)
-
-    # Guess the rank from the name for ranks other than Kingdom.
-    # Kingdom has no automatically typified suffix. ICN chapter III,
-    # https://www.iaptglobal.org/_functions/code/madrid?m=chIII
-    rank == "Kingdom" || Name.guess_rank(name) == rank
-  end
-
   def initialize(node)
     @node = node
   end
@@ -74,7 +63,7 @@ class IndexFungorum::Record
   def classification_lines
     CLASSIFICATION_RANKS.filter_map do |rank|
       name = field("#{rank}_x0020_name")
-      [rank, name] if self.class.classifiable?(rank, name)
+      [rank, name] if NameCompletion::Classification.classifiable?(rank, name)
     end
   end
 

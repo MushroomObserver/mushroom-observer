@@ -2,7 +2,7 @@
 
 # rubocop:disable-next Metrics/ClassLength
 class NamesController < ApplicationController
-  include Names::IndexFungorumValues
+  include Names::CompletionValues
 
   self.create_button_in_rubric = true
 
@@ -347,7 +347,7 @@ class NamesController < ApplicationController
     Views::Controllers::Names::New.new(
       name: @name, user: @user,
       name_string: @name_string, approved_rank: @approved_rank,
-      index_fungorum_conflicts: @index_fungorum_conflicts || []
+      completion_conflicts: @completion_conflicts || []
     )
   end
 
@@ -386,13 +386,13 @@ class NamesController < ApplicationController
     @name = Name.new_name_from_parsed_name(@parse)
     @name.user ||= @user
     set_unparsed_attrs
-    return render_index_fungorum_choice if index_fungorum_choice_pending?
+    return render_completion_choice if completion_choice_pending?
 
     unless @name.save_with_log(@user, :log_name_updated)
       raise(:runtime_unable_to_save_changes.t)
     end
 
-    email_webmaster_index_fungorum_overrides
+    email_webmaster_completion_overrides
     flash_notice(:runtime_create_name_success.t(
                    name: @name.real_search_name(@user)
                  ))

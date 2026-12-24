@@ -2,12 +2,12 @@
 
 require("test_helper")
 
-class IndexFungorum::ClassificationNamesTest < UnitTestCase
+class NameCompletion::ClassificationNamesTest < UnitTestCase
   CLASSIFICATION = "Kingdom: _Fungi_\r\nOrder: _Zzyxales_\r\n" \
                    "Suborder: _Zzyxineae_"
 
   def create_missing
-    IndexFungorum::ClassificationNames.new(CLASSIFICATION).create_missing
+    NameCompletion::ClassificationNames.new(CLASSIFICATION).create_missing
   end
 
   def test_creates_names_mo_lacks

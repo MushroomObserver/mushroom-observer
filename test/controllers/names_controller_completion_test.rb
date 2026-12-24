@@ -3,7 +3,7 @@
 require("test_helper")
 
 # The Name form's fill-in from Index Fungorum.
-class NamesControllerIndexFungorumTest < FunctionalTestCase
+class NamesControllerCompletionTest < FunctionalTestCase
   include ActiveJob::TestHelper
   include IndexFungorumStubHelpers
 
@@ -11,13 +11,13 @@ class NamesControllerIndexFungorumTest < FunctionalTestCase
 
   def setup
     super
-    MO.complete_names_from_index_fungorum = true
+    MO.complete_names = true
     stub_if_amanita_muscaria
     login(rolf.login)
   end
 
   def teardown
-    MO.complete_names_from_index_fungorum = false
+    MO.complete_names = false
     super
   end
 
@@ -62,12 +62,12 @@ class NamesControllerIndexFungorumTest < FunctionalTestCase
 
     assert_unprocessable
     assert_select("form[data-turbo='true']")
-    assert_select("input[name='index_fungorum[author]'][value='auto']" \
+    assert_select("input[name='completion[author]'][value='auto']" \
                   "[checked]", { count: 1 },
                   "Index Fungorum's author should be the default choice")
-    assert_select("input[name='index_fungorum[author]'][value='mine']",
+    assert_select("input[name='completion[author]'][value='mine']",
                   { count: 1 }, "The typed author should be offered")
-    assert_select("input[name^='index_fungorum[icn_id]']", { count: 0 },
+    assert_select("input[name^='completion[icn_id]']", { count: 0 },
                   "A field left blank is filled without asking")
     assert_select("#name_icn_id[value='#{muscaria_record.record_number}']",
                   { count: 1 }, "The blank identifier should be filled in")
@@ -76,7 +76,7 @@ class NamesControllerIndexFungorumTest < FunctionalTestCase
   def test_choosing_index_fungorum
     perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
       post(:create, params: create_params(
-        author: "L.", index_fungorum: { author: "auto" }
+        author: "L.", completion: { author: "auto" }
       ))
     end
 
@@ -89,7 +89,7 @@ class NamesControllerIndexFungorumTest < FunctionalTestCase
   def test_keeping_the_typed_value_emails_the_webmaster
     perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
       post(:create, params: create_params(
-        author: "L.", index_fungorum: { author: "mine" }
+        author: "L.", completion: { author: "mine" }
       ))
     end
 
@@ -126,7 +126,7 @@ class NamesControllerIndexFungorumTest < FunctionalTestCase
   end
 
   def test_turned_off
-    MO.complete_names_from_index_fungorum = false
+    MO.complete_names = false
 
     post(:create, params: create_params(author: "L."))
 

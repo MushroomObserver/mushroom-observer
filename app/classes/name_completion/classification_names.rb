@@ -4,8 +4,8 @@
 # classification that MO has no Name for, so the Classification panel
 # can show and link it. Each new Name carries the ranks above it.
 #
-#   IndexFungorum::ClassificationNames.new(classification).create_missing
-class IndexFungorum::ClassificationNames
+#   NameCompletion::ClassificationNames.new(classification).create_missing
+class NameCompletion::ClassificationNames
   def initialize(classification)
     @lines = Name.parse_classification(classification)
   end

@@ -5,13 +5,13 @@
 # Name form, which fills the blank fields and asks the user about the
 # ones where the two differ.
 #
-#   suggestion = IndexFungorum::NameSuggestion.new(name)
+#   suggestion = NameCompletion::Suggestion.new(name)
 #   suggestion.fill_blanks
 #   suggestion.conflicts # => [Conflict(field: :author, auto:, mine:)]
 #   suggestion.apply(conflict)
 #
 # Suggests nothing if IF unreachable or has no one record for the name.
-class IndexFungorum::NameSuggestion
+class NameCompletion::Suggestion
   FIELDS = [:icn_id, :author, :citation].freeze
 
   Conflict = Data.define(:field, :auto, :mine)
@@ -48,7 +48,7 @@ class IndexFungorum::NameSuggestion
   private
 
   def lookup
-    return {} unless MO.complete_names_from_index_fungorum
+    return {} unless MO.complete_names
     return {} unless IndexFungorum::NameMatcher.applicable?(@name)
 
     record = IndexFungorum::NameMatcher.new(@name, client: @client,

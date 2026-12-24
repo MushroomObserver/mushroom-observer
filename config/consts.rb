@@ -183,7 +183,7 @@ MushroomObserver::Application.configure do
 
   # Fill new Names' identifier, author, citation and classification
   # from Index Fungorum (NameCompletionJob and the Name form).
-  config.complete_names_from_index_fungorum = true
+  config.complete_names = true
 
   # Take that classification from MycoBank, given credentials.mycobank.
   config.classify_names_from_mycobank = true

@@ -147,7 +147,7 @@ MushroomObserver::Application.configure do
 
   # Keeps tests that create Names from calling Index Fungorum.
   # The Index Fungorum tests turn it back on.
-  config.complete_names_from_index_fungorum = false
+  config.complete_names = false
 
   # Keeps MycoBank credentials in the shared credentials file from
   # reaching tests. The MycoBank tests pass a client in.
