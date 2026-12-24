@@ -3,7 +3,7 @@
 # A Project admin's Slip Review page: how many of each kind of row
 # there are, then one paginated table of them all, each row naming its
 # kind (Project::SlipReview).
-module Views::Controllers::Projects::SlipReviews
+module Views::Controllers::Projects::FieldSlipReviewItems
   class Index < Views::FullPageBase
     Row = ::Project::SlipReview::Row
     TITLE_LENGTH = 60
@@ -176,16 +176,15 @@ module Views::Controllers::Projects::SlipReviews
     end
 
     def mark_reviewed_button(read)
-      Button(type: :post, name: :field_slip_review_mark_reviewed.l,
-             target: mark_reviewed_project_slip_reviews_path(
-               @project.id, image_id: read.image_id, page: @page
-             ))
+      Button(type: :patch, name: :field_slip_review_mark_reviewed.l,
+             target: project_field_slip_extract_path(@project.id, read.id,
+                                                     page: @page))
     end
 
     def settle_button(item)
-      Button(type: :post, name: :field_slip_review_settle.l,
-             target: settle_project_slip_review_path(@project.id, item.id,
-                                                     page: @page))
+      Button(type: :patch, name: :field_slip_review_settle.l,
+             target: project_field_slip_review_item_path(@project.id, item.id,
+                                                         page: @page))
     end
   end
 end

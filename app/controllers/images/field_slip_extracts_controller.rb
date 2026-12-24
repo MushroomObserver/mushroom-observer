@@ -116,8 +116,9 @@ module Images
       return redirect_to(listed_read_path(read.image_id)) if read
 
       flash_notice(:field_slip_review_none_left.t)
-      redirect_to(project_slip_reviews_path(project.id,
-                                            page: review_context.page))
+      redirect_to(project_field_slip_review_items_path(
+                    project.id, page: review_context.page
+                  ))
     end
 
     # The review page of `image_id`, still on the Slip Review list.

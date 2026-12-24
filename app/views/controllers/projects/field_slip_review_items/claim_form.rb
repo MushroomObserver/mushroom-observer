@@ -3,7 +3,7 @@
 # A Slip Review row's Claimed box, which submits as soon as it changes.
 # Checked and disabled while someone else holds the claim; checked and
 # open to unchecking while the viewer holds it.
-module Views::Controllers::Projects::SlipReviews
+module Views::Controllers::Projects::FieldSlipReviewItems
   class ClaimForm < ::Components::ApplicationForm
     prop :project, ::Project
     prop :user, ::User
@@ -13,9 +13,11 @@ module Views::Controllers::Projects::SlipReviews
     # Unique per row, for the element ids: rows can share an Observation.
     prop :row_key, String
 
+    # Unticking the viewer's claim deletes it; ticking creates one.
     def initialize(claim:, **attrs)
+      mine = claim && claim.user_id == attrs[:user].id
       super(FormObject::SlipReviewClaim.new(claimed: claim.present?),
-            claim: claim, class: "mb-0",
+            claim: claim, class: "mb-0", method: mine ? :delete : :post,
             id: "claim_#{attrs[:row_key]}",
             data: { controller: "autosubmit", autosubmit_delay_value: "0" },
             **attrs)
@@ -36,9 +38,9 @@ module Views::Controllers::Projects::SlipReviews
 
     def form_action
       if mine?
-        release_project_slip_reviews_path(@project.id)
+        project_field_slip_claim_path(@project.id, @claim.id)
       else
-        claim_project_slip_reviews_path(@project.id)
+        project_field_slip_claims_path(@project.id)
       end
     end
 

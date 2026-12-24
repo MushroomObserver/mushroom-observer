@@ -42,8 +42,9 @@ module Views::Controllers::Images::FieldSlipExtracts
       return unless @context&.from_list?
 
       Link(type: :get, name: :field_slip_review_back.l,
-           target: project_slip_reviews_path(@context.project.id,
-                                             page: @context.page))
+           target: project_field_slip_review_items_path(
+             @context.project.id, page: @context.page
+           ))
       plain(" | ")
     end
 
@@ -70,9 +71,10 @@ module Views::Controllers::Images::FieldSlipExtracts
 
     def render_release(project)
       whitespace
-      Button(type: :post, name: :field_slip_review_release.l, size: :sm,
-             target: release_project_slip_reviews_path(
-               project.id, observation_id: @observation.id, page: @context.page
+      Button(type: :delete, name: :field_slip_review_release.l, size: :sm,
+             icon: nil, confirm: false, danger: false,
+             target: project_field_slip_claim_path(
+               project.id, @context.claim.id, page: @context.page
              ))
     end
 

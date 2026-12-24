@@ -91,8 +91,9 @@ module Views::Controllers::Images::FieldSlipExtracts
       return unless @context&.from_list?
 
       Link(type: :get, name: :field_slip_review_back.l,
-           target: project_slip_reviews_path(@context.project.id,
-                                             page: @context.page))
+           target: project_field_slip_review_items_path(
+             @context.project.id, page: @context.page
+           ))
       plain(" | ")
     end
 

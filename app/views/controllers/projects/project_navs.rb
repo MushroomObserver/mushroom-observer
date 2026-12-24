@@ -34,7 +34,7 @@ module Views::Controllers::Projects
       "images" => "images",
       "observations/downloads" => "download",
       "projects/violations" => "violations",
-      "projects/slip_reviews" => "slip_review"
+      "projects/field_slip_review_items" => "slip_review"
     }.freeze
 
     FIELD_SLIPS_CONTROLLERS = ["field_slips", "projects/field_slips"].freeze

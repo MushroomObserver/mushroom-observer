@@ -9,6 +9,6 @@ class Tab::Project::ObservationSlipReview < Tab::Base
   end
 
   def title = :field_slip_review_tab.l
-  def path = project_slip_reviews_path(@project.id)
+  def path = project_field_slip_review_items_path(@project.id)
   def alt_title = "slip_review"
 end

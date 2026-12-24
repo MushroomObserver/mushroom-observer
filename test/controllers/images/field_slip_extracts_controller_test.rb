@@ -144,7 +144,7 @@ module Images
       get(:edit, params: { image_id: @image.id, review: @project.id, page: 2 })
 
       assert_select("a[href=?]",
-                    project_slip_reviews_path(@project.id, page: 2),
+                    project_field_slip_review_items_path(@project.id, page: 2),
                     text: :field_slip_review_back.l)
       assert_select("form[action=?]",
                     image_field_slip_extract_path(@image.id,
@@ -285,15 +285,15 @@ module Images
 
       assert_equal(rolf, FieldSlipClaim.holder(@obs.id).user)
       assert_select("a[href=?]",
-                    project_slip_reviews_path(@project.id, page: 2),
+                    project_field_slip_review_items_path(@project.id, page: 2),
                     text: :field_slip_review_back.l)
       assert_select("input[name='review'][value=?]", @project.id.to_s)
       assert_select("button[name='next']",
                     text: :field_slip_review_save_and_next.l)
-      assert_select("form[action=?]",
-                    release_project_slip_reviews_path(
-                      @project.id, observation_id: @obs.id, page: 2
-                    ))
+      claim = FieldSlipClaim.holder(@obs.id)
+      assert_select("form[action=?] input[name='_method'][value='delete']",
+                    project_field_slip_claim_path(@project.id, claim.id,
+                                                  page: 2))
     end
 
     # From the image page there is no list to go on to.
@@ -312,13 +312,12 @@ module Images
     def test_edit_from_elsewhere_offers_release_of_the_users_claim
       record_extract(fields: { "Collector" => "A" })
       join_project_as_admin(rolf)
-      FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
+      claim = FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
 
       get(:edit, params: { image_id: @image.id })
 
       assert_select("form[action=?]",
-                    release_project_slip_reviews_path(@project.id,
-                                                      observation_id: @obs.id))
+                    project_field_slip_claim_path(@project.id, claim.id))
     end
 
     def test_edit_warns_about_someone_elses_claim
@@ -381,7 +380,7 @@ module Images
                              next: "1", use: { "Collector" => "1" },
                              value: { "Collector" => "A" } })
 
-      assert_redirected_to(project_slip_reviews_path(@project.id))
+      assert_redirected_to(project_field_slip_review_items_path(@project.id))
       assert_flash_success
     end
 

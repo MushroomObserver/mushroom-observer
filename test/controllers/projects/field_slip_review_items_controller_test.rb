@@ -3,7 +3,7 @@
 require("test_helper")
 
 module Projects
-  class SlipReviewsControllerTest < FunctionalTestCase
+  class FieldSlipReviewItemsControllerTest < FunctionalTestCase
     def setup
       super
       @project = projects(:bolete_project) # admin: dick; member: mary
@@ -27,7 +27,7 @@ module Projects
         :field_slip_review_title.l(title: @project.title)
       )
       assert_select("#project_observation_subtabs a.active[href=?]",
-                    project_slip_reviews_path(@project.id))
+                    project_field_slip_review_items_path(@project.id))
       assert_equal(
         [:field_slip_review_kind_failed_read.l,
          :field_slip_review_kind_scan.l,
@@ -48,19 +48,18 @@ module Projects
                       read.image_id, review: @project.id, page: 1
                     ))
       assert_select("#slip_review form[action=?]",
-                    mark_reviewed_project_slip_reviews_path(
-                      @project.id, image_id: read.image_id, page: 1
-                    ))
+                    project_field_slip_extract_path(@project.id, read.id,
+                                                    page: 1))
       assert_select("#slip_review td",
                     text: :field_slip_review_scan_occurrence_full.l)
       assert_select("#slip_review form[action=?]",
-                    settle_project_slip_review_path(@project.id, scan.id,
-                                                    page: 1))
+                    project_field_slip_review_item_path(@project.id, scan.id,
+                                                        page: 1))
       assert_select("#slip_review a[href=?]",
                     "#{Inat::Constants::SITE}/observations/395041744")
       assert_select("#slip_review form[action=?]",
-                    settle_project_slip_review_path(@project.id,
-                                                    citation.id, page: 1))
+                    project_field_slip_review_item_path(@project.id,
+                                                        citation.id, page: 1))
       assert_select("#slip_review a[href=?]",
                     permanent_observation_path(
                       occurrence.primary_observation_id
@@ -124,39 +123,15 @@ module Projects
       item = add_item("citation", "395041744", "not_a_fungus")
       login("dick")
 
-      post(:settle, params: { project_id: @project.id, id: item.id,
-                              page: 2 })
+      patch(:update, params: { project_id: @project.id, id: item.id,
+                               page: 2 })
 
-      assert_redirected_to(project_slip_reviews_path(@project.id, page: 2))
+      assert_redirected_to(
+        project_field_slip_review_items_path(@project.id, page: 2)
+      )
       assert_equal(users(:dick), item.reload.settled_by)
       assert_not_nil(item.settled_at)
     end
-
-    def test_mark_reviewed
-      read = add_read(@read_image, "complete")
-      login("dick")
-
-      post(:mark_reviewed, params: { project_id: @project.id,
-                                     image_id: read.image_id })
-
-      assert_redirected_to(project_slip_reviews_path(@project.id))
-      assert(read.reload.reviewed?)
-      assert_equal(users(:dick), read.reviewed_by)
-    end
-
-    # A read of a photo on another Project's Observation stays as it was.
-    def test_mark_reviewed_ignores_a_read_off_the_project
-      image = images(:commercial_inquiry_image) # on no Observation
-      read = add_read(image, "complete")
-      login("dick")
-
-      post(:mark_reviewed, params: { project_id: @project.id,
-                                     image_id: image.id })
-
-      assert_not(read.reload.reviewed?)
-    end
-
-    # ---------- claims ----------
 
     def test_the_claimed_box_shows_who_holds_each_row
       add_read(@read_image, "complete")
@@ -165,14 +140,15 @@ module Projects
       get(:index, params: { project_id: @project.id })
       assert_select("#slip_review form[action=?] input[type=checkbox]" \
                     "[name='slip_review_claim[claimed]']",
-                    claim_project_slip_reviews_path(@project.id))
+                    project_field_slip_claims_path(@project.id))
       assert_select("#slip_review input[type=checkbox][checked]", count: 0)
 
-      FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
+      claim = FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
       get(:index, params: { project_id: @project.id })
       assert_select("#slip_review form[action=?] " \
                     "input[type=checkbox][checked]",
-                    release_project_slip_reviews_path(@project.id))
+                    project_field_slip_claim_path(@project.id, claim.id))
+      assert_select("#slip_review input[name='_method'][value='delete']")
       assert_select("#slip_review input[type=checkbox][disabled]", count: 0)
 
       FieldSlipClaim.where(observation_id: @obs.id).
@@ -182,69 +158,15 @@ module Projects
       assert_select("#slip_review small", text: /\AClaimed by rolf until/)
     end
 
-    def test_claim
-      login("dick")
-
-      post(:claim, params: { project_id: @project.id,
-                             observation_id: @obs.id, page: 2 })
-
-      assert_redirected_to(project_slip_reviews_path(@project.id, page: 2))
-      assert_equal(users(:dick), FieldSlipClaim.holder(@obs.id).user)
-    end
-
-    def test_claim_refused_while_someone_else_holds_it
-      FieldSlipClaim.take(observation_id: @obs.id, user: users(:rolf))
-      login("dick")
-
-      post(:claim, params: { project_id: @project.id, observation_id: @obs.id })
-
-      assert_flash_warning
-      assert_equal(users(:rolf), FieldSlipClaim.holder(@obs.id).user)
-    end
-
-    def test_claim_ignores_an_observation_off_the_project
-      login("dick")
-
-      post(:claim, params: {
-             project_id: @project.id,
-             observation_id: observations(:minimal_unknown_obs).id
-           })
-
-      assert_equal(0, FieldSlipClaim.count)
-    end
-
-    def test_release
-      FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
-      login("dick")
-
-      post(:release, params: { project_id: @project.id,
-                               observation_id: @obs.id })
-
-      assert_redirected_to(project_slip_reviews_path(@project.id))
-      assert_nil(FieldSlipClaim.holder(@obs.id))
-    end
-
     def test_settle_refused_while_someone_else_holds_the_row
       item = add_item("citation", "395041744", "not_a_fungus")
       FieldSlipClaim.take(observation_id: @obs.id, user: users(:rolf))
       login("dick")
 
-      post(:settle, params: { project_id: @project.id, id: item.id })
+      patch(:update, params: { project_id: @project.id, id: item.id })
 
       assert_flash_warning
       assert_nil(item.reload.settled_at)
-    end
-
-    def test_mark_reviewed_lets_go_of_the_users_claim
-      read = add_read(@read_image, "complete")
-      FieldSlipClaim.take(observation_id: @obs.id, user: users(:dick))
-      login("dick")
-
-      post(:mark_reviewed, params: { project_id: @project.id,
-                                     image_id: read.image_id })
-
-      assert(read.reload.reviewed?)
-      assert_nil(FieldSlipClaim.holder(@obs.id))
     end
 
     private

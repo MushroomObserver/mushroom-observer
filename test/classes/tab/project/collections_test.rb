@@ -182,7 +182,8 @@ module Tab::Project
                           Tab::Project::ObservationSlipReview)
       tab = Tab::Project::ObservationSlipReview.new(project: bolete)
       assert_equal(:field_slip_review_tab.l, tab.title)
-      assert_equal(routes.project_slip_reviews_path(bolete.id), tab.path)
+      assert_equal(routes.project_field_slip_review_items_path(bolete.id),
+                   tab.path)
       assert_equal("slip_review", tab.nav_key)
     end
 
