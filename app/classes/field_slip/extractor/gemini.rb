@@ -45,9 +45,7 @@ class FieldSlip
       # `credentials.gemini` is an OrderedOptions, i.e. a Hash -- so
       # `.key` resolves to `Hash#key` and raises ArgumentError rather
       # than returning the API key. Subscript, not dot.
-      # GEMINI_API_KEY is for a developer's personal key: the committed
-      # development credentials can be opened by anyone (the README
-      # carries their master key), so a key put there is public.
+      # GEMINI_API_KEY is for a developer's personal key.
       def initialize(model: nil, api_key: nil)
         @model = model || self.class.configured_model
         @api_key = api_key || credentials[:key].presence ||
