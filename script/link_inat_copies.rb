@@ -25,14 +25,14 @@
 #
 # --import: imports the cited records MO holds no copy of, when each is
 # a fungus or slime mold seen near the foray Observation's place and
-# date (Inat::CitedImport). The dry run asks iNat which would qualify.
+# date (Inat::CitedImport), in one import per Project. The dry run asks
+# iNat which would qualify.
 class LinkInatCopies
   FLAGS = %w[--rescan --import --apply].freeze
   USAGE = "Usage: bin/rails runner script/link_inat_copies.rb PROJECT_ID " \
           "[--rescan] [--import] [--apply] [LOG_FILE ...]"
   # When DetectFieldSlipQRJob went into production.
   SCAN_STARTED = Time.zone.parse("2026-08-09")
-  REVIEW = [:other_slip, :implausible, :occurrence_full].freeze
 
   def self.parse(argv)
     ids, rest = argv.partition { |arg| arg.match?(/\A\d+\z/) }
@@ -87,7 +87,7 @@ class LinkInatCopies
   def report_citations
     tally = @outcomes.map { |_, o| o.status }.tally
     puts("Cited iNat numbers: #{tally.sort.to_h}")
-    REVIEW.each { |status| list(status) }
+    Inat::CitationLinker::REVIEW.each { |status| list(status) }
     list(@apply ? :linked : :linkable)
   end
 
@@ -129,29 +129,45 @@ class LinkInatCopies
       where(created_at: ...SCAN_STARTED).includes(:images).to_a
   end
 
+  # One import per Project, so a long list costs a few requests to iNat
+  # rather than several for each foray Observation.
   def import_cited
-    missing = @outcomes.select { |_, o| o.status == :no_import_copy }.
-              group_by(&:first)
-    missing.each_with_index do |(native, rows), index|
-      progress(index, "cited imports")
-      import_for(native, rows.map { |_, o| o.inat_id })
-      sleep(1) # iNat asks for no more than one request a second
-    end
+    uncopied_citations.group_by { |native, _| slip_project(native) }.
+      each_value { |citations| import_for(citations.to_h) }
   end
 
-  def import_for(native, inat_ids)
-    importer = Inat::CitedImport.new(native, inat_ids)
+  def uncopied_citations
+    @outcomes.select { |_, o| o.status == :no_import_copy }.
+      group_by(&:first).
+      transform_values { |rows| rows.map { |_, o| o.inat_id } }
+  end
+
+  def slip_project(native) = native.occurrence&.field_slip&.project
+
+  def import_for(citations)
+    importer = Inat::CitedImport.new(citations)
     record = @apply ? importer.run : importer.check
-    puts("  observation #{native.id} cites #{inat_ids.join(", ")}: " \
-         "#{import_result(record, importer.matching)}")
+    citations.each do |native, inat_ids|
+      ids = importer.matching_for(native).join(", ").presence || "none"
+      puts("  observation #{native.id} cites #{inat_ids.join(", ")}: " \
+           "#{@apply ? "imported" : "would import"} #{ids}" \
+           "#{turned_away(importer.rejections_for(native))}")
+    end
+    puts(import_summary(record, importer.matching))
   end
 
-  def import_result(record, matching)
-    ids = matching.join(", ").presence || "none"
-    return "would import #{ids}" unless @apply
-    return "imported none" unless record
+  def turned_away(rejections)
+    return "" if rejections.empty?
 
-    "import #{record.id} brings in #{ids}"
+    reasons = rejections.map { |id, why| "#{id} (#{why.to_s.tr("_", " ")})" }
+    "; turned away #{reasons.join(", ")}"
+  end
+
+  def import_summary(record, matching)
+    return "Would import #{matching.size} records in one import." unless @apply
+    return "Imported none." unless record
+
+    "Import #{record.id} brings in #{matching.size} records."
   end
 
   def progress(index, what)
@@ -188,7 +204,11 @@ class LinkInatCopies
     def run
       refusals = read_logs
       puts("In-use refusals in the logs for this Project: #{refusals.size}")
-      refusals.each { |code, obs| report(code, obs, outcome(code, obs)) }
+      refusals.each do |code, obs|
+        result = outcome(code, obs)
+        report(code, obs, result)
+        record(code, obs, result) if @apply
+      end
     end
 
     private
@@ -240,6 +260,15 @@ class LinkInatCopies
       return :not_an_import_copy unless obs.reflection?
 
       :slip_has_no_occurrence unless occurrence
+    end
+
+    # What is left goes on the Project's Slip Review page. A refusal for
+    # an Observation that is not an import copy is the in-use refusal
+    # the scan logged.
+    def record(code, obs, result)
+      result = :in_use if result == :not_an_import_copy
+      FieldSlipReviewItem.record_scan!(observation: obs, image: nil,
+                                       code: code, result: result)
     end
 
     def report(code, obs, outcome)

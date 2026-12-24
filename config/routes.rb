@@ -753,6 +753,14 @@ MushroomObserver::Application.routes.draw do
                              controller: "projects/target_names"
     resources :target_locations, only: [:create, :destroy],
                                  controller: "projects/target_locations"
+    # The Slip Review list and what its buttons change.
+    resources :field_slip_review_items,
+              only: [:index, :update],
+              controller: "projects/field_slip_review_items"
+    resources :field_slip_extracts, only: [:update],
+                                    controller: "projects/field_slip_extracts"
+    resources :field_slip_claims, only: [:create, :destroy],
+                                  controller: "projects/field_slip_claims"
     resources :updates, only: [:index],
                         controller: "projects/updates" do
       member do

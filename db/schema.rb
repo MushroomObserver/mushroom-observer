@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -154,6 +154,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
     t.datetime "last_alert_poll_at"
   end
 
+  create_table "field_slip_claims", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.integer "observation_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["observation_id"], name: "index_field_slip_claims_on_observation_id", unique: true
+  end
+
   create_table "field_slip_extracts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.integer "image_id", null: false
     t.integer "user_id", null: false
@@ -164,6 +173,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "status", default: "complete", null: false
+    t.datetime "reviewed_at"
+    t.integer "reviewed_by_id"
     t.index ["image_id"], name: "index_field_slip_extracts_on_image_id", unique: true
     t.index ["user_id"], name: "index_field_slip_extracts_on_user_id"
   end
@@ -179,6 +190,21 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120000) do
     t.string "title", limit: 100, default: "", null: false
     t.integer "user_id"
     t.boolean "one_per_page", default: false, null: false
+  end
+
+  create_table "field_slip_review_items", charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "observation_id", null: false
+    t.integer "image_id"
+    t.string "kind", null: false
+    t.string "code", null: false
+    t.string "reason", null: false
+    t.datetime "settled_at"
+    t.integer "settled_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["observation_id", "kind", "code"], name: "index_field_slip_review_items_on_problem", unique: true
+    t.index ["project_id", "settled_at"], name: "index_field_slip_review_items_on_project_id_and_settled_at"
   end
 
   create_table "field_slips", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

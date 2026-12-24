@@ -12,11 +12,13 @@ module Views::Controllers::Images::FieldSlipExtracts
     # needs a Name created or disambiguated before it can be proposed.
     prop :name_feedback, _Nilable(Hash), default: nil
     prop :given_name, _Nilable(String), default: nil
+    prop :context, _Nilable(::FieldSlip::ReviewContext), default: nil
 
     def view_template
       add_page_title(:field_slip_extract_title.t(id: @observation.id))
       container_class(:full)
 
+      render_claim
       render_flags
       render_observation_links
       render_main_row
@@ -29,10 +31,57 @@ module Views::Controllers::Images::FieldSlipExtracts
     # Observations, so they are one click away.
     def render_observation_links
       p(class: "mb-3") do
+        render_back_link
         Link(type: :get, name: :field_slip_extract_observation_link.l,
              target: permanent_observation_path(@observation.id))
         render_sibling_links
       end
+    end
+
+    def render_back_link
+      return unless @context&.from_list?
+
+      Link(type: :get, name: :field_slip_review_back.l,
+           target: project_field_slip_review_items_path(
+             @context.project.id, page: @context.page
+           ))
+      plain(" | ")
+    end
+
+    # Someone else's claim is a warning, not a lock: it lapses by itself,
+    # and the save still goes through. The viewer's own claim can be let go.
+    def render_claim
+      claim = @context&.claim
+      return unless claim
+
+      if @context.claimed_by_other?
+        Alert(level: :warning) { plain(claim_text(claim)) }
+      else
+        render_own_claim(claim)
+      end
+    end
+
+    def render_own_claim(claim)
+      project = @context.release_project
+      div(class: "mb-3") do
+        plain(claim_text(claim))
+        render_release(project) if project
+      end
+    end
+
+    def render_release(project)
+      whitespace
+      Button(type: :delete, name: :field_slip_review_release.l, size: :sm,
+             icon: nil, confirm: false, danger: false,
+             target: project_field_slip_claim_path(
+               project.id, @context.claim.id, page: @context.page
+             ))
+    end
+
+    def claim_text(claim)
+      :field_slip_review_claimed_by.l(
+        user: claim.user.login, time: claim.expires_at.strftime("%H:%M")
+      )
     end
 
     def render_sibling_links
@@ -130,6 +179,7 @@ module Views::Controllers::Images::FieldSlipExtracts
       render(Form.new(image: @extract.image, extract: @extract,
                       approved_name: (@given_name if @name_feedback.present?),
                       name_feedback: @name_feedback,
+                      context: @context,
                       review: FormObject::FieldSlipReview.build(
                         extract: @extract, observation: @observation,
                         user: @user

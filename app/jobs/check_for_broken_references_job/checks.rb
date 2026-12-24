@@ -57,10 +57,17 @@ class CheckForBrokenReferencesJob
       [ExternalSiteUsage,            :external_site,        :alert],
       [FieldSlip,                    :project,              :nil],
       [FieldSlip,                    :user,                 :alert],
+      [FieldSlipClaim,               :observation,          :delete],
+      [FieldSlipClaim,               :user,                 :delete],
       # An extract describes one image; without it there is nothing left
       # to review, so it goes rather than lingering as an orphan.
       [FieldSlipExtract,             :image,                :delete],
       [FieldSlipExtract,             :user,                 :alert],
+      [FieldSlipExtract,             :reviewed_by,          :nil],
+      [FieldSlipReviewItem,          :project,              :delete],
+      [FieldSlipReviewItem,          :observation,          :delete],
+      [FieldSlipReviewItem,          :image,                :nil],
+      [FieldSlipReviewItem,          :settled_by,           :nil],
       [FieldSlipJobTracker,          :user,                 :alert],
       [GlossaryTerm,                 :rss_log,              :nil],
       [GlossaryTerm,                 :thumb_image,          :alert],

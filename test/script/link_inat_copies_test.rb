@@ -8,6 +8,8 @@ class LinkInatCopiesTest < UnitTestCase
 
   FakeImport = Struct.new(:matching) do
     def check = matching
+    def matching_for(_native) = matching
+    def rejections_for(_native) = { "388000002" => :not_a_fungus }
     def run = InatImport.new(id: 77)
   end
 
@@ -54,6 +56,8 @@ class LinkInatCopiesTest < UnitTestCase
                  out)
     assert_match(/Would queue \d+ photo scans for 1 import copies/, out)
     assert_match(/cites 388000001: would import 388000001/, out)
+    assert_match(/388000001; turned away 388000002 \(not a fungus\)/, out)
+    assert_match(/Would import 1 records in one import/, out)
     assert_match(/Dry run.*--rescan --import --apply/, out)
     assert_nil(@copy.reload.occurrence_id)
   end
@@ -72,7 +76,8 @@ class LinkInatCopiesTest < UnitTestCase
       end
     end
 
-    assert_match(/cites 388000001: import 77 brings in 388000001/, @out)
+    assert_match(/cites 388000001: imported 388000001/, @out)
+    assert_match(/Import 77 brings in 1 records/, @out)
 
     assert_equal(@native.reload.occurrence, @copy.reload.occurrence)
   end
@@ -119,6 +124,13 @@ class LinkInatCopiesTest < UnitTestCase
       assert_match(/observation #{elsewhere.id} OPEN-0980: already_in_an/,
                    out)
       assert_no_match(/observation #{@copy.id} OPEN-0980/, out)
+      assert_equal(0, FieldSlipReviewItem.count)
+
+      run_script(file.path, "--apply")
+      item = FieldSlipReviewItem.find_by(observation: elsewhere)
+      assert_equal(%w[scan OPEN-0980 already_in_an_occurrence],
+                   [item.kind, item.code, item.reason])
+      assert_not(FieldSlipReviewItem.exists?(observation: @copy))
     end
   end
 

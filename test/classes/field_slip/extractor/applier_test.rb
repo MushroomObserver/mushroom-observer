@@ -17,12 +17,53 @@ class FieldSlip::Extractor::ApplierTest < UnitTestCase
     @obs.reload
   end
 
+  def keep_location_applier(chosen)
+    FieldSlip::Extractor::Applier.new(
+      observation: @obs, chosen: chosen, user: rolf,
+      template: FieldSlip::Template.for(:mo)
+    ).keeping_location
+  end
+
+  # A project with no area of its own fits any Location.
+  def test_keeping_location_keeps_any_location_without_an_area
+    @obs.field_slip.event_project.update!(location: nil)
+    @obs.update!(location: locations(:burbank),
+                 where: locations(:burbank).name)
+    applier = keep_location_applier({ "Location" => "Old Forge Rd." })
+    applier.apply
+
+    assert_equal(locations(:burbank), @obs.reload.location)
+    assert_equal("Old Forge Rd.", applier.unrecognized_place)
+  end
+
+  def test_keeping_location_stores_the_text_when_nothing_fits
+    @obs.field_slip.event_project.update!(location: locations(:albion))
+    @obs.update!(location: locations(:burbank),
+                 where: locations(:burbank).name)
+    applier = keep_location_applier({ "Location" => "Old Forge Rd." })
+    applier.apply
+
+    assert_nil(@obs.reload.location)
+    assert_equal("Old Forge Rd.", @obs.where)
+    assert_nil(applier.unrecognized_place)
+  end
+
   def test_applies_only_what_was_chosen
     was = @obs.when
     apply_fields({ "Collector" => "Scott Shapiro" })
 
     assert_equal("Scott Shapiro", @obs.collector)
     assert_equal(was, @obs.when, "an unchosen field is left alone")
+  end
+
+  def test_assign_leaves_the_observation_unsaved
+    FieldSlip::Extractor::Applier.new(
+      observation: @obs, chosen: { "Collector" => "Scott Shapiro" },
+      user: nil, template: FieldSlip::Template.for(:mo)
+    ).assign
+
+    assert_equal("Scott Shapiro", @obs.collector)
+    assert_not_equal("Scott Shapiro", @obs.reload.collector)
   end
 
   def test_writes_notes_fields_under_their_keys

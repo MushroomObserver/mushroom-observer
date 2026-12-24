@@ -40,6 +40,7 @@ class ExtractFieldSlipJob < ApplicationJob
       prompt_version: FieldSlip::Extractor::PROMPT_VERSION
     )
     attach_read_code(image, user, extract)
+    settle_if_safe(extract)
     extract
   rescue RestClient::Exceptions::Timeout => e
     return retry_job(wait: TIMEOUT_WAIT) if executions < TIMEOUT_ATTEMPTS
@@ -80,6 +81,15 @@ class ExtractFieldSlipJob < ApplicationJob
       "ExtractFieldSlipJob: read code #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"
     )
+    FieldSlipReviewItem.record_scan!(observation: observation, image: image,
+                                     code: code, result: result)
+  end
+
+  # A read that would change nothing on its Observation, or only add
+  # what is safe to add without a person (see ReadScore#settle!), is
+  # settled here and stays off the Slip Review list.
+  def settle_if_safe(extract)
+    FieldSlip::ReadScore.new(extract.reload).settle!
   end
 
   # An image on several observations makes "whose slip is this?"

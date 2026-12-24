@@ -48,6 +48,8 @@ class DetectFieldSlipQRJob < ApplicationJob
       "DetectFieldSlipQRJob: #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"
     )
+    FieldSlipReviewItem.record_scan!(observation: observation, image: image,
+                                     code: code, result: result)
     return unless result == :attached
 
     # This image just proved itself to be a slip photo, so read it now

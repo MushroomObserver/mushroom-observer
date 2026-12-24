@@ -2706,6 +2706,7 @@
   field_slip_extract_vote: Confidence for the proposed name
   field_slip_extract_id: ID written on the slip
   field_slip_extract_propose: Propose this as a name for the observation
+  field_slip_extract_name_already_proposed: "[name] already proposed for this observation"
   field_slip_extract_locality: Locality
   field_slip_extract_apply: Save this to the observation
   field_slip_extract_inat: is an iNat ID
@@ -2724,6 +2725,49 @@
   field_slip_extract_retry: Try Again
   field_slip_extract_observation_link: Go to the observation
   field_slip_extract_same_occurrence: "Same Occurrence:"
+  field_slip_review_tab: Slip Review
+  field_slip_review_title: "Slip Review for [title] Project"
+  field_slip_review_help: Field slip problems the automatic steps could not settle. Settle a row once it is handled, or once nothing needs doing.
+  field_slip_review_failed_reads: "Slip reads that failed ([count])"
+  field_slip_review_scan_problems: "Scans that could not attach their slip ([count])"
+  field_slip_review_citation_problems: "Cited iNat numbers left for review ([count])"
+  field_slip_review_unreviewed_reads: "Slip reads nobody has reviewed ([count])"
+  field_slip_review_none: Nothing to review.
+  field_slip_review_th_type: Type
+  field_slip_review_th_observation: Observation
+  field_slip_review_th_code: Slip or iNat number
+  field_slip_review_th_problem: Problem
+  field_slip_review_th_actions: Actions
+  field_slip_review_kind_failed_read: Failed read
+  field_slip_review_kind_scan: Scan
+  field_slip_review_kind_citation: Cited iNat number
+  field_slip_review_kind_unreviewed_read: Unreviewed read
+  field_slip_review_open_read: Review the read
+  field_slip_review_settle: Settled
+  field_slip_review_mark_reviewed: Mark reviewed
+  field_slip_review_th_claimed: Claimed
+  field_slip_review_claimed_by: "Claimed by [user] until [time]"
+  field_slip_review_claimed_flash: "[user] has claimed Observation [id] until [time]."
+  field_slip_review_release: Release
+  field_slip_review_back: Back to Slip Review
+  field_slip_review_save_and_next: Save and next
+  field_slip_review_none_left: No unclaimed reads are left to review.
+  field_slip_review_scan_in_use: The slip is in another Occurrence, and this Observation is not an iNat import copy.
+  field_slip_review_scan_occurrence_full: The slip's Occurrence is full.
+  field_slip_review_scan_closed_project: The slip's Project is closed to this Observation.
+  field_slip_review_scan_occurrence_conflict: This Observation is in a different Occurrence.
+  field_slip_review_scan_invalid: The code read is not a valid slip code.
+  field_slip_review_scan_already_in_an_occurrence: This Observation is already in a different Occurrence.
+  field_slip_review_scan_slip_has_no_occurrence: The slip is not on any Occurrence.
+  field_slip_review_citation_other_slip: The iNat import copy holds a different slip.
+  field_slip_review_citation_implausible: The number is the wrong length for an iNat number.
+  field_slip_review_citation_occurrence_full: Adding the iNat import copy would overfill the Occurrence.
+  field_slip_review_citation_not_a_fungus: The iNat record is not a fungus or slime mold.
+  field_slip_review_citation_no_taxon: The iNat record has no taxon.
+  field_slip_review_citation_no_date: The iNat record has no date.
+  field_slip_review_citation_seen_too_far_apart_in_time: The iNat record was seen more than 3 days from this Observation.
+  field_slip_review_citation_seen_too_far_away: The iNat record was seen more than 250 km from this Observation.
+  field_slip_review_citation_not_on_inat: No public iNat record has this number.
   field_slip_extract_attach_code: attach this field slip
   field_slip_extract_code_matches: matches the attached field slip
   field_slip_extract_none_yet: This photo has not been scanned for field slip data yet.
@@ -2747,7 +2791,8 @@
   field_slip_attach_reason_occurrence_conflict: this observation's matching observations already carry a different field slip
   observation_field_slip_in_use: 'Field slip [code] was detected in a photo, but it is already attached to "another observation":[url], so it was not attached automatically. Use Read Field Slip to review the photo — saving the review will link this observation to the same field slip.'
   field_slip_extract_project_joined: Added the observation to [title], whose constraints it now satisfies.
-  field_slip_extract_conflict: The saved values violate the constraints of [title], but field slip [code] already belongs to another observation there — a conflict only a person can sort out. The values were kept, and this observation was removed from the field slip and the project.
+  field_slip_extract_violation: This observation does not meet the constraints of [title] ([problems]). It keeps field slip [code]; correct its location or date to clear this warning.
+  field_slip_extract_place_kept: The slip's location "[place]" is not a location MO knows, so this observation keeps [location].
   field_slip_extract_add_alias: Add this abbreviation
   field_slip_extract_code_mismatch: "The slip in this photo reads [read], but the observation is attached to field slip [attached]. Check that this is the right photo before saving."
   field_slip_extract_unknown_alias: "No project abbreviation is defined for [name], so the location was left as written."

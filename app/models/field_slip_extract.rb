@@ -13,6 +13,7 @@
 class FieldSlipExtract < AbstractModel
   belongs_to :image
   belongs_to :user
+  belongs_to :reviewed_by, class_name: "User", optional: true
 
   validates :provider, presence: true
   validates :model, presence: true
@@ -48,6 +49,7 @@ class FieldSlipExtract < AbstractModel
   def self.start!(image:, user:)
     extract = find_or_initialize_by(image_id: image.id)
     extract.update!(user: user, status: "pending", provider: "gemini",
+                    reviewed_at: nil, reviewed_by: nil,
                     model: FieldSlip::Extractor::Gemini.configured_model,
                     prompt_version: FieldSlip::Extractor::PROMPT_VERSION)
     extract
@@ -59,6 +61,7 @@ class FieldSlipExtract < AbstractModel
     extract.update!(
       user: user, provider: result.provider, model: result.model,
       prompt_version: prompt_version, status: "complete",
+      reviewed_at: nil, reviewed_by: nil,
       data: { "fields" => result.fields, "confidence" => result.confidence,
               "template" => result.template,
               "slip_present" => result.slip_present,
@@ -78,6 +81,13 @@ class FieldSlipExtract < AbstractModel
     extract.save!
     extract
   end
+
+  # A new read starts unreviewed (see start! and record).
+  def mark_reviewed!(user)
+    update!(reviewed_at: Time.zone.now, reviewed_by: user)
+  end
+
+  def reviewed? = reviewed_at.present?
 
   def pending? = status == "pending"
   def failed? = status == "failed"
