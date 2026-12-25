@@ -128,17 +128,21 @@ module Views::Controllers::Observations
 
     def form_data_attributes
       {
-        controller: "form-images form-exif map",
-        action: "map:reenableBtns@window->form-exif#reenableButtons",
+        controller: "form-images--observation form-images--exif map",
+        action:
+          "map:reenableBtns@window->form-images--exif#reenableButtons",
         map_autocompleter__location_outlet:
           "#observation_location_autocompleter",
         map_open: "false",
-        form_exif_autocompleter__location_outlet:
+        form_images__exif_autocompleter__location_outlet:
           "#observation_location_autocompleter",
-        form_exif_map_outlet: "#observation_form",
+        form_images__exif_map_outlet: "#observation_form",
+        get_template_uri:
+          images_item_template_path(target_type: "Observation"),
+        record_param: "observation",
         upload_max_size: MO.image_upload_max_size.to_s,
         localization: image_upload_localization.to_json,
-        form_images_target: "form",
+        form_images__observation_target: "form",
         exif_used: (!create?).to_s
       }
     end

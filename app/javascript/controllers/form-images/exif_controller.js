@@ -9,10 +9,12 @@ const internalConfig = {
   }
 }
 
-// The "form-exif" controller works together with the "form-images" controller
-// to read the EXIF image data from an uploaded image during record creation UX.
+// Works together with the "form-images--observation" controller to read
+// the EXIF image data from an uploaded image during record creation UX.
 // This controller needs to be on the whole form, to enable the large drop area
 // (formerly the "observation_images" section of the form).
+//
+// Connects to data-controller="form-images--exif"
 export default class extends Controller {
   static targets = ["carousel", "item", "useExifBtn",
     "collapseFields", "collapseCheck"]
@@ -51,8 +53,6 @@ export default class extends Controller {
   // When Turbo prepends the carousel item to the page, we need to
   // populate the form with a few details about the file from the EXIF data
   itemTargetConnected(itemElement) {
-    // console.log("itemTargetConnected")
-    // console.log(itemElement);
     // Skip if already initialized to avoid re-extracting EXIF data
     if (itemElement.dataset.initialized == "true") return;
 
@@ -106,18 +106,19 @@ export default class extends Controller {
 
   // Mark an item's EXIF step complete without applying any data -- used
   // when there was no parseable EXIF or the image failed to load, so the
-  // "all items settled" gate in form-images stops waiting on it (#5238).
+  // "all items settled" gate in form-images--observation stops waiting on
+  // it (#5238).
   markExifSettled(itemElement) {
     if (itemElement.dataset.initialized == "true") return;
 
     itemElement.dataset.initialized = "true";
-    // target: itemElement -- form-images'
-    // data-action="form-exif:populated->form-images#itemExifPopulated"
+    // target: itemElement -- form-images--observation's
+    // data-action="form-images--exif:populated->form-images--observation#itemExifPopulated"
     // is declared on the carousel item, and Stimulus events only
     // bubble upward. Without an explicit target: this dispatches on
     // this.element (the shared <form>, an ancestor of the item), so
-    // it would never reach that action -- form-images#itemExifPopulated
-    // would never fire and exif_populated would never be set.
+    // it would never reach that action -- itemExifPopulated would
+    // never fire and exif_populated would never be set.
     this.dispatch("populated", { target: itemElement });
   }
 
@@ -142,8 +143,9 @@ export default class extends Controller {
     this.populateExifGPS(itemElement, exif_data);
     this.populateExifDate(itemElement, exif_data);
 
-    // emit an event that form-images listens for, to set item.exif_populated
-    // (target: itemElement -- see markExifSettled for why)
+    // emit an event that form-images--observation listens for, to set
+    // item.exif_populated (target: itemElement -- see markExifSettled
+    // for why)
     this.dispatch("populated", { target: itemElement });
 
     // If this is the first one, transfer the exif data to the obs fields
@@ -180,7 +182,7 @@ export default class extends Controller {
       // Set item's data-geocode attribute so we can have a record
       itemElement.dataset.geocode = JSON.stringify(latLngAlt);
 
-      // These are spans, not inputs — set innerText, not value
+      // These are spans, not inputs — set innerText, not value
       _exif_lat.innerText = lat == null ? lat : lat.toFixed(4);
       _exif_lng.innerText = lng == null ? lng : lng.toFixed(4);
       _exif_alt.innerText = alt == null ? alt : alt.toFixed(0);
@@ -471,25 +473,4 @@ export default class extends Controller {
       + _months[simpleDate.month - 1]
       + "-" + simpleDate.year;
   }
-
-  /** Geocode Helpers **/
-
-  // Create a map object and specify the DOM element for display.
-  // showGeocodeOnMap({ params: { latLngAlt } }) {
-  //   const _latLng = { lat: latLngAlt.lat, lng: latLngAlt.lng },
-  //     _map_container = document.getElementById('geocode_map');
-
-  //   _map_container.setAttribute('height', '250');
-
-  //   // Issue: there should not be two google maps on the page.
-  //   const _map = new google.maps.Map(_map_container, {
-  //     center: _latLng,
-  //     zoom: 12
-  //   });
-
-  //   new google.maps.Marker({
-  //     map: _map,
-  //     position: _latLng
-  //   });
-  // }
 }

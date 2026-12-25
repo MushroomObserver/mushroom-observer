@@ -236,7 +236,7 @@ class Components::ApplicationForm < Superform::Rails::Form
              data: { target_attr_key => "keepOrEditBtn",
                      map_target: "boxLockToggle",
                      action: "map#toggleBoxLock " \
-                             "form-exif#showFields",
+                             "form-images--exif#showFields",
                      tooltip_target: "tip", placement: "top",
                      active_title: edit_text,
                      title: keep_text })

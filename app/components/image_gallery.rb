@@ -96,7 +96,7 @@ class Components::ImageGallery < Components::Base
       next unless image
 
       carousel.thumb(id: "carousel_thumbnail_#{image.id}",
-                     data: { form_images_target: "thumbnail",
+                     data: { "form-images--observation-target" => "thumbnail",
                              image_uuid: image.id,
                              image_status: "good" }) do
         render(Components::ImageGallery::Thumbnail.new(

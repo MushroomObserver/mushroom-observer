@@ -354,11 +354,11 @@ class ApplicationController < ActionController::Base
   end
 
   # Shared flash-reporting entry point for an image upload: profile's
-  # and a project's single photo field, and the staged-upload-and-
+  # and a project's single photo field, and the turbo-upload-and-
   # attach flow shared by GlossaryTerm/User/Project
   # (Images::UploadsController#create_and_attach).
   def upload_image(attributes)
-    result = ImageUpload.create(attributes)
+    result = Image::Upload.create(attributes)
     return flash_uploaded_image(result.image) if result.success?
 
     flash_image_upload_error(result.image)

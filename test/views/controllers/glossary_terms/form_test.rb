@@ -6,6 +6,7 @@ module Views::Controllers::GlossaryTerms
   class FormTest < ComponentTestCase
     def setup
       super
+      @user = users(:rolf)
       @glossary_term = GlossaryTerm.new
       @html = render_form
     end
@@ -28,39 +29,25 @@ module Views::Controllers::GlossaryTerms
       assert_html(@html, "button[type='submit']", text: :save.ti)
     end
 
-    def test_new_record_has_no_image_management
-      assert_includes(@html, :glossary_term_images_none.l)
+    # A new term has no id yet to attach against, so uploaded images
+    # stay pending (good_image_ids) until the form itself submits --
+    # no persisted-record gallery, no reuse link yet.
+    def test_new_record_has_upload_carousel_no_persisted_gallery
+      assert_html(@html, "input[type='file']")
+      assert_html(@html,
+                  "input[type='hidden'][name='glossary_term[good_image_ids]']")
       assert_no_html(@html, "#glossary_term_images_gallery")
+      assert_no_html(@html, "a", text: :image_reuse_images.l)
     end
 
     def test_existing_record_has_image_gallery_and_add_controls
       @glossary_term = glossary_terms(:plane_glossary_term)
-      html = render_form(persisted_upload_props)
+      html = render_form
 
       assert_html(html, "#glossary_term_images_gallery")
       assert_includes(html, :glossary_term_images_heading.l)
       assert_html(html, "a", text: :image_reuse_images.l)
-      assert_html(html, "input[type='file'][multiple][name='image[upload]']")
-    end
-
-    def test_existing_record_has_copyright_and_license_fields
-      @glossary_term = glossary_terms(:plane_glossary_term)
-      license = licenses(:ccnc25)
-      html = render_form(persisted_upload_props(
-                           upload_copyright_holder: "Rolf Singer",
-                           upload_copyright_year: 2020,
-                           licenses: License.available_names_and_ids(license),
-                           upload_license_id: license.id
-                         ))
-
-      assert_includes(html, :image_copyright_holder.l)
-      assert_includes(html, :image_copyright_warning.l)
-      assert_html(html, "input[name='image[copyright_holder]']" \
-                        "[value='Rolf Singer']")
-      assert_html(html, "select[name='image[copyright_year]'] " \
-                        "option[value='2020'][selected]")
-      assert_html(html, "select[name='image[license_id]'] " \
-                        "option[value='#{license.id}'][selected]")
+      assert_html(html, "input[type='file']")
     end
 
     def test_form_has_correct_attributes_for_new_record
@@ -101,16 +88,8 @@ module Views::Controllers::GlossaryTerms
 
     private
 
-    def render_form(upload_props = {})
-      render(Form.new(@glossary_term, **upload_props))
-    end
-
-    def persisted_upload_props(upload_copyright_holder: "Test User",
-                               upload_copyright_year: Time.zone.now.year,
-                               licenses: [["Creative Commons", 1]],
-                               upload_license_id: 1)
-      { upload_copyright_holder:, upload_copyright_year:, licenses:,
-        upload_license_id: }
+    def render_form(good_images: [])
+      render(Form.new(@glossary_term, user: @user, good_images: good_images))
     end
   end
 end

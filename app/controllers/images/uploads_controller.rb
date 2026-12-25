@@ -4,15 +4,16 @@ module Images
   # `create` serves two distinct shapes, picked by whether
   # `params[:target_type]` is present:
   #
-  # - Absent: builds an orphan Image with no target yet (the
+  # - Absent: builds an Image with no target yet -- temporarily
+  #   unattached, pending attachment in a later request (the
   #   observation-create form's multi-image gallery, before the
-  #   Observation itself exists) and responds JSON. Unchanged from
+  #   Observation itself exists) -- and responds JSON. Unchanged from
   #   before this controller grew the attach step below.
   # - Present: builds the Image AND attaches it to that target
   #   (GlossaryTerm/User/Project; see Images::Attachable), responding
   #   turbo_stream with that target's current-image(s) display. This
-  #   is the staged-upload flow's manual fetch target (see
-  #   `staged_upload_fields`/image-attachment_controller.js).
+  #   is the turbo-upload flow's manual fetch target (see
+  #   `turbo_upload_fields`/image-attachment_controller.js).
   class UploadsController < ApplicationController
     include Attachable
 
@@ -21,14 +22,14 @@ module Images
     def create
       return create_and_attach if params[:target_type].present?
 
-      create_orphan_image
+      create_unattached_image
     end
 
     private
 
-    def create_orphan_image
+    def create_unattached_image
       args = params[:image] || {}
-      result = ImageUpload.create(image_attributes(args), url: args[:url])
+      result = Image::Upload.create(image_attributes(args), url: args[:url])
       raise(result.image.formatted_errors.join("\n")) unless result.success?
 
       render_image(result.image, args)
@@ -37,7 +38,7 @@ module Images
     end
 
     ############################################################################
-    # Build-and-attach: the staged-upload flow.
+    # Build-and-attach: the turbo-upload flow.
 
     def create_and_attach
       return unless (@target = find_target!(params[:target_type],
@@ -85,7 +86,7 @@ module Images
         created_at: Time.zone.now,
         user: @user,
         when: image_date(args),
-        license_id: args[:license].to_i,
+        license_id: args[:license_id].to_i,
         notes: args[:notes].to_s,
         copyright_holder: args[:copyright_holder].to_s,
         original_name: image_original_name(args)

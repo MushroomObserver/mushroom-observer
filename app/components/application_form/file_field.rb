@@ -1,22 +1,26 @@
 # frozen_string_literal: true
 
 class Components::ApplicationForm < Superform::Rails::Form
-  # Bootstrap file input field component with form-group wrapper and slots
-  # Matches the markup and behavior of file_field_with_label helper
+  # Bootstrap file input field component with form-group wrapper and slots.
   #
-  # Supports two modes:
-  # 1. Default (file-input controller): Single file with validation
-  # 2. Custom controller: For multi-file uploads (e.g., form-images)
+  # A single-file field gets file-input's type/size validation even
+  # with a custom controller -- both actions fire on `change`,
+  # file-input's listed first. `multiple: true` skips validation:
+  # file-input#validate checks `files[0]` only, which would wrongly
+  # clear a multi-file selection over one bad file.
   #
-  # @example Default usage (single file with validation)
+  # @example Default
   #   form.file_field(:image)
   #
-  # @example Multi-file with custom controller
-  #   form.file_field(:images,
-  #     multiple: true,
-  #     controller: "form-images",
-  #     action: "change->form-images#addSelectedFiles")
+  # @example Custom controller, single file (validation still applies)
+  #   form.file_field(:upload, controller: "image-attachment",
+  #                            action: "change->image-attachment#select")
   #
+  # @example Custom controller, multiple files (no validation)
+  #   form.file_field(:images, multiple: true,
+  #                            controller: "form-images--observation",
+  #                            action: "change->form-images--observation" \
+  #                                    "#addSelectedFiles")
   class FileField < Superform::Rails::Components::Input
     include Phlex::Slotable
     include FieldLabelRow
@@ -57,10 +61,19 @@ class Components::ApplicationForm < Superform::Rails::Form
       class_names(base, wrap_class)
     end
 
+    # A custom controller's scope is an ancestor element the caller
+    # already set up (e.g. the div wrapping both this field and the
+    # gallery/preview it's paired with) -- this wrapper doesn't
+    # repeat it, only declares `file-input`'s scope, which belongs
+    # here. See the class comment for when that's skipped.
     def wrapper_data
-      return {} if custom_controller?
+      return {} if skip_validation?
 
       { controller: "file-input" }
+    end
+
+    def skip_validation?
+      custom_controller? && attributes[:multiple]
     end
 
     def show_label?
@@ -101,28 +114,40 @@ class Components::ApplicationForm < Superform::Rails::Form
     end
 
     def file_input_data
-      custom_controller? ? custom_data_attributes : default_data_attributes
+      return custom_data_attributes(action: attributes[:action]) if
+        skip_validation?
+
+      merged_data_attributes
     end
 
     def custom_controller?
       attributes[:controller].present?
     end
 
-    def custom_data_attributes
-      { action: attributes[:action] }.merge(attributes[:data] || {})
+    # file-input's validate action is listed first -- it clears an
+    # invalid file before the custom controller's `change` action,
+    # next in the same `data-action` list, sees it.
+    def merged_data_attributes
+      action = [default_action, attributes[:action]].compact.join(" ")
+      custom_data_attributes(action: action).merge(validation_data_attrs)
     end
 
-    def default_data_attributes
+    def custom_data_attributes(action:)
+      { action: action }.merge(attributes[:data] || {})
+    end
+
+    def default_action
+      "change->file-input#validate"
+    end
+
+    def validation_data_attrs
       max_size = MO.image_upload_max_size
       max_size_in_mb = (max_size.to_f / 1024 / 1024).round
-      max_upload_msg = :validate_image_file_too_big.l(max: max_size_in_mb)
-
       {
-        action: "change->file-input#validate",
         file_input_target: "input",
         max_upload_size: max_size,
-        max_upload_msg: max_upload_msg
-      }.merge(attributes[:data] || {})
+        max_upload_msg: :validate_image_file_too_big.l(max: max_size_in_mb)
+      }
     end
   end
 end

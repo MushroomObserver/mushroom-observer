@@ -145,6 +145,7 @@ class ProjectsController < ApplicationController
     # free-text fallback for an unresolved name (see that method's
     # comment for why raw_place_name exists at all).
     @raw_place_name = params[:project][:place_name]
+    @new_image_id = new_attached_image(:project)&.id
     image_ivars
     render_new_view_invalid
   end
@@ -154,7 +155,6 @@ class ProjectsController < ApplicationController
 
     return redirect_to(project_path(@project.id)) unless permission!(@project)
 
-    upload_image_if_present
     @summary = params[:project][:summary]
     @field_slip_prefix = params[:project][:field_slip_prefix]
     if valid_title && valid_where && valid_dates
@@ -211,7 +211,8 @@ class ProjectsController < ApplicationController
              project: @project, dates_any: @project_dates_any,
              upload_params: upload_params_hash,
              dubious_where_reasons: @dubious_where_reasons,
-             raw_place_name: @raw_place_name
+             raw_place_name: @raw_place_name,
+             new_image_id: @new_image_id
            ),
            status: status, **render_opts)
   end
@@ -268,24 +269,6 @@ class ProjectsController < ApplicationController
     @object_names = @project.observations.joins(:name).
                     select(Name[:text_name], Name[:id]).distinct.
                     order(Name[:text_name]).to_a
-  end
-
-  def upload_image_if_present
-    # Check if we need to upload an image.
-    image_params = params[:project][:image]
-    upload = image_params&.dig(:upload)
-    return if upload.blank?
-
-    image = upload_image(
-      image: upload,
-      user: @user,
-      when: Date.parse("#{image_params[:copyright_year]}0101"),
-      copyright_holder: image_params[:copyright_holder],
-      license: License.safe_find(image_params[:license_id])
-    )
-    return unless image
-
-    @project.image = image
   end
 
   ##############################################################################

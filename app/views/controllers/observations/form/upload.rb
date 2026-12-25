@@ -28,9 +28,9 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
   private
 
   # Says out loud what the form already does: the whole form is the
-  # drop target (see form-images_controller.js), and paste works
-  # anywhere too. Hidden on touch devices -- there's no drag source
-  # there, and the buttons speak for themselves.
+  # drop target (see form-images/observation_controller.js), and paste
+  # works anywhere too. Hidden on touch devices -- there's no drag
+  # source there, and the buttons speak for themselves.
   def render_drop_hint
     span(class: "drop-paste-hint font-weight-bold mr-3") do
       plain(:drop_or_paste_images.l)
@@ -48,8 +48,8 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
         # The visible button text isn't a <label> for the input, so
         # without this a screen reader announces just "file upload".
         aria_label: :select_photos.l,
-        controller: "form-images",
-        action: "change->form-images#addSelectedFiles",
+        controller: "form-images--observation",
+        action: "change->form-images--observation#addSelectedFiles",
         wrapper_options: { label: false, button_text: :select_photos.l,
                            wrap_class: "mb-0" }
       )
@@ -73,8 +73,8 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
         field_proxy,
         capture: "environment",
         aria_label: :take_photo.l,
-        controller: "form-images",
-        action: "change->form-images#addSelectedFiles",
+        controller: "form-images--observation",
+        action: "change->form-images--observation#addSelectedFiles",
         wrapper_options: { label: false, button_text: :take_photo.l,
                            wrap_class: "mb-0 ml-3 take-photo-field" }
       )
@@ -87,7 +87,7 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
       type: "hidden",
       name: "observation[good_image_ids]",
       value: @good_images.map(&:id).join(" "),
-      data: { form_images_target: "goodImageIds" }
+      data: { "form-images--observation-target" => "goodImageIds" }
     )
   end
 

@@ -104,19 +104,60 @@ module Images
     def test_create_and_attach_to_project
       project = projects(:empty_project)
       assert_nil(project.image)
+      license = licenses(:ccnc25)
 
       login("mary")
       assert_difference("Image.count", 1) do
-        post(:create, params: staged_params(target_type: "Project",
-                                            target_id: project.id))
+        post(:create, params: staged_params(
+          target_type: "Project", target_id: project.id,
+          copyright_holder: "Someone Else",
+          copyright_year: 2023, license_id: license.id
+        ))
       end
 
       assert_response(:success)
       project.reload
-      assert_not_nil(project.image)
+      assert_equal(Image.last, project.image)
+      assert_equal("Someone Else", project.image.copyright_holder)
+      assert_equal(2023, project.image.when.year)
+      assert_equal(license, project.image.license)
       assert_select(
         "turbo-stream[action='replace'][target='#{project_current_image_id}']"
       )
+    end
+
+    def test_create_and_attach_to_project_process_image_failure
+      project = projects(:empty_project)
+      num_images = Image.count
+      bad_image = images(:peltigera_image)
+
+      login("mary")
+      bad_image.stub(:process_image, false) do
+        Image.stub(:new, bad_image) do
+          post(:create, params: staged_params(target_type: "Project",
+                                              target_id: project.id))
+        end
+      end
+
+      assert_equal(num_images, Image.count)
+      assert_nil(project.reload.image)
+    end
+
+    def test_create_and_attach_to_project_save_failure
+      project = projects(:empty_project)
+      num_images = Image.count
+      bad_image = images(:peltigera_image)
+
+      login("mary")
+      bad_image.stub(:save, false) do
+        Image.stub(:new, bad_image) do
+          post(:create, params: staged_params(target_type: "Project",
+                                              target_id: project.id))
+        end
+      end
+
+      assert_equal(num_images, Image.count)
+      assert_nil(project.reload.image)
     end
 
     def test_create_and_attach_without_image_param_does_not_raise

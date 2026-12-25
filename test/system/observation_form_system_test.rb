@@ -201,7 +201,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       (() => {
         const form = document.getElementById('observation_form');
         const ctrl = window.Stimulus.getControllerForElementAndIdentifier(
-          form, 'form-images'
+          form, 'form-images--observation'
         );
         ctrl.submitForm = () => {};
         ctrl.uploadAll();

@@ -116,6 +116,9 @@ module Views::Controllers::Projects
                   "[data-collapse-switch-type='false'].collapse.#{EXPANDED}")
     end
 
+    # A new project has no id yet to attach against, so the image
+    # submits as a plain part of this create form instead -- the
+    # field is namespaced under `project[image]`, not bare `image`.
     def test_with_upload_params
       license = @user.license
       html = render_form(model: Project.new, upload_params: {
@@ -127,6 +130,36 @@ module Views::Controllers::Projects
 
       assert_html(html,
                   "input[type='file'][name='project[image][upload]']")
+      assert_html(html, "input[type='hidden'][name='project[new_image_id]']")
+    end
+
+    # A persisted project gets the full reuse + staged (confirm-
+    # button) async upload flow, plus its current-image display.
+    def test_with_upload_params_existing_record
+      project = projects(:eol_project)
+      license = @user.license
+      html = render_form(model: project, upload_params: {
+                           copyright_holder: @user.legal_name,
+                           copyright_year: 2026,
+                           licenses: License.available_names_and_ids(license),
+                           upload_license_id: license.id
+                         })
+
+      assert_html(html, "input[type='file'][name='image[upload]']")
+      assert_html(html, "##{Views::Controllers::Projects::CurrentImage::
+                        TARGET_ID}")
+      assert_html(
+        html,
+        "a[href='#{routes.images_reuse_path(target_type: "Project",
+                                            target_id: project.id)}']"
+      )
+      assert_html(
+        html,
+        "[data-action='image-attachment#confirmUpload']" \
+        "[data-image-attachment-url-param=" \
+        "'#{routes.upload_image_path(target_type: "Project",
+                                     target_id: project.id)}']"
+      )
     end
 
     private

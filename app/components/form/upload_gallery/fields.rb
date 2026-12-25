@@ -25,6 +25,7 @@ class Components::Form::UploadGallery::Fields < Components::Base
   prop :image, _Nilable(::Image), default: nil
   prop :img_id, Integer, &:to_i
   prop :upload, _Boolean, default: false
+  prop :record_param, ::String, default: "observation"
 
   def view_template
     upload_messages if @upload
@@ -98,7 +99,8 @@ class Components::Form::UploadGallery::Fields < Components::Base
 
   def image_field_proxy(field_key, value)
     type = @upload ? :image : :good_image
-    ApplicationForm.image_field_proxy(type, @img_id, field_key, value)
+    ApplicationForm.image_field_proxy(type, @img_id, field_key, value,
+                                      record_param: @record_param)
   end
 
   def license_options

@@ -33,12 +33,7 @@ class ProjectsControllerTest < FunctionalTestCase
         "end_date(1i)" => end_date&.year,
         "end_date(2i)" => end_date&.month,
         "end_date(3i)" => end_date&.day,
-        dates_any: opts.fetch(:dates_any, "false"),
-        image: {
-          license_id: licenses(:ccnc25).id,
-          copyright_holder: "Someone Else",
-          copyright_year: 2023
-        }
+        dates_any: opts.fetch(:dates_any, "false")
       }
     }
   end
@@ -387,6 +382,19 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_not_nil(member, "Cannot find ProjectMember")
     assert_equal("editing", member.trust_level)
     assert_flash_success([:add_project_success, :add_members_with_editing])
+  end
+
+  def test_create_project_attaches_deferred_image
+    title = "Project With A Deferred Image"
+    image = images(:disconnected_coprinus_comatus_image)
+    params = build_params(title, "summary")
+    params[:project][:new_image_id] = image.id.to_s
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_equal(image, project.image)
   end
 
   def test_create_project_with_any_dates
@@ -782,79 +790,6 @@ class ProjectsControllerTest < FunctionalTestCase
         end
       end
     end
-  end
-
-  def image_setup
-    setup_image_dirs
-    Rack::Test::UploadedFile.new(
-      Rails.root.join("test/images/sticky.jpg").to_s, "image/jpeg"
-    )
-  end
-
-  def test_add_banner_image
-    file = image_setup
-    num_images = Image.count
-    params = build_params("With background", "With background")
-    project = projects(:eol_project)
-    params[:id] = project.id
-    params[:project][:image][:upload] = file
-    File.stub(:rename, false) do
-      login("rolf", "testpassword")
-      put(:update, params: params)
-    end
-    assert_redirected_to(project_path(project.id))
-    assert_flash_success
-
-    project.reload
-    assert_equal(num_images + 1, Image.count)
-    assert_equal(Image.last.id, project.image_id)
-    upload = params[:project][:image]
-    assert_equal(upload[:copyright_holder],
-                 project.image.copyright_holder)
-    assert_equal(upload[:copyright_year], project.image.when.year)
-    assert_equal(upload[:license_id], project.image.license_id)
-  end
-
-  def test_bad_banner_image
-    file = image_setup
-    num_images = Image.count
-    params = build_params("Bad banner", "Bad banner")
-    project = projects(:eol_project)
-    params[:id] = project.id
-    params[:project][:image][:upload] = file
-    image = images(:peltigera_image)
-    image.stub(:process_image, false) do
-      File.stub(:rename, false) do
-        login("rolf", "testpassword")
-        Image.stub(:new, image) do
-          put(:update, params: params)
-        end
-      end
-    end
-
-    project.reload
-    assert_equal(num_images, Image.count)
-  end
-
-  def test_fail_save_banner_image
-    file = image_setup
-    num_images = Image.count
-    params = build_params("Bad banner", "Bad banner")
-    project = projects(:eol_project)
-    params[:id] = project.id
-    params[:project][:image][:upload] = file
-    image = images(:peltigera_image)
-    image.stub(:save, false) do
-      File.stub(:rename, false) do
-        login("rolf", "testpassword")
-        Image.stub(:new, image) do
-          put(:update, params: params)
-        end
-      end
-    end
-
-    project.reload
-    assert_equal(num_images, Image.count)
   end
 
   def test_fail_update

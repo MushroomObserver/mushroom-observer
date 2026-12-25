@@ -1,29 +1,31 @@
 import { Controller } from "@hotwired/stimulus"
-import { get, post, put } from '@rails/request.js'
+import { get, post } from '@rails/request.js'
 
-// When the user selects images, our JS loads them into browser memory. Note
-// that this takes a couple seconds, but it is NOT the upload step, even though
-// it may seem like it to the user: we are just displaying the image thumbnail
-// preview from memory, and offering form fields for the eventual Image record
-// creation. But nothing of the image exists on our servers yet.
-
-// On form submit, our JS blocks submission while it uploads the images,
-// creating Image records not yet associated with the Observation. Any
-// that fail get reported back; the good ones are kept as created
-// records, and the user can add more images or remove the bad ones.
-
-// Once every image processes cleanly, the JS adds the created image
-// IDs to the form and submits it programmatically -- images attach to
-// the Observation after it's created. This final step is quick; the
-// upload/process/transfer step above is most of the time “creating
-// the observation” takes.
-
+// Shared machinery for the form-images family of Stimulus controllers --
+// today `form-images/observation_controller.js` (Observation's form,
+// EXIF/GPS + drag-drop on top of this) and
+// `form-images/glossary_term_controller.js` (GlossaryTerm's upload
+// carousel). Each concrete controller still registers under its own
+// Stimulus identifier (`form-images--observation`,
+// `form-images--glossary-term`),
+// configured per instance via data attributes on the controller's root
+// element -- `get_template_uri` (the per-item carousel-slide template
+// endpoint, generalized by `target_type`) and `record_param` (the
+// top-level params key the slide's fields and thumb radio are
+// namespaced under, e.g. "observation" or "glossary_term" -- see
+// FieldProxy.image_proxy).
+//
+// On select, a file is only previewed and its fields revealed --
+// nothing uploads yet. The actual upload is triggered by the page's
+// main Save/Create button (see set_bindings' form.onsubmit), and runs
+// through the worker pool below rather than one request at a time:
+// uploads run concurrently (#5238), but unthrottled concurrency once
+// hung the production server, so any multi-file upload path needs this
+// cap, not just Observation's.
 const internalConfig = {
   block_form_submission: true,
   content: document.getElementById('content'),
-  get_template_uri: "/observations/images/uploads/new",
   upload_image_uri: "/images/uploads",
-  // progress_uri: "/ajax/upload_progress",
   dots: [".", "..", "..."],
   localized_text: {
     uploading_text: "Uploading",
@@ -35,27 +37,11 @@ const internalConfig = {
   }
 }
 
-// This controller needs to be on the whole form, to enable the large drop area.
-// (formerly "observation_images" section of the form)
-// Connects to data-controller="form-images"
-export default class extends Controller {
+export default class BaseImageUploadController extends Controller {
   static targets = ["form", "carousel", "item", "thumbnail", "removeImg",
-    "imageGpsMap", "goodImageIds"]
+    "goodImageIds"]
 
-  // How long submitWhenExifReady polls before giving up and submitting
-  // anyway (30 * 100ms = 3s). See submitWhenExifReady for why this is
-  // bounded rather than an unbounded wait.
-  static MAX_EXIF_WAIT_ATTEMPTS = 30
-
-  // Cap on images uploaded at once. Uploads run concurrently now (#5238),
-  // but an HTTP/2 connection multiplexes streams, bypassing the browser's
-  // ~6-connection limit, so without a cap every queued image would hit the
-  // server's image processor simultaneously. Set conservatively; raise or
-  // lower (1 == the old sequential behavior) as server load testing shows.
   static MAX_CONCURRENT_UPLOADS = 3
-
-  initialize() {
-  }
 
   connect() {
     this.element.dataset.formImages = "connected";
@@ -63,9 +49,9 @@ export default class extends Controller {
     Object.assign(this, internalConfig);
     Object.assign(this.localized_text,
       JSON.parse(this.element.dataset.localization));
+    this.get_template_uri = this.element.dataset.getTemplateUri;
+    this.record_param = this.element.dataset.recordParam;
 
-    // Doesn't seem reliably available from internalConfig.
-    // this.form = document.forms.observation_form;
     this.form = this.element;
     this.drop_zone = this.formTarget;
     this.submit_buttons = this.element.querySelectorAll('button[type="submit"]');
@@ -81,7 +67,6 @@ export default class extends Controller {
   }
 
   disconnect() {
-    document.removeEventListener('paste', this.paste_listener);
   }
 
   carouselTargetConnected() {
@@ -110,31 +95,7 @@ export default class extends Controller {
       )
     );
 
-    // Drag and Drop bindings on the form
-    this.drop_zone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      this.addDashedBorder();
-      return false;
-    });
-    this.drop_zone.addEventListener('dragenter', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.addDashedBorder();
-      return false;
-    });
-    this.drop_zone.addEventListener('dragleave', this.removeDashedBorder());
-
-    // ADDING FILES
-    this.drop_zone.addEventListener('drop', (e) => {
-      this.dropFiles(e);
-    });
-
-    // Paste works anywhere on the page, like drop works anywhere on
-    // the form. Document-level, so it needs the disconnect() cleanup.
-    this.paste_listener = (e) => { this.pasteFiles(e) };
-    document.addEventListener('paste', this.paste_listener);
-
-    // Detect when a user submits observation; includes upload logic
+    // Detect when a user submits the form; includes upload logic
     this.form.onsubmit = (event) => {
       if (this.block_form_submission) {
         this.uploadAll();
@@ -142,35 +103,6 @@ export default class extends Controller {
       }
       return true;
     };
-  }
-
-  addDashedBorder() {
-    // console.log("addDashedBorder")
-    this.drop_zone.classList.add('dashed-border');
-  }
-
-  removeDashedBorder() {
-    // console.log("removeDashedBorder")
-    this.drop_zone.classList.remove('dashed-border');
-  }
-
-  dropFiles(e) {
-    if (e.preventDefault) { e.preventDefault(); }
-    this.removeDashedBorder();
-    const dataTransfer = e.dataTransfer;
-    if (dataTransfer.files.length > 0)
-      this.addFiles(dataTransfer.files);
-  }
-
-  // Only claims the paste when the clipboard holds image files --
-  // pasting text into the form's inputs must stay untouched.
-  pasteFiles(e) {
-    const files = Array.from(e.clipboardData?.files || [])
-      .filter((file) => file.type.startsWith('image/'));
-    if (files.length === 0) return;
-
-    e.preventDefault();
-    this.addFiles(files);
   }
 
   addSelectedFiles(event) {
@@ -184,31 +116,6 @@ export default class extends Controller {
   /*     FileStore     */
   /*********************/
   // Container for the image files.
-
-  // Callback for form-exif's "populated" event, dispatched with an
-  // explicit target: itemElement so event.target resolves to this
-  // item, not the shared ancestor <form> -- otherwise exif_populated
-  // would stay unset, and submitWhenExifReady would always hit its
-  // timeout.
-  itemExifPopulated(event) {
-    const _item = this.findFileStoreItem(event.target);
-    // The item may already be gone (user removed it, or EXIF finished
-    // after `fileStore.items` drained past it during upload) -- `index`
-    // is kept in sync with removals, so a miss here means "no longer
-    // relevant," not a bug.
-    if (_item) _item.exif_populated = true;
-  }
-
-  // Checks `index`, not the upload-queue `items` array: `items` is
-  // drained via `.splice(0)` when the batch uploads (see `uploadAll`),
-  // so by the time uploading starts it's always empty -- `index` is the
-  // only place a full, still-accurate "every item added" list survives
-  // to this point.
-  areAllItemsExifPopulated() {
-    return Object.values(this.fileStore.index).every(
-      (item) => item.exif_populated
-    );
-  }
 
   addFiles(files) {
     // loop through attached FileList.
@@ -279,7 +186,7 @@ export default class extends Controller {
     // at a time. Snapshot the items (in selection order) off the queue.
     const _items = this.fileStore.items.splice(0);
     if (_items.length === 0) {
-      this.submitWhenExifReady();
+      this.afterBatchUploaded();
     } else {
       this.uploadBatch(_items);
     }
@@ -299,7 +206,7 @@ export default class extends Controller {
   // Upload every image in the batch concurrently (capped), then submit.
   // good_images is assembled from the succeeded items in their original
   // selection order -- not completion order -- so parallel uploads don't
-  // reorder the observation's images. On any failure the form is
+  // reorder the record's images. On any failure the form is
   // recovered and only the failed items are re-queued (#5238).
   async uploadBatch(items) {
     const _failed = await this.runUploads(
@@ -323,7 +230,7 @@ export default class extends Controller {
         this.setButtonLabel(element,
           this.localized_text.creating_observation_text);
       });
-      this.submitWhenExifReady();
+      this.afterBatchUploaded();
     }
   }
 
@@ -345,23 +252,17 @@ export default class extends Controller {
     return _failed;
   }
 
-  // EXIF extraction runs async per image, parallel with uploads --
-  // nothing guarantees it finishes first, so GPS/date could lose the
-  // race. Poll briefly instead of submitting mid-extraction. Bounded:
-  // an image with no/unparseable EXIF doesn't dispatch "populated",
-  // so MAX_EXIF_WAIT_ATTEMPTS caps the wait at 3s and submits anyway.
-  submitWhenExifReady(attempt = 0) {
-    if (this.areAllItemsExifPopulated() ||
-      attempt >= this.constructor.MAX_EXIF_WAIT_ATTEMPTS) {
-      this.block_form_submission = false;
-      this.submitForm();
-    } else {
-      setTimeout(() => this.submitWhenExifReady(attempt + 1), 100);
-    }
+  // Called once the whole batch (if any) has uploaded successfully.
+  // Observation's subclass overrides this to poll for EXIF extraction
+  // first (see observation_controller.js#submitWhenExifReady) --
+  // GlossaryTerm has no EXIF wiring, so submitting right away is correct.
+  afterBatchUploaded() {
+    this.block_form_submission = false;
+    this.submitForm();
   }
 
-  // Deferred via setTimeout: submitWhenExifReady sometimes calls this
-  // synchronously from inside the original onsubmit handler -- a
+  // Deferred via setTimeout: a batch-upload callback sometimes calls
+  // this synchronously from inside the original onsubmit handler -- a
   // same-stack requestSubmit() re-enters mid-submission and the
   // spec's reentrancy guard silently no-ops it. requestSubmit(),
   // unlike form.submit(), dispatches a submit event Turbo needs.
@@ -391,8 +292,6 @@ export default class extends Controller {
     item.uuid = uuid;
     item.dom_element = null;
     item.thumbnail_element = null;
-    item.exif_data = null;
-    item.exif_populated = false; // check the async status of files
     return item;
   }
 
@@ -431,8 +330,6 @@ export default class extends Controller {
   // - read the file with FileReader to display the image
   itemTargetConnected(itemElement) {
     itemElement.dataset.formImagesItem = "connected";
-    // console.log("itemTargetConnected")
-    // console.log(itemElement);
     if (itemElement.dataset.imageStatus == "good") return;
 
     this.sortCarousel();
@@ -568,7 +465,7 @@ export default class extends Controller {
 
     // `index` (keyed by uuid), not `items` -- `items` is a draining
     // upload queue and may no longer hold this item by the time this
-    // is called (e.g. EXIF extraction finishing after upload).
+    // is called.
     return this.fileStore.index[_identifiable?.dataset?.imageUuid];
   }
 
@@ -598,7 +495,9 @@ export default class extends Controller {
     }
   }
 
-  // Get the info straight from the form inputs.
+  // Get the info straight from the form inputs. Matched by id suffix,
+  // not the full id, so this works regardless of the record-type
+  // namespace prefix the fields were rendered under (FieldProxy.image_proxy).
   getUserEnteredInfo(item) {
     const _elem = item.dom_element,
       day = _elem.querySelector('[id$="when_3i"]').value,
@@ -628,20 +527,17 @@ export default class extends Controller {
     _fd.append("image[when][1i]", _info.year);
     _fd.append("image[notes]", _info.notes);
     _fd.append("image[copyright_holder]", _info.copyright_holder);
-    _fd.append("image[license]", _info.license);
+    _fd.append("image[license_id]", _info.license);
     _fd.append("image[original_name]", item.file_name);
     return _fd;
   }
 
-  // Image fields nest inside the obs form, so there's no form to
-  // submit -- builds a FormData object by hand. On success, remembers
-  // the image on the item (uploadBatch assembles good_images from
-  // these) and swaps the overlay to a checkmark. Doesn't chain to the
-  // next item -- runUploads owns the queue.
+  // Image fields nest inside the form, so there's no form to submit --
+  // builds a FormData object by hand. On success, remembers the image
+  // on the item (uploadBatch assembles good_images from these) and
+  // swaps the overlay to a checkmark. Doesn't chain to the next item --
+  // runUploads owns the queue.
   async uploadItem(item) {
-    // It would be nice to do a progress bar, but as of now, upload with
-    // readable stream is not implemented yet for fetch in the browser spec.
-    // https://stackoverflow.com/questions/35711724/upload-progress-indicators-for-fetch
     this.showUploadSpinner(item);
 
     const _formData = this.asFormData(item);
@@ -671,13 +567,13 @@ export default class extends Controller {
   }
 
   // uploadAll's inert lock is normally undone when the batch
-  // succeeds (uploadBatch -> submitWhenExifReady) or a fresh connect
+  // succeeds (uploadBatch -> afterBatchUploaded) or a fresh connect
   // after a Turbo-swapped form -- neither happens on failure, since
-  // the obs form doesn't submit. Re-queues the failed items
-  // (snapshotted off fileStore.items) so Create retries just those.
+  // the form doesn't submit. Re-queues the failed items
+  // (snapshotted off fileStore.items) so Create/Save retries just those.
   handleUploadFailures(items) {
     // Re-queue the failed items (their successful siblings already added
-    // their ids to good_images) so clicking Create again retries only
+    // their ids to good_images) so clicking Create/Save again retries only
     // those, then unlock the form the batch had left inert. One
     // unshift(...items) call, not a per-item loop -- unshifting items
     // one at a time reverses whatever order `items` arrived in.
@@ -734,9 +630,12 @@ export default class extends Controller {
   // by uploadBatch. Before this, the radio's value/id were a
   // placeholder ("true"/a client UUID); switching to the image's id
   // keeps the submitted thumb_image_id and the label's for= correct.
+  // `record_param` (e.g. "observation"/"glossary_term") is read from
+  // the controller's own data attribute -- see FieldProxy.image_proxy
+  // for the matching server-side namespace.
   updateThumbRadio(item, image) {
     const _radio = item.dom_element.querySelector(
-      'input[type="radio"][name="observation[thumb_image_id]"]'
+      `input[type="radio"][name="${this.record_param}[thumb_image_id]"]`
     );
     const _label = _radio.closest("label");
     const _new_id = `thumb_image_id_${image.id}`;

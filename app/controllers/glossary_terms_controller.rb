@@ -64,30 +64,33 @@ class GlossaryTermsController < ApplicationController
       return
     end
 
-    set_image_upload_ivars
     render_edit_view
   end
 
   # ---------- Actions to Modify data: (create, update, destroy, etc.) ---------
 
   def create
-    @glossary_term = GlossaryTerm.new(
-      user: @user,
-      name: params[:glossary_term][:name],
-      description: params[:glossary_term][:description]
-    )
-    @glossary_term.current_user = @user
+    @glossary_term = build_new_glossary_term
+    update_good_images
+    # Set in memory before save so must_have_description_or_image's
+    # thumb_image check can see it -- the has_many :through `images`
+    # join can't be created until the term has an id, so that part
+    # waits for attach_good_images, after save.
+    assign_thumb_image_from_good_images
     return reload_form("new") unless @glossary_term.save
 
+    attach_good_images
     redirect_to(glossary_term_path(@glossary_term.id))
   end
 
   def update
     return unless find_glossary_term!
 
+    update_good_images
     assign_glossary_term_attributes
     return reload_form("edit") unless @glossary_term.save
 
+    attach_good_images
     redirect_to(glossary_term_path(@glossary_term.id))
   end
 
@@ -115,6 +118,16 @@ class GlossaryTermsController < ApplicationController
   private
 
   # --------- show, create, edit private methods
+
+  def build_new_glossary_term
+    term = GlossaryTerm.new(
+      user: @user,
+      name: params[:glossary_term][:name],
+      description: params[:glossary_term][:description]
+    )
+    term.current_user = @user
+    term
+  end
 
   # Doesn't use `find_or_goto_index` because we need the includes
   def find_glossary_term!
@@ -144,42 +157,69 @@ class GlossaryTermsController < ApplicationController
     @glossary_term.current_user = @user
   end
 
-  # Applies only on `update` -- `thumb_image_id` has no field on the
-  # `new`/`create` form (images can't attach until the term is saved,
-  # see Images::UploadsController), so there's nothing to validate
-  # there. Ignores a submitted id that isn't one of the term's
-  # attached images, rather than raising, since the id arrives as a
+  # Ignores a submitted id that isn't one of the term's attached
+  # images, or among the images about to be attached by
+  # `attach_good_images`, rather than raising -- the id arrives as a
   # plain radio value a client could tamper with.
   def assign_thumb_image_id
     thumb_id = params[:glossary_term].permit(:thumb_image_id)[:thumb_image_id]
     return if thumb_id.blank?
-    return unless @glossary_term.images.exists?(id: thumb_id)
+    return unless @glossary_term.images.exists?(id: thumb_id) ||
+                  @good_images.any? { |image| image.id.to_s == thumb_id }
 
     @glossary_term.thumb_image_id = thumb_id
+  end
+
+  # Only on `create`, where there's no existing thumb_image_id field
+  # to read a choice from yet (the carousel renders the thumb radio,
+  # but the term has no id for `assign_thumb_image_id`'s
+  # already-attached check to run against). Falls back to the first
+  # uploaded image, matching GlossaryTerm#add_image's default.
+  def assign_thumb_image_from_good_images
+    return if @good_images.empty?
+
+    thumb_id = params[:glossary_term].permit(:thumb_image_id)[:thumb_image_id]
+    @glossary_term.thumb_image = @good_images.find do |image|
+      image.id.to_s == thumb_id
+    end || @good_images.first
+  end
+
+  # List of images already uploaded (via Images::UploadsController)
+  # but not yet attached -- tracked across requests by
+  # params[:glossary_term][:good_image_ids], a hidden field the
+  # form-images--glossary-term Stimulus controller fills in as each
+  # upload succeeds. Mirrors ObservationsController::SharedFormMethods
+  # #update_good_images.
+  def update_good_images
+    ids = params.dig(:glossary_term, :good_image_ids) || ""
+    @good_images = ids.split.filter_map { |id| Image.safe_find(id.to_i) }
+  end
+
+  # Now that the term has been successfully saved, attach any images
+  # that were uploaded earlier. Mirrors
+  # ObservationsController::SharedFormMethods#attach_good_images.
+  def attach_good_images
+    @good_images.each do |image|
+      next unless @glossary_term.add_image(image)
+
+      image.current_user = @user
+      image.log_create_for(@glossary_term)
+    end
   end
 
   def reload_form(form)
     flash_object_errors(@glossary_term)
     case form
     when "new" then render_new_view_invalid
-    when "edit"
-      set_image_upload_ivars
-      render_edit_view_invalid
+    when "edit" then render_edit_view_invalid
     end
-  end
-
-  # Defaults for the gallery's copyright_holder/license/year fields --
-  # pre-filled from the current user, editable per upload.
-  def set_image_upload_ivars
-    @licenses = License.available_names_and_ids(@user.license)
-    @upload_copyright_holder = @user.legal_name
-    @upload_copyright_year = Time.zone.now.year
-    @upload_license_id = @user.license&.id
   end
 
   def render_new_view(status: :ok, **render_opts)
     render(Views::Controllers::GlossaryTerms::New.new(
-             glossary_term: @glossary_term
+             glossary_term: @glossary_term,
+             user: @user,
+             good_images: @good_images || []
            ),
            status: status, **render_opts)
   end
@@ -187,10 +227,8 @@ class GlossaryTermsController < ApplicationController
   def render_edit_view(status: :ok, **render_opts)
     render(Views::Controllers::GlossaryTerms::Edit.new(
              glossary_term: @glossary_term,
-             licenses: @licenses,
-             upload_copyright_holder: @upload_copyright_holder,
-             upload_copyright_year: @upload_copyright_year,
-             upload_license_id: @upload_license_id
+             user: @user,
+             good_images: @good_images || []
            ),
            status: status, **render_opts)
   end

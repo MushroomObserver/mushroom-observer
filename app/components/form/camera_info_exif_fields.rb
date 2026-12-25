@@ -66,7 +66,7 @@ module Components::Form::CameraInfoEXIFFields
       type: :get,
       name: @date,
       target: "#",
-      data: { action: "form-exif#exifToImageDate:prevent" }
+      data: { action: "form-images--exif#exifToImageDate:prevent" }
     ) do
       span(class: "exif_date") { @date }
     end
@@ -77,8 +77,8 @@ module Components::Form::CameraInfoEXIFFields
       size: :sm,
       class: class_names("use_exif_btn ab-top-right",
                          "d-none": !show_transfer_button?),
-      data: { form_exif_target: "useExifBtn",
-              action: "form-exif#transferExifToObs:prevent" }
+      data: { "form-images--exif-target" => "useExifBtn",
+              action: "form-images--exif#transferExifToObs:prevent" }
     ) do
       span(class: "when-enabled") { :image_use_exif.l }
       span(class: "when-disabled") { :image_exif_copied.l }

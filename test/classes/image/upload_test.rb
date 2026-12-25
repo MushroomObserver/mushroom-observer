@@ -2,7 +2,7 @@
 
 require("test_helper")
 
-class ImageUploadTest < UnitTestCase
+class Image::UploadTest < UnitTestCase
   def setup
     super
     @user = users(:rolf)
@@ -15,7 +15,7 @@ class ImageUploadTest < UnitTestCase
     )
 
     result = File.stub(:rename, false) do
-      ImageUpload.create(
+      Image::Upload.create(
         { image: file, user: @user, when: Time.zone.now,
           copyright_holder: @user.legal_name, license: @user.license }
       )
@@ -29,7 +29,7 @@ class ImageUploadTest < UnitTestCase
     bad_image = images(:disconnected_coprinus_comatus_image)
     bad_image.stub(:save, false) do
       Image.stub(:new, bad_image) do
-        result = ImageUpload.create({})
+        result = Image::Upload.create({})
 
         assert_not(result.success?)
         assert_equal(bad_image, result.image)
@@ -42,7 +42,7 @@ class ImageUploadTest < UnitTestCase
     bad_image.stub(:save, true) do
       bad_image.stub(:process_image, false) do
         Image.stub(:new, bad_image) do
-          result = ImageUpload.create({})
+          result = Image::Upload.create({})
 
           assert_not(result.success?)
         end
@@ -58,12 +58,42 @@ class ImageUploadTest < UnitTestCase
     result = image.stub(:save, true) do
       image.stub(:process_image, true) do
         Image.stub(:new, image) do
-          ImageUpload.create({}, url: "http://example.com/x.jpg")
+          Image::Upload.create({}, url: "http://example.com/x.jpg")
         end
       end
     end
 
     assert(result.success?)
     assert_equal("http://example.com/x.jpg", called_with)
+  end
+
+  def test_save_and_process_forwards_strip_and_cleans_up
+    image = images(:disconnected_coprinus_comatus_image)
+    seen_strip = nil
+    cleaned_up = false
+    image.define_singleton_method(:process_image) do |strip: false|
+      seen_strip = strip
+      true
+    end
+    image.define_singleton_method(:clean_up) { cleaned_up = true }
+
+    success = image.stub(:save, true) do
+      Image::Upload.save_and_process(image, strip: true)
+    end
+
+    assert(success)
+    assert_equal(true, seen_strip)
+    assert(cleaned_up)
+  end
+
+  def test_save_and_process_returns_false_when_save_fails
+    image = images(:disconnected_coprinus_comatus_image)
+    image.define_singleton_method(:clean_up) { nil }
+
+    success = image.stub(:save, false) do
+      Image::Upload.save_and_process(image)
+    end
+
+    assert_not(success)
   end
 end

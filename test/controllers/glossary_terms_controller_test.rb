@@ -174,8 +174,10 @@ class GlossaryTermsControllerTest < FunctionalTestCase
       assert_select("form [name='glossary_term[#{attr}]']", { count: 1 },
                     "Form should have one field for #{attr}")
     end
-    assert_select("input[type='file']", false,
-                  "New Glossary Term form should have no image field")
+    assert_select(
+      "input[type='file']", { count: 1 },
+      "New Glossary Term form should have a file-select field"
+    )
   end
 
   def test_new_no_login
@@ -268,6 +270,80 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_not_nil(term.rss_log)
     assert_equal(user.id, term.user_id)
     assert_response(:redirect)
+  end
+
+  # Mirrors Observation's create flow: a file uploads to the shared
+  # per-image endpoint first (Images::UploadsController#create, no
+  # target_type -- see base_controller.js#uploadItem), and its id
+  # rides along as good_image_ids. Attachment happens after the term
+  # saves (GlossaryTermsController#attach_good_images).
+  def test_create_glossary_term_attaches_uploaded_image
+    image = images(:disconnected_coprinus_comatus_image)
+    login
+    params = create_term_params
+    params[:glossary_term][:good_image_ids] = image.id.to_s
+
+    post(:create, params: params)
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    assert(term.images.member?(image))
+    assert_equal(image, term.thumb_image)
+  end
+
+  # must_have_description_or_image checks `thumb_image` at save time
+  # -- the uploaded image's id has to set `thumb_image` in memory
+  # before `save`, not only after it's joined, or a description-less
+  # term with only an image fails validation.
+  def test_create_glossary_term_with_only_uploaded_image_no_description
+    image = images(:disconnected_coprinus_comatus_image)
+    login
+    params = create_term_params
+    params[:glossary_term][:description] = ""
+    params[:glossary_term][:good_image_ids] = image.id.to_s
+
+    assert_difference("GlossaryTerm.count", 1) do
+      post(:create, params: params)
+    end
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    assert(term.images.member?(image))
+    assert_equal(image, term.thumb_image)
+  end
+
+  # A file uploads to the shared per-image endpoint in a separate
+  # request, just like the carousel's JS does -- the create POST only
+  # carries the resulting image's id, not the file itself. Builds that
+  # image the same way Images::UploadsController#create does, rather
+  # than a cross-controller HTTP round trip this functional test can't
+  # make.
+  def test_create_glossary_term_with_uploaded_file
+    setup_image_dirs
+    user = login
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    result = File.stub(:rename, false) do
+      Image::Upload.create(
+        { image: file, user: user, when: Date.new(2020, 1, 1),
+          copyright_holder: "Someone Else", license: user.license }
+      )
+    end
+    image = result.image
+
+    params = create_term_params.deep_dup
+    params[:glossary_term][:description] = ""
+    params[:glossary_term][:good_image_ids] = image.id.to_s
+    post(:create, params: params)
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    assert_equal(1, term.images.count)
+    assert_equal(image, term.thumb_image)
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(user.license, image.license)
   end
 
   def test_create_glossary_term_no_name

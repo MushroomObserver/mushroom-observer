@@ -418,6 +418,13 @@ MushroomObserver::Application.routes.draw do
                               via: [:put, :patch],
                               as: "bulk_vote_anonymity_updater")
     get("/reuse", to: "/images/reuse#index", as: "reuse")
+    # Not under `resources :images` because the record a newly-selected
+    # file belongs to doesn't have an id yet -- just the carousel-slide
+    # template; the upload itself posts to the shared
+    # Images::UploadsController route below. Shared by every form-images
+    # family controller, dispatched by `target_type`.
+    get("/item_template", to: "/images/item_templates#new",
+                          as: "item_template")
   end
   resources :images, only: [:index, :show, :destroy] do
     member do
@@ -609,12 +616,6 @@ MushroomObserver::Application.routes.draw do
   namespace :observations do
     resources :downloads, only: [:new, :create]
     resource :search, only: [:show, :new, :create]
-
-    # Not under resources because the obs doesn't have an id yet.
-    # Just the carousel-slide template; the upload itself posts to
-    # the shared Images::UploadsController route below.
-    get("images/uploads/new", to: "images/uploads#new",
-                              as: "new_image_upload_for")
   end
 
   # Builds a standalone Image from a raw file upload, with no other

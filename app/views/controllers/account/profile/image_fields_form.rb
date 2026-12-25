@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Views::Controllers::Account::Profile
-  # Staged (select -> preview -> confirm) image upload for the
+  # Turbo (select -> preview -> confirm) image upload for the
   # profile edit page's right column, plus the reuse-an-existing-
   # image link -- rendered under CurrentImage, inside the same
   # `data: { controller: "image-attachment" }` wrapper (see Edit).
@@ -23,7 +23,7 @@ module Views::Controllers::Account::Profile
       div(class: "text-center mb-3") do
         render_reuse_image_button
         whitespace
-        staged_upload_fields(
+        turbo_upload_fields(
           target_type: "User", target_id: model.id,
           file_field_label: "#{image_file_label}...",
           copyright_holder: @copyright_holder,

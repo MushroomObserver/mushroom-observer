@@ -579,7 +579,6 @@
   reload: reload
   # remove an image from an observation, or an observation from a project
   remove: remove
-  remove_photo: Remove photo
   save: save
   save_changes: save changes
   save_edits: save edits
@@ -1962,6 +1961,7 @@
   profile_location: Primary location
   profile_mailing_address: Mailing Address for Collections
   image_copyright_holder: Copyright holder and license for this image
+  image_copyright_holder_multiple: Copyright holder and license for these images
   image_copyright_warning: Please only upload an image that you created or which you own the copyright of.
   profile_danger_zone: Danger Zone
   profile_danger_zone_intro: "Either choice below narrows how the wider mycology community can use your content. MO can remove what is on MO; it cannot reach copies that other sites or people have already taken."
@@ -2434,8 +2434,7 @@
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
   glossary_term_images_select: Select Images
-  glossary_term_images_upload: Upload Images
-  glossary_term_images_none: You can add images once this term has been saved.
+  form_glossary_term_upload_error: Something went wrong while uploading image. Skipping it for now. You can try uploading it again later.
   glossary_term_images_gallery_empty: No images yet.
   glossary_term_images_heading: Examples
   glossary_term_images_set_first: Set first
@@ -3427,7 +3426,8 @@
   form_projects_title: "[:title.ti]"
   form_projects_open_membership: Enable users to add themselves and disable shared editing
   form_projects_where: Optional Project Location
-  form_projects_image_upload: Upload photo
+  form_projects_image_upload: Upload a banner image
+  form_projects_image_reuse: Reuse an existing image
   form_projects_accept_any_dates: Accept any dates
   form_projects_enforce_date_range: Enforce date range
 
@@ -4209,7 +4209,6 @@
   runtime_no_update: Unable to update [type].
   runtime_not_owner_id: "You are not the owner of [type] #[value]."
   runtime_removed: Successfully removed [type].
-  runtime_removed_from: Successfully removed [type] from [name].
   runtime_removed_id: "Successfully removed [type] #[value]."
   runtime_removed_id_from: "Successfully removed [type] #[value] from [name]."
   runtime_spiders_begone: Spiders Begone! Please login (mushroomobserver.org/account/login/new) to access this page.
@@ -4319,7 +4318,6 @@
   runtime_observation_success: "[:runtime_created_id(type=:observation,value=id)]"
   runtime_prefs_success: "[:runtime_updated_at(type=:preferences)]"
   runtime_project_add_observation_success: "[:runtime_added_id_to(type=:observation,value=id)]"
-  runtime_profile_removed_image: "[:runtime_removed_from(type=:image,name=:profile)]"
   runtime_profile_success: "[:runtime_updated_at(type=:profile)]"
   runtime_sequence_success: "[:runtime_created_id(type=:SEQUENCE,value=id)]"
   sequence_on_reflection_companion_created: That observation is a read-only reflection of its imported source, so Mushroom Observer created a linked [:companion_observation] for your sequence. The two are grouped as one occurrence for the same specimen.
