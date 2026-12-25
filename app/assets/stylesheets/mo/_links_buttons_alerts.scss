@@ -339,7 +339,10 @@ form:has(> .inline-icon-link) {
 .alert {
   margin: 0.5em 0;
   border-width: 2px;
-  padding: 0.5em 1.0em;
+  // Horizontal matches a card's padding -- bootstrap-sass's
+  // $alert-padding applies one value to all four sides, so this
+  // can't move upstream to a variable the way it does on BS4.
+  padding: 0.5em $card-spacer-x;
   text-align: left;
 
   // message banner at top
