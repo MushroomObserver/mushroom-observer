@@ -868,10 +868,14 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
     !Location.contains_box(**old_box).exists?(id)
   end
 
+  # A merge renames where an observation is rather than moving it, so
+  # it is not news to a project watching it.
   def move_observations(old_loc)
-    old_loc.observations.each do |obs|
-      obs.location = self
-      obs.save
+    ProjectAlert.suppress do
+      old_loc.observations.each do |obs|
+        obs.location = self
+        obs.save
+      end
     end
   end
 

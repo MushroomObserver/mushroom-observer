@@ -12,7 +12,7 @@
 # controller's read a straight lookup against the extract's template.
 class FormObject::FieldSlipReview < FormObject::Base
   Row = Data.define(:field, :extracted, :current, :confidence, :savable,
-                    :editable, :role) do
+                    :editable, :role, :suggested_from) do
     # Nothing to decide when the model read nothing.
     def blank? = extracted.to_s.strip.empty?
 
@@ -33,7 +33,8 @@ class FormObject::FieldSlipReview < FormObject::Base
     # the common case three clicks per slip to undo defaults nobody
     # chose. Reviewers read every row anyway, and both values stay on
     # screen, so the decision is still in front of them.
-    def default_use? = savable && present?
+    # Not a value moved from another field (`suggested_from`): a guess.
+    def default_use? = savable && present? && suggested_from.nil?
 
     def name_row? = role == :name
     def location_row? = role == :location
@@ -58,14 +59,22 @@ class FormObject::FieldSlipReview < FormObject::Base
   # observation id.
   attribute :inat_code, default: false
 
+  # Eight or nine digits read into some other field, which the reading
+  # may have broken up ("Photo 3873/4240"): probably an iNat id written
+  # outside its box. A longer run of digits is something else.
+  MISPLACED_INAT_ID =
+    %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
+
   def self.build(extract:, observation:, user: nil)
     template = extract.template
+    suggestion = misplaced_inat_id(extract, template)
     new(name_known: name_known?(extract, template, user),
         location_suggestion: extract.location_suggestion,
-        inat_code: template.inat_code?(
+        inat_code: suggestion.present? || template.inat_code?(
           extract.value_for(template.inat_codes_field)
         ),
-        rows: rows_for(extract, template, observation))
+        rows: with_suggestion(rows_for(extract, template, observation),
+                              suggestion))
   end
 
   def self.rows_for(extract, template, observation)
@@ -78,8 +87,37 @@ class FormObject::FieldSlipReview < FormObject::Base
               savable: !target.nil? || (code && attachable),
               editable: !target.nil? || field == template.name_field ||
                         (code && attachable),
-              role: role_for(template, field))
+              role: role_for(template, field),
+              suggested_from: nil)
     end
+  end
+
+  # The iNat row shows the misplaced id unticked and as read, since a
+  # separator in it may be a misread digit ("3873/4240" was 387314240).
+  def self.with_suggestion(rows, suggestion)
+    return rows unless suggestion
+
+    rows.map do |row|
+      next row unless row.inat_row?
+
+      row.with(extracted: suggestion[:value],
+               suggested_from: suggestion[:field])
+    end
+  end
+
+  # Only offered while the iNat field itself reads blank, so nothing the
+  # slip says there is ever displaced. Looks in the fields that land in
+  # the notes: dates and coordinates hold digit runs of their own.
+  def self.misplaced_inat_id(extract, template)
+    return nil if extract.value_for(template.inat_codes_field).present?
+
+    template.fields.each do |field, target|
+      next unless target.to_s.start_with?("notes.")
+
+      raw = extract.value_for(field).to_s[MISPLACED_INAT_ID]
+      return { field: field, value: raw } if raw
+    end
+    nil
   end
 
   # Ticking the read code applies it. That does something in three

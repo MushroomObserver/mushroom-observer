@@ -33,8 +33,16 @@ class Inat
 
     def self.run(...) = new(...).run
 
-    def initialize(site: ExternalSite.inaturalist)
+    # `only` runs one project rather than every project asking for
+    # the cycle, and `single_batch` false walks the whole search
+    # instead of a batch a cycle -- what turning automatic
+    # importing on starts with, so the number the modal quoted
+    # arrives rather than trickling in over cycles (#5853).
+    def initialize(site: ExternalSite.inaturalist, only: nil,
+                   single_batch: true)
       @site = site
+      @only = only
+      @single_batch = single_batch
       @warnings = []
       @notes = []
       @started = 0
@@ -62,7 +70,7 @@ class Inat
 
     def sources
       @sources ||=
-        ProjectExternalSite.auto_importing.where(external_site: @site).
+        scope.
         includes(project: [:target_names, :target_locations, :location]).
         sort_by { |source| record_for(source)&.updated_at || Time.zone.at(0) }
     end
@@ -108,7 +116,7 @@ class Inat
       @started += 1
       InatImportJob.perform_now(record, id_above: record.walk_cursor,
                                         continuation: true,
-                                        single_batch: true)
+                                        single_batch: @single_batch)
       @imported += record.reload.imported_count.to_i
       collect_errors(source, record)
     rescue StandardError => e
@@ -117,10 +125,54 @@ class Inat
     end
 
     def ready?(source, search)
+      return false if walking?(source)
       return false unless configured?(source)
       return false unless targets_checked?(source, search)
+      return false unless targets_resolved?(source, search)
 
-      targets_resolved?(source, search)
+      under_the_cap?(source)
+    end
+
+    # Asked for before anything is pulled in, every run: the
+    # number a project admin was shown when they turned this on
+    # says nothing about what the search covers today. Past the
+    # cap the run imports nothing and hands the switch back to
+    # the project admin, who sees the panel saying so (#5853).
+    # Asking stores the number, and a row storing one past the cap
+    # drops the switch itself, so what is left to do here is say so.
+    def under_the_cap?(source)
+      total = Inat::CandidateCount.answer(project_site: source)
+      return false unless answered?(source, total)
+      return true if source.reload.auto_import?
+
+      @warnings << "Automatic iNat import for project " \
+                   "#{source.project_id} is off: #{total} " \
+                   "waiting would carry it past " \
+                   "#{Inat::Constants::IMPORT_CAP} imports."
+      false
+    end
+
+    # The last stored number says nothing about what the search
+    # covers today, so a pass iNaturalist gave no count holds.
+    def answered?(source, total)
+      return true if total
+
+      @notes << "Project #{source.project_id} waits: iNaturalist " \
+                "gave no count this pass."
+      false
+    end
+
+    # The project's one automatic import record, still Importing: a
+    # whole-search walk's continuation jobs hold it, and starting a
+    # batch would reset its counters and walk from a cursor those
+    # jobs have moved past. A walk that died is marked Done by
+    # InatImportRecoveryJob, which frees the project again.
+    def walking?(source)
+      return false unless record_for(source)&.Importing?
+
+      @notes << "Project #{source.project_id} waits on the automatic " \
+                "import already running."
+      true
     end
 
     def configured?(source)
@@ -165,8 +217,13 @@ class Inat
       return @records[source.project_id] if @records.key?(source.project_id)
 
       @records[source.project_id] =
-        InatImport.find_by(project_id: source.project_id,
-                           inat_username: nil, import_others: true)
+        InatImport.automatic_for(source.project_id).first
+    end
+
+    def scope
+      return ProjectExternalSite.where(id: @only.id) if @only
+
+      ProjectExternalSite.auto_importing.where(external_site: @site)
     end
 
     def prepare(source, search)

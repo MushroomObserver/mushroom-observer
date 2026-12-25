@@ -53,6 +53,12 @@ class Inat
     # them (#5845).
     IMPORTER_LOGIN = "importer"
 
+    # The most observations MO will bring into one project from a
+    # site, all-time. A flat ceiling rather than a per-project number:
+    # the number exists to refuse a scale nobody planned for, and
+    # letting a project raise its own would defeat it (#5853).
+    IMPORT_CAP = 10_000
+
     # Limit results of iNat API requests to mushrooms & slime molds.
     # disable cop to facilitate comparing numbers to iNat url's & documentation
     FUNGI_TAXON_ID = 47170 # rubocop:disable Style/NumericLiterals

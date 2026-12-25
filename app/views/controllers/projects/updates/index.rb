@@ -8,11 +8,12 @@ module Views::Controllers::Projects::Updates
     prop :pagination, ::PaginationData
     prop :current_count, Integer
     prop :show_excluded, _Boolean
-    # Both nil unless the project has an iNat row it may import from,
-    # which is the only case with a count to show.
-    prop :inat_site, _Nilable(::ProjectExternalSite), default: nil
-    prop :inat_candidates,
-         _Nilable(::Inat::CandidateCount::Candidates), default: nil
+    # The page lists two kinds of row, so it needs to know which
+    # of the listed Observations are members nobody has looked at
+    # and how many of each kind there are (#5853).
+    prop :unreviewed_ids, _Array(Integer), default: -> { [] }
+    prop :unreviewed_count, Integer, default: 0
+    prop :candidate_count, Integer, default: 0
 
     # `results:` bundles three values the controller computes
     # together (see Projects::UpdatesController#build_index_results)
@@ -39,45 +40,24 @@ module Views::Controllers::Projects::Updates
 
     private
 
+    # What MO holds and what to do about it, above the grid it
+    # describes. iNaturalist's half lives on the External Sites
+    # tab, which project admins open now (#5853).
     def render_toolbar
       ContentPadded do
-        div(class: "d-flex justify-content-between " \
-                   "align-items-center mb-3 flex-wrap") do
-          render_count_and_toggle
-          div { render_import_buttons }
+        render_mo_controls
+      end
+    end
+
+    def render_mo_controls
+      div(class: "d-flex justify-content-between " \
+                 "align-items-center mb-3 flex-wrap") do
+        render_count_and_toggle
+        div do
+          render_review_all_button
+          render_add_all_button
         end
-        render_inat_candidates
-        render_add_all_button
       end
-    end
-
-    # What an iNat import would bring in, under the button that starts
-    # one.
-    def render_inat_candidates
-      return unless @inat_site && @inat_candidates
-
-      render(InatCandidates.new(project: @project,
-                                project_site: @inat_site,
-                                candidates: @inat_candidates))
-    end
-
-    # A site admin says whether a project may be imported from; its
-    # admins are then the people who start one (#5416). This page is
-    # where observations are added to the project, so it is where
-    # fetching more of them from elsewhere belongs.
-    def render_import_buttons
-      import_sites.each do |project_site|
-        Button(
-          type: :get,
-          name: :project_import_start.l,
-          target: new_inat_import_path(project_site: project_site.id)
-        )
-      end
-    end
-
-    def import_sites
-      @import_sites ||= @project.project_external_sites.importing.
-                        includes(:external_site).to_a
     end
 
     def render_count_and_toggle
@@ -101,9 +81,11 @@ module Views::Controllers::Projects::Updates
       :project_updates_count
     end
 
-    # Nothing listed is nothing to add, so the button says nothing.
+    # Nothing waiting to be added is nothing to add, so the button
+    # says nothing. The review queue holds members too, which Add
+    # All has nothing to say about.
     def render_add_all_button
-      return if @current_count.zero?
+      return if add_all_count.zero?
 
       Button(
         type: :post,
@@ -116,6 +98,31 @@ module Views::Controllers::Projects::Updates
       )
     end
 
+    # What Add All would act on: the excluded list puts them all
+    # back, while the review queue lists members Add All leaves
+    # alone alongside the candidates it adds.
+    def add_all_count
+      return @current_count if @show_excluded
+
+      @candidate_count
+    end
+
+    # Clears everything the review queue lists (#5853).
+    def render_review_all_button
+      return if @show_excluded
+      return if (@unreviewed_count + @candidate_count).zero?
+
+      Button(
+        type: :post,
+        name: :project_updates_review_all.t,
+        target: review_all_project_updates_path(
+          project_id: @project.id
+        ),
+        class: "mr-2",
+        confirm: :project_updates_confirm_review_all.t
+      )
+    end
+
     def render_grid
       Grid() do
         @observations.each do |obs|
@@ -124,7 +131,8 @@ module Views::Controllers::Projects::Updates
                  )) do
             render(Views::Controllers::Projects::Updates::ObsFooter.new(
                      project: @project, obs: obs,
-                     show_excluded: @show_excluded
+                     show_excluded: @show_excluded,
+                     unreviewed: @unreviewed_ids.include?(obs.id)
                    ))
           end
         end

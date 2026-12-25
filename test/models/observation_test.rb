@@ -2006,6 +2006,150 @@ class ObservationTest < UnitTestCase
     assert_not_includes(Observation.has_notes_field("substrate"),
                         obs_substrate_in_plain_text)
     assert_empty(Observation.has_notes_field(ARBITRARY_SHA))
+    # A field name carrying a quote goes down the quoted-key branch.
+    assert_empty(Observation.has_notes_fields(%(od"d)))
+  end
+
+  def test_scope_by_activity
+    logged = Observation.by_activity.where.not(rss_log_id: nil)
+
+    assert_includes(logged, observations(:coprinus_comatus_obs))
+  end
+
+  # Whether an observation can be put on a map: a Location or a
+  # point of its own is enough.
+  def test_scope_mappable
+    assert_includes(Observation.mappable,
+                    observations(:minimal_unknown_obs))
+    nowhere = Observation.create!(user: rolf, when: Time.zone.today,
+                                  where: "Somewhere, Earth")
+
+    assert_not_includes(Observation.mappable, nowhere)
+    assert_includes(Observation.unmappable, nowhere)
+    assert_not_includes(Observation.unmappable,
+                        observations(:minimal_unknown_obs))
+  end
+
+  def test_scope_has_notes_fields_finds_quotes_and_backslashes
+    quoted = %(Wet_"fresh"_weight)
+    slashed = 'a\b'
+    notes = { quoted.to_sym => "3 g", slashed.to_sym => "z" }
+    obs = Observation.create!(notes: notes, user: rolf)
+
+    assert_includes(Observation.has_notes_fields(quoted), obs)
+    assert_includes(Observation.has_notes_fields([slashed]), obs)
+    assert_includes(Observation.has_notes_field(quoted), obs)
+  end
+
+  def test_scope_has_notes_fields_matches_underscores_literally
+    obs = Observation.create!(notes: { WetXfresh: "3 g" }, user: rolf)
+
+    assert_not_includes(Observation.has_notes_fields("Wet_fresh"), obs)
+  end
+
+  # Two Observations in one Occurrence and one in none; only `first`
+  # carries a value, so the Occurrence matches as a whole.
+  def occurrence_scope_fixtures
+    first = Observation.create!(user: rolf)
+    second = Observation.create!(user: rolf)
+    lone = Observation.create!(user: rolf)
+    occurrence = Occurrence.create!(user: rolf, primary_observation: first)
+    [first, second].each do |obs|
+      obs.update_columns(occurrence_id: occurrence.id)
+    end
+    Observation.where(id: [first, second, lone]).
+      update_all(collector: "", collector_user_id: nil, lat: nil)
+    [first, second, lone]
+  end
+
+  def assert_occurrence_scope(scope, *, first:, second:, lone:)
+    matches = Observation.send(scope, *)
+    others = Observation.where.not(id: matches.select(:id))
+
+    [first, second].each { |obs| assert_includes(matches, obs) }
+    assert_includes(others, lone)
+    assert_not_includes(matches, lone)
+  end
+
+  def test_occurrence_scopes_match_the_whole_group
+    first, second, lone = occurrence_scope_fixtures
+    first.update_columns(lat: 45, lng: -120, gps_hidden: true,
+                         notes: { Substrate: "wood" })
+    slip_photo = images(:commercial_inquiry_image)
+    first.images << slip_photo
+    FieldSlipExtract.create!(image: slip_photo, user: rolf, provider: "gemini",
+                             model: "m", status: "complete",
+                             data: { "fields" => { "Collector" => "Rolf" } })
+    first.sequences.create!(user: rolf, locus: "ITS", bases: "ACGT")
+    ObservationHerbariumRecord.create!(
+      observation: first,
+      herbarium_record: herbarium_records(:interesting_unknown)
+    )
+
+    first.update_columns(thumb_image_id: images(:in_situ_image).id)
+    Observation.where(id: [second, lone]).update_all(thumb_image_id: nil)
+
+    [:occurrence_has_lat_lng, :occurrence_has_slip_collector,
+     :occurrence_has_images,
+     :occurrence_has_sequences, :occurrence_has_herbarium_records].
+      each do |scope|
+      assert_occurrence_scope(scope, first:, second:, lone:)
+      assert_includes(Observation.send(scope, false), lone)
+      assert_not_includes(Observation.send(scope, false), second)
+    end
+    assert_occurrence_scope(:occurrence_has_notes_fields, "Substrate",
+                            first:, second:, lone:)
+    lacking = Observation.occurrence_lacks_notes_fields("Substrate")
+    assert_includes(lacking, lone)
+    assert_not_includes(lacking, second)
+  end
+
+  # A group has a specific site when any member has GPS or sits at a
+  # specific-site Location; a member with no Location has neither.
+  def test_occurrence_has_specific_site
+    first, second, lone = occurrence_scope_fixtures
+    vague = locations(:burbank)
+    vague.update_column(:box_area, 5000)
+    county = locations(:albion)
+    county.update_column(:name, "Albion, Mendocino Co., California, USA")
+    Observation.where(id: [first, lone]).update_all(location_id: vague.id)
+    second.update_columns(location_id: county.id)
+
+    assert_occurrence_scope(:occurrence_has_specific_site,
+                            first:, second:, lone:)
+
+    second.update_columns(location_id: nil)
+    assert_includes(Observation.occurrence_has_specific_site(false), first)
+  end
+
+  # An empty or nil value is not a filled notes field.
+  def test_scope_with_filled_notes_fields
+    filled = Observation.create!(notes: { Substrate: "wood" }, user: rolf)
+    empty = Observation.create!(notes: { Substrate: "" }, user: rolf)
+    nil_value = Observation.create!(notes: { Substrate: nil, Habit: "x" },
+                                    user: rolf)
+    found = Observation.with_filled_notes_fields("Substrate")
+
+    assert_includes(found, filled)
+    assert_not_includes(found, empty)
+    assert_not_includes(found, nil_value)
+  end
+
+  def test_scope_lacks_notes_fields
+    with_both = Observation.create!(notes: { Substrate: "wood", Habit: "x" },
+                                    user: rolf)
+    with_one = Observation.create!(notes: { Habit: "x" }, user: rolf)
+    without = Observation.create!(user: rolf)
+
+    lacking = Observation.lacks_notes_fields("Substrate")
+    assert_not_includes(lacking, with_both)
+    assert_includes(lacking, with_one)
+    assert_includes(lacking, without)
+
+    lacking_both = Observation.lacks_notes_fields(%w[Substrate Habit])
+    assert_not_includes(lacking_both, with_one)
+    assert_includes(lacking_both, without)
+    assert_nil(Observation.lacks_notes_fields([]).to_sql[/LIKE/])
   end
 
   def test_scope_has_sequences
@@ -2132,6 +2276,12 @@ class ObservationTest < UnitTestCase
     assert_includes(Observation.confidence([2.4, 3]), # array
                     observations(:peltigera_obs))
     assert_equal(Observation.count, Observation.confidence(-3, 3).count)
+    # A range topping out at "As If!" takes in everything voted
+    # against and nothing voted for.
+    Observation.confidence(-3, 0).each do |obs|
+      assert(obs.vote_cache <= 0,
+             "vote_cache should be <= 0, got #{obs.vote_cache}")
+    end
     assert_empty(Observation.confidence(3.1, 3.2))
   end
 

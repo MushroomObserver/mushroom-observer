@@ -96,6 +96,19 @@ module Views::Controllers::Projects
                   "form[action='/projects/#{project.id}']")
       assert_html(html,
                   "button[type='submit']", text: :save_edits.ti)
+      assert_html(html,
+                  "input[type='checkbox']" \
+                  "[name='project[add_automatically]']")
+      assert_includes(html, :project_review_add_automatically.l)
+    end
+
+    # Offered on a saved project only: what the project matches is
+    # what would arrive, and a new one matches nothing yet.
+    def test_add_automatically_is_not_offered_on_a_new_project
+      html = render_form(model: Project.new)
+
+      assert_no_html(html,
+                     "input[name='project[add_automatically]']")
     end
 
     def test_dates_any_false

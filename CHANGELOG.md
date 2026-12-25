@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-21 (deploy-2026-12-21-13-00)
+
+- Keep the start date in an automatic iNat import's search ([PR5897](https://github.com/MushroomObserver/mushroom-observer/pull/5897), @mo-nathan)
+- Show the iNat count that lands while the External Sites tab is reloading ([PR5899](https://github.com/MushroomObserver/mushroom-observer/pull/5899), @mo-nathan)
+- Let an observer destroy a sequence another user added ([PR5893](https://github.com/MushroomObserver/mushroom-observer/pull/5893), @AlanRockefeller)
+- Move an Occurrence up in Activity when an Observation joins it ([PR5903](https://github.com/MushroomObserver/mushroom-observer/pull/5903), @mo-nathan)
+- Add an Analytics tab to Projects ([PR5901](https://github.com/MushroomObserver/mushroom-observer/pull/5901), @mo-nathan)
+- Link imported iNat Observations to the foray Observation that holds their Field Slip ([PR5906](https://github.com/MushroomObserver/mushroom-observer/pull/5906), @mo-nathan)
+
+## 2026-12-18 (deploy-2026-12-18-13-00)
+
+- Bump webmock from 4.3.0 to 5.1.0 ([PR5883](https://github.com/MushroomObserver/mushroom-observer/pull/5883), @app/dependabot)
+- Bump mini_magick from 5.4.0 to 5.4.1 ([PR5884](https://github.com/MushroomObserver/mushroom-observer/pull/5884), @app/dependabot)
+- Bump cuprite from 0.21 to 1.0 ([PR5885](https://github.com/MushroomObserver/mushroom-observer/pull/5885), @app/dependabot)
+- Bump debug from 1.11.1 to 1.11.2 ([PR5886](https://github.com/MushroomObserver/mushroom-observer/pull/5886), @app/dependabot)
+- Bump xmlrpc from 0.3.5 to 0.3.6 ([PR5887](https://github.com/MushroomObserver/mushroom-observer/pull/5887), @app/dependabot)
+- Block shell function definitions in Bash commands ([PR5882](https://github.com/MushroomObserver/mushroom-observer/pull/5882), @mo-nathan)
+- Ignore placeholders in iNat DNA fields when importing and syncing ([PR5873](https://github.com/MushroomObserver/mushroom-observer/pull/5873), @JoeCohen)
+- Publish a nightly image manifest and a Python fetcher for bulk Image downloads ([PR5889](https://github.com/MushroomObserver/mushroom-observer/pull/5889), @mo-nathan)
+- Report data field and location changes in project alerts, and stop misattributing non-identification edits ([PR5890](https://github.com/MushroomObserver/mushroom-observer/pull/5890), @mo-nathan)
+- Find notes fields whose names contain a quote or backslash in `has_notes_fields` ([PR5891](https://github.com/MushroomObserver/mushroom-observer/pull/5891), @mo-nathan)
+- Copy the current Observation's ID in the Matching Observations panel ([PR5892](https://github.com/MushroomObserver/mushroom-observer/pull/5892), @mo-nathan)
+- Add Observations to a Project without being asked, and review them on the Unreviewed tab ([PR5877](https://github.com/MushroomObserver/mushroom-observer/pull/5877), @mo-nathan)
+
+## 2026-12-14 (deploy-2026-12-14-13-00)
+
+- Route field help text through `with_help`, not `with_append` ([PR5867](https://github.com/MushroomObserver/mushroom-observer/pull/5867), @nimmolo)
+- Quiet the two jobs that write four fifths of `job.log` ([PR5874](https://github.com/MushroomObserver/mushroom-observer/pull/5874), @mo-nathan)
+- Keep an Observation's stored place name in step with its Location ([PR5875](https://github.com/MushroomObserver/mushroom-observer/pull/5875), @mo-nathan)
+- Repair only the rows that need it in `UpdateBoxAreaAndCenterColumnsJob` ([PR5876](https://github.com/MushroomObserver/mushroom-observer/pull/5876), @mo-nathan)
+
 ## 2026-12-11 (deploy-2026-12-11-13-00)
 
 - Bump webmock from 4.0.0 to 4.3.0 ([PR5859](https://github.com/MushroomObserver/mushroom-observer/pull/5859), @app/dependabot)

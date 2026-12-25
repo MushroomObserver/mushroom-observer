@@ -29,6 +29,21 @@ class LocationTest < UnitTestCase
     assert_not(loc.can_edit?(nil), "Nil user should not be able to edit")
   end
 
+  def test_specific_site
+    county = locations(:albion)
+    county.update_columns(name: "Albion, Mendocino Co., California, USA",
+                          box_area: 5000)
+    small = locations(:burbank)
+    small.update_column(:box_area, 10)
+    vague = locations(:nybg_location)
+    vague.update_columns(box_area: 5000, name: "Bronx, New York, USA")
+    specific = Location.specific_site
+
+    assert_includes(specific, county)
+    assert_includes(specific, small)
+    assert_not_includes(specific, vague)
+  end
+
   def test_dubious_name
     bad_location("Albion,California,  USA")
     bad_location("Albion, California")

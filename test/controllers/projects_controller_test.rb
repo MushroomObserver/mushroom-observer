@@ -824,6 +824,36 @@ class ProjectsControllerTest < FunctionalTestCase
     params.merge(extra)
   end
 
+  # Adding what matches without anyone starting it is the project's
+  # setting now, not one external site's (#5853).
+  def test_an_admin_turns_automatic_adding_on
+    project = alertable_project
+    admin = project.admin_group.users.first
+    assert_not(project.add_automatically)
+    login(admin.login)
+    params = update_params_for(project)
+    params[:project][:add_automatically] = "1"
+
+    put(:update, params: params)
+
+    assert(project.reload.add_automatically,
+           "Saving with the box ticked should turn it on")
+  end
+
+  def test_an_admin_turns_automatic_adding_off
+    project = alertable_project
+    project.update!(add_automatically: true)
+    admin = project.admin_group.users.first
+    login(admin.login)
+    params = update_params_for(project)
+    params[:project][:add_automatically] = "0"
+
+    put(:update, params: params)
+
+    assert_not(project.reload.add_automatically,
+               "Saving with the box unticked should turn it off")
+  end
+
   def test_saving_the_project_subscribes_the_admin
     project = alertable_project
     admin = project.admin_group.users.first

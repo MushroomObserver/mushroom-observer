@@ -47,7 +47,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
           ->(phrase) { search_columns(Observation[:notes], phrase) }
 
     scope :has_notes_field,
-          ->(field) { where(Observation[:notes].matches("%:#{field}:%")) }
+          ->(field) { where(notes_field_presence_condition(field)) }
     scope :has_notes_fields, lambda { |fields|
       return if (fields = [fields].flatten).empty?
 
@@ -55,6 +55,87 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       conditions = fields.shift
       fields.each { |field| conditions = conditions.or(field) }
       where(conditions)
+    }
+
+    # Observations missing every one of the given fields; the inverse of
+    # has_notes_fields for a single field.
+    scope :lacks_notes_fields, lambda { |fields|
+      return if (fields = [fields].flatten).empty?
+
+      missing = fields.map { |field| notes_field_presence_condition(field).not }
+      where(Observation[:notes].eq(nil).or(missing.reduce(:and)))
+    }
+
+    # The occurrence_ filters test each group of duplicates as a whole,
+    # as the index shows it: an Occurrence matches when any member does,
+    # and its "false" side is the Occurrences where no member does. An
+    # Observation in no Occurrence is a group by itself.
+    scope :occurrence_has_lat_lng, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.where.not(lat: nil), bool)
+    }
+
+    scope :occurrence_has_images, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.where.not(thumb_image_id: nil),
+                           bool)
+    }
+
+    # A machine read of a Field Slip photo shows a collector, which an
+    # unread slip does not, whatever collector the Observation carries.
+    scope :occurrence_has_slip_collector, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.with_slip_read("Collector"),
+                           bool)
+    }
+
+    scope :occurrence_has_herbarium_records, lambda { |bool = true|
+      occurrence_condition(
+        Observation.unscoped.joins(:observation_herbarium_records), bool
+      )
+    }
+
+    scope :occurrence_has_sequences, lambda { |bool = true|
+      occurrence_condition(Observation.unscoped.joins(:sequences), bool)
+    }
+
+    scope :occurrence_has_notes_fields, lambda { |fields|
+      members = Observation.unscoped.with_filled_notes_fields(fields)
+      occurrence_condition(members, true)
+    }
+
+    scope :occurrence_lacks_notes_fields, lambda { |fields|
+      members = Observation.unscoped.with_filled_notes_fields(fields)
+      occurrence_condition(members, false)
+    }
+
+    # Like has_notes_fields, but a key stored with an empty or nil value
+    # does not count.
+    scope :with_filled_notes_fields, lambda { |fields|
+      return if (fields = [fields].flatten).empty?
+
+      where(fields.map { |field| notes_field_filled_condition(field) }.
+            reduce(:or))
+    }
+
+    # A group with GPS, or with a member at a specific-site Location.
+    scope :occurrence_has_specific_site, lambda { |bool = true|
+      members = Observation.unscoped.where.not(lat: nil).or(
+        Observation.unscoped.where(location_id: Location.specific_site.
+                                                select(:id))
+      )
+      occurrence_condition(members, bool)
+    }
+
+    # Observations with a photo whose completed Field Slip read has the
+    # given slip field filled in.
+    scope :with_slip_read, lambda { |slip_field|
+      path = Arel::Nodes.build_quoted("$.fields.#{slip_field.to_json}")
+      value = Arel::Nodes::NamedFunction.new(
+        "JSON_UNQUOTE",
+        [Arel::Nodes::NamedFunction.new("JSON_EXTRACT",
+                                        [FieldSlipExtract[:data], path])]
+      )
+      joins(images: :field_slip_extracts).
+        where(FieldSlipExtract[:status].eq("complete")).
+        where(value.not_in(["", "null"])).distinct
     }
 
     # FOR FUTURE REFERENCE
@@ -715,6 +796,28 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
         where.not(id: project.observations.select(:id)).
         where.not(id: project_excluded(project).select(:id))
     }
+    # Observations the project holds that nobody has looked at:
+    # what arrived unattended, from MO or from iNaturalist
+    # (#5853).
+    scope :project_unreviewed, lambda { |project|
+      project = Project.find(project) unless project.is_a?(Project)
+      joins(:project_observations).
+        where(project_observations: { project: project,
+                                      unreviewed: true }).
+        order(created_at: :desc)
+    }
+    # The project's review page: what wants a person's attention,
+    # whether it is waiting to be added or waiting to be looked
+    # at. One list, each row carrying the action its state calls
+    # for -- keeping the two apart is complexity the page does
+    # not need (#5853). Matched by id on both sides, since the
+    # two scopes join differently and `or` wants one shape.
+    scope :project_review_queue, lambda { |project|
+      project = Project.find(project) unless project.is_a?(Project)
+      where(id: project_new_candidates(project).select(:id)).
+        or(where(id: project_unreviewed(project).select(:id))).
+        order(created_at: :desc)
+    }
     # Observations the given project's admin has excluded from its
     # Updates tab candidate list. Read-only; use
     # Project#exclude_observation/#include_observation! to mutate.
@@ -889,14 +992,37 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       [val, Name.guess_rank(val) || "Genus"]
     end
 
+    def occurrence_condition(members, bool)
+      condition = occurrence_member_condition(members)
+      bool.to_s.to_boolean ? where(condition) : where.not(condition)
+    end
+
+    # The occurrence_id test is guarded so a NULL cannot make the negation
+    # drop an Observation in no Occurrence.
+    def occurrence_member_condition(members)
+      in_occurrence = members.where.not(occurrence_id: nil).
+                      select(:occurrence_id)
+      Observation[:id].in(members.select(:id).arel).
+        or(Observation[:occurrence_id].not_eq(nil).
+           and(Observation[:occurrence_id].in(in_occurrence.arel)))
+    end
+
+    # Notes are YAML, which writes a field name bare even when it holds
+    # a quote or a backslash, so the name needs escaping only for LIKE.
     def notes_field_presence_condition(field)
-      field = field.dup
-      pat = if field.gsub!(/(["\\])/) { '\\\1' }
-              "\":#{field}:\""
-            else
-              ":#{field}:"
-            end
-      Observation[:notes].matches("%#{pat}%")
+      Observation[:notes].matches("%:#{sanitize_sql_like(field.to_s)}:%")
+    end
+
+    # YAML stores an empty value as `:key: ''` and a nil one as `:key:`
+    # ending its line, with or without a trailing space depending on the
+    # libyaml version.
+    def notes_field_filled_condition(field)
+      empty = ":#{Regexp.escape(field.to_s)}: *(''|\"\")? *(\n|$)"
+      notes_field_presence_condition(field).and(
+        Arel::Nodes::NamedFunction.new(
+          "REGEXP_LIKE", [Observation[:notes], Arel::Nodes.build_quoted(empty)]
+        ).not
+      )
     end
 
     def confidence_single_value(value)
@@ -931,8 +1057,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       if value.zero?
         Observation[:vote_cache].gteq(0)
       elsif value.positive?
-        next_lower = CONFIDENCE_LEVELS.select { |v| v < value }.max ||
-                     (value - 1.0)
+        next_lower = CONFIDENCE_LEVELS.select { |v| v < value }.max
         Observation[:vote_cache].gt(next_lower)
       else
         Observation[:vote_cache].gteq(value)
@@ -945,8 +1070,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
       elsif value.positive?
         Observation[:vote_cache].lteq(value)
       else
-        next_higher = CONFIDENCE_LEVELS.select { |v| v > value }.min ||
-                      (value + 1.0)
+        next_higher = CONFIDENCE_LEVELS.select { |v| v > value }.min
         Observation[:vote_cache].lt(next_higher)
       end
     end

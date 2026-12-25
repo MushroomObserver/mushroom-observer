@@ -268,3 +268,55 @@ table.ips-lined {
     }
   }
 }
+
+// Project Analytics: every table has the same fixed columns, the one
+// count column of a single-count table as wide as two, so each row bar
+// starts at the same place and the bars share one scale. The bar
+// column takes what is left, so the bars shrink with the screen. The
+// track is see-through: only the counts show.
+.table.analytics-table {
+  table-layout: fixed;
+
+  .analytics-label {
+    width: 12rem;
+    overflow-wrap: anywhere;
+  }
+
+  .analytics-count {
+    width: 6.25rem;
+  }
+
+  .analytics-counts {
+    width: 12.5rem;
+  }
+
+  .analytics-bar-cell {
+    padding-left: 1rem;
+    vertical-align: middle;
+  }
+
+  @media (max-width: $screen-xs-max) {
+    .analytics-label {
+      width: 8rem;
+    }
+
+    .analytics-count {
+      width: 3.5rem;
+    }
+
+    .analytics-counts {
+      width: 7rem;
+    }
+
+    .analytics-bar-cell {
+      padding-left: 0.5rem;
+    }
+  }
+}
+
+.progress.analytics-bar {
+  height: 1rem;
+  margin-bottom: 0;
+  background-color: transparent;
+  box-shadow: none;
+}

@@ -150,6 +150,24 @@ Right:
 In addition, the time estimates for observation imports were off, because the stored averages they are built from had counted time the import spent waiting in the job queue as time spent importing. This PR fixes the timing bug and includes a script for repairing the stored averages.
 ```
 
+**Strike the sentence that argues for the change.** A summary states what the PR does; the case for doing it belongs in the issue, and a reviewer reading a justification has to work out what the code does from it. The tell is a sentence contrasting the old reason with the new one.
+
+Wrong:
+
+```
+Nobody ticks a box to enable imports: the count decides. A site admin was the gate while an import of unknown size was the worry; the count and the cap are that gate now.
+```
+
+Right:
+
+```
+Nobody ticks a box to enable imports: the count decides.
+```
+
+**Where several discrete changes land together, list them.** Three settings changing in one PR is a numbered list of three, not one paragraph a reviewer has to split up themselves. And when a change renames something a user reads, say so in those words — "Import automatically" becomes "Add automatically" — rather than leaving the reader to infer the rename from a description of the new behavior.
+
+**Background another ticket owns gets a pointer, not an explanation.** One clause naming the issue, in the sentence it bears on: "that is deferred to #5853, which also changes the Updates tab to a Review tab." Not a sentence or two explaining what the deferred work is for. This is the same rule as the one below about out-of-scope work, applied inside a paragraph rather than at the end.
+
 **Out-of-scope and follow-up work is one line, not a section.** Anyone who wants the detail opens the issue. Don't cite a merged PR for lineage — link the issue instead.
 
 Wrong:

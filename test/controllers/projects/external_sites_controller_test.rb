@@ -25,6 +25,12 @@ module Projects
                                   **args)
     end
 
+    def disabled_text
+      :project_sites_imports_disabled.l(
+        cap: Inat::Constants::IMPORT_CAP
+      )
+    end
+
     def stub_project_lookup(path, results)
       stub_request(:get, "#{Inat::Constants::API_BASE}/#{path}").
         with(headers: { "Accept" => "application/json",
@@ -34,9 +40,19 @@ module Projects
 
     # --- who may see it ----------------------------------------------
 
-    def test_index_is_not_for_a_project_admin
-      # rolf is an admin of the EOL project, but not in admin mode.
+    # The cap on what enabling imports commits a project to is the gate
+    # a site admin's permission used to be (#5853).
+    def test_index_is_for_a_project_admin
       login("rolf")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_response(:success)
+    end
+
+    def test_index_is_not_for_a_member_who_is_not_an_admin
+      login("katrina")
+
       get(:index, params: { project_id: @project.id })
 
       assert_redirected_to(project_path(@project.id))
@@ -104,18 +120,6 @@ module Projects
       )
     end
 
-    # A project that constrains nothing has nothing to follow, so it is
-    # told why rather than given a checkbox that would do nothing.
-    def test_a_project_without_constraints_is_told_so
-      make_admin("dick")
-      get(:index, params: { project_id: @project.id })
-
-      assert_select("#project_site_#{@inat.id}",
-                    text: /No project constraints/)
-      assert_select("input[name='project_external_site[use_constraints]']",
-                    count: 0)
-    end
-
     # A configured project gets one line saying what it would bring in,
     # below both shapes rather than beside either.
     def test_a_configured_project_says_what_it_would_bring_in
@@ -123,7 +127,6 @@ module Projects
       # The number is whatever iNat last answered, which the count job
       # stores; a render reads the row and asks iNat nothing.
       ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true,
                                   candidate_count: 238,
                                   candidate_count_checked_at: Time.zone.now)
       stub_request(:get, inat_api_matcher("taxa")).
@@ -187,25 +190,130 @@ module Projects
       assert_select("#project_external_site_remote_project_id_help")
     end
 
-    # A count over the ceiling gets said so, since importing would stop
-    # there.
-    def test_a_count_over_the_import_limit_says_so
+    # A count past the ceiling leaves imports off, and the page says
+    # so rather than offering a box (#5853).
+    def test_a_count_past_the_cap_leaves_imports_disabled
+      over = Inat::Constants::IMPORT_CAP + 1
       create_project_site(remote_project_id: "303327",
                           remote_project_name: "2026 NAMA Yoop",
-                          import_limit: 100, candidate_count: 238,
+                          candidate_count: over,
                           candidate_count_checked_at: Time.zone.now)
+      make_admin("dick")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("input[name=?]",
+                    "project_external_site[importing]", count: 0)
+      assert_select("#project_site_candidates p", text: disabled_text)
+      assert_select("#project_site_candidates a",
+                    text: :project_import_start.l, count: 0)
+    end
+
+    # Nothing counted yet reads the same way: the number is what
+    # enables imports, and there is none.
+    def test_no_count_yet_leaves_imports_disabled
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop")
+      make_admin("dick")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("input[name=?]",
+                    "project_external_site[importing]", count: 0)
+      assert_select("#project_site_candidates p", text: disabled_text)
+      assert_select("#project_site_candidates a",
+                    text: :project_import_start.l, count: 0)
+    end
+
+    # A count that fits is the whole of the condition.
+    # Under automatic importing the count is at or near zero
+    # whenever anyone looks, so the three controls that act on it
+    # go and the panel says where it stands (#5853).
+    def test_automatic_importing_replaces_the_controls_with_a_switch
+      site = create_project_site(remote_project_id: "303327",
+                                 remote_project_name: "2026 NAMA Yoop")
+      site.record_candidate_count(48)
+      site.update!(auto_import: true)
       make_admin("dick")
       get(:index, params: { project_id: @project.id })
 
-      assert_select("#project_site_#{@inat.id}",
-                    text: /more than this project.s import limit of 100/)
+      assert_select("#project_site_candidates p",
+                    text: :project_auto_import_on_state.l)
+      assert_select("#project_site_candidates a",
+                    text: :project_auto_import_turn_off.l)
+      assert_select(
+        "#project_site_candidates a[data-modal=?]",
+        "modal_#{Views::Controllers::Projects::AutoImports::ConfirmOff::MODAL_ID}"
+      )
+      # A copy left on the page would show a stale count.
+      assert_select("#project_site_candidates " \
+                    "a[data-modal-toggle-always-fresh-value='true']")
+      assert_select("#project_site_candidates a",
+                    { text: :project_import_start.l, count: 0 })
+      assert_select("#project_site_candidates button",
+                    { text: :project_updates_refresh_count.l,
+                      count: 0 })
+      # Nothing is waiting to be imported, so the number and its
+      # date have nothing to say.
+      assert_select(
+        "#project_site_candidates p",
+        { text: :project_sites_candidates.l(count: 48), count: 0 }
+      )
+      assert_select("#project_site_candidates p.text-muted",
+                    { count: 0 })
+    end
+
+    # What a project admin turning it off has to decide about.
+    def test_the_panel_says_an_import_is_running
+      site = create_project_site(remote_project_id: "303327",
+                                 remote_project_name: "2026 NAMA Yoop")
+      site.record_candidate_count(48)
+      site.update!(auto_import: true)
+      InatImport.create!(user: users(:dick), project_id: @project.id,
+                         import_others: true, state: "Importing",
+                         imported_count: 143)
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates p",
+                    text: :project_auto_import_on_state_running.l(
+                      count: 143
+                    ).as_displayed)
+    end
+
+    # A row the count leaves unable to import has nothing to turn
+    # on, so the switch is not offered.
+    def test_no_switch_without_a_count_that_fits
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop")
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates a",
+                    { text: :project_auto_import_turn_on.l,
+                      count: 0 })
+    end
+
+    def test_a_count_under_the_cap_enables_imports
+      site = create_project_site(remote_project_id: "303327",
+                                 remote_project_name: "2026 NAMA Yoop")
+      site.record_candidate_count(16)
+      make_admin("dick")
+
+      get(:index, params: { project_id: @project.id })
+
+      assert(site.reload.importing?,
+             "A count under the cap should turn importing on")
+      assert_select("#project_site_candidates a",
+                    text: :project_import_start.l)
+      assert_select("#project_site_candidates p",
+                    text: disabled_text, count: 0)
     end
 
     # Targets iNat does not know are named, not silently dropped.
     def test_unresolved_targets_are_listed
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+      ProjectExternalSite.create!(project: project, external_site: @inat)
       stub_request(:get, inat_api_matcher("taxa")).
         to_return(status: 200, body: { results: [] }.to_json)
       stub_request(:get, inat_api_matcher("places")).
@@ -217,23 +325,25 @@ module Projects
       assert_select(
         "#project_site_candidates p",
         text: :project_sites_unresolved_names.l(
-          targets: project.target_names.map(&:text_name).join(", ")
+          targets: project.target_names.map(&:text_name).join("; ")
         )
       )
-      assert_select(
-        "#project_site_candidates p",
-        text: :project_sites_unresolved_locations.l(
-          targets: project.target_locations.map(&:name).join(", ")
+      assert_select("#project_site_candidates p",
+                    text: /#{:project_sites_unresolved_locations.l}/)
+      # Each one links to what MO holds for it (Joe, on PR 5877).
+      project.target_locations.each do |location|
+        assert_select(
+          "#project_site_candidates a.location_link_#{location.id}",
+          text: location.display_name(users(:dick))
         )
-      )
+      end
     end
 
     # The page reports the saved lookups and starts none: a site admin
     # starts them with the button.
     def test_targets_with_no_saved_lookup_are_reported_not_looked_up
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+      ProjectExternalSite.create!(project: project, external_site: @inat)
       make_admin("dick")
       get(:index, params: { project_id: project.id })
 
@@ -257,8 +367,7 @@ module Projects
 
     def test_no_look_up_button_once_every_target_is_looked_up
       project = projects(:rare_fungi_project)
-      ProjectExternalSite.create!(project: project, external_site: @inat,
-                                  use_constraints: true)
+      ProjectExternalSite.create!(project: project, external_site: @inat)
       stub_request(:get, inat_api_matcher("taxa")).
         to_return(status: 200, body: { results: [] }.to_json)
       stub_request(:get, inat_api_matcher("places")).
@@ -282,11 +391,23 @@ module Projects
       assert_redirected_to(project_external_sites_path(project_id: @project.id))
     end
 
-    def test_look_up_is_not_for_a_project_admin
+    # Looking the targets up is part of configuring the project, so it
+    # goes with the rest of the tab (#5853).
+    def test_look_up_is_for_a_project_admin
       login("rolf")
+
       post(:look_up, params: { project_id: @project.id })
 
-      assert_no_enqueued_jobs(only: InatTargetLookupJob)
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
+    end
+
+    def test_look_up_is_not_for_a_member_who_is_not_an_admin
+      login("katrina")
+
+      post(:look_up, params: { project_id: @project.id })
+
       assert_redirected_to(project_path(@project.id))
       assert_flash_error
     end
@@ -313,6 +434,57 @@ module Projects
                            args: [project_site])
     end
 
+    # The page drawn right after a save can miss the broadcast of the
+    # count the save queued, so while it is pending the region asks for
+    # itself again once the page has loaded.
+    def test_a_pending_count_fetches_the_region_after_the_page_loads
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop")
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select(
+        "turbo-frame#project_site_candidates[src=?]",
+        candidates_project_external_sites_path(project_id: @project.id)
+      )
+      assert_select("#project_site_candidates p",
+                    text: :project_auto_import_counting.t.as_displayed)
+    end
+
+    def test_an_answered_count_draws_the_region_in_place
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop").
+        record_candidate_count(48)
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("div#project_site_candidates")
+      assert_select("turbo-frame#project_site_candidates", count: 0)
+    end
+
+    # What the frame gets back: the region as stored now, with no src,
+    # so it does not ask again.
+    def test_the_region_alone_shows_the_stored_count
+      create_project_site(remote_project_id: "303327",
+                          remote_project_name: "2026 NAMA Yoop").
+        record_candidate_count(1547)
+      make_admin("dick")
+      get(:candidates, params: { project_id: @project.id })
+
+      assert_response(:success)
+      assert_select("turbo-frame#project_site_candidates:not([src])")
+      assert_select("#project_site_candidates p",
+                    text: :project_sites_candidates.t(count: 1547).as_displayed)
+    end
+
+    def test_the_region_alone_is_for_project_admins
+      create_project_site(remote_project_id: "303327")
+      login("katrina")
+      get(:candidates, params: { project_id: @project.id })
+
+      assert_redirected_to(project_path(@project.id))
+    end
+
     def test_create_rejects_a_value_naming_no_inat_project
       stub_project_lookup("projects/nope", [])
       stub_project_lookup("projects?q=nope&per_page=10", [])
@@ -327,40 +499,53 @@ module Projects
       assert_nil(project_site)
     end
 
-    def test_create_refuses_to_import_without_a_source
+    # The form does not carry importing, so a submitted one is dropped
+    # rather than saved.
+    def test_importing_cannot_be_submitted
+      stub_project_lookup("projects/303327", [YOOP])
       make_admin("dick")
       post(:create,
            params: { project_id: @project.id,
-                     project_external_site: { importing: "1" } })
+                     project_external_site: {
+                       remote_project_id: "303327", importing: "1"
+                     } })
 
-      assert_flash_error
-      assert_unprocessable
-      assert_nil(project_site)
+      assert_not(project_site.importing?,
+                 "Only a count that fits turns importing on")
     end
 
-    # Turning imports or alerts on is when the lookups are wanted.
-    def test_saving_with_imports_on_queues_the_lookups
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop")
+    # An importing row reads the lookups, so saving it asks for
+    # them. The count is what turned importing on.
+    def test_saving_an_importing_row_queues_the_lookups
+      existing = create_project_site(
+        remote_project_id: "303327", remote_project_name: "2026 NAMA Yoop"
+      )
+      existing.record_candidate_count(16)
+      assert(existing.importing?, "The count should turn it on")
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { importing: "1" } })
+                      project_external_site: {
+                        remote_project_id: "303327"
+                      } })
 
-      assert(existing.reload.importing?, "Imports should be saved as on")
       assert_enqueued_with(job: InatTargetLookupJob, args: [@project])
     end
 
-    def test_saving_with_imports_and_alerts_off_queues_nothing
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop")
+    # A row with no source has nothing to look up or count, so
+    # saving it asks iNat for neither.
+    def test_saving_a_row_with_no_source_queues_nothing
+      assert_empty(@project.target_names)
+      assert_empty(@project.target_locations)
+      existing = create_project_site
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { importing: "0",
-                                               alerting: "0" } })
+                      project_external_site: { remote_project_id: "" } })
 
-      assert_redirected_to(project_external_sites_path(project_id: @project.id))
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
       assert_no_enqueued_jobs(only: InatTargetLookupJob)
     end
 
@@ -370,104 +555,83 @@ module Projects
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1" } })
+                      project_external_site: { remote_project_id: "303327" } })
 
       assert_redirected_to(
         project_external_sites_path(project_id: @project.id)
       )
       existing.reload
 
-      assert(existing.use_constraints?)
       assert_equal("2026 NAMA Yoop", existing.remote_project_name)
-    end
-
-    # The checkbox the ten-minute cycle reads, saved through the form
-    # rather than set on the row: nothing else puts a Project into the
-    # cycle.
-    def test_a_site_admin_turns_automatic_importing_on
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true, importing: true)
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1",
-                                               importing: "1",
-                                               auto_import: "1" } })
-
-      assert_redirected_to(
-        project_external_sites_path(project_id: @project.id)
-      )
-      assert(existing.reload.auto_import?)
-      assert_equal([existing], ProjectExternalSite.auto_importing.to_a)
-    end
-
-    # Unchecking it takes the Project back out of the cycle.
-    def test_a_site_admin_turns_automatic_importing_off
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true, importing: true,
-                                     auto_import: true)
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1",
-                                               importing: "1",
-                                               auto_import: "0" } })
-
-      assert_not(existing.reload.auto_import?)
-    end
-
-    # Automatic importing with imports off is refused, and the row keeps
-    # the settings it had.
-    def test_automatic_importing_without_imports_is_refused
-      existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true)
-      make_admin("dick")
-      patch(:update,
-            params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "303327",
-                                               use_constraints: "1",
-                                               importing: "0",
-                                               auto_import: "1" } })
-
-      assert_not(existing.reload.auto_import?)
-      assert_flash_error
     end
 
     def test_update_clears_the_inat_project
       existing = create_project_site(remote_project_id: "303327",
-                                     remote_project_name: "2026 NAMA Yoop",
-                                     use_constraints: true)
+                                     remote_project_name: "2026 NAMA Yoop")
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { remote_project_id: "",
-                                               use_constraints: "1" } })
+                      project_external_site: { remote_project_id: "" } })
       existing.reload
 
       assert_nil(existing.remote_project_id)
       assert_nil(existing.remote_project_name)
     end
 
-    def test_a_site_admin_sets_the_ceiling
-      existing = create_project_site(use_constraints: true)
+    # Clearing the iNaturalist project of a project that constrains
+    # nothing leaves no search, so importing goes off with it rather
+    # than the save being refused for having no source (Joe, on PR
+    # 5877).
+    def test_update_clears_the_inat_project_of_an_importing_row
+      assert_empty(@project.target_names)
+      assert_empty(@project.target_locations)
+      existing = create_project_site(remote_project_id: "303327",
+                                     remote_project_name: "2026 NAMA Yoop")
+      existing.record_candidate_count(16)
+
+      assert(existing.importing?, "The count should turn it on")
+
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: existing.id,
-                      project_external_site: { import_limit: "500" } })
+                      project_external_site: { remote_project_id: "" } })
 
-      assert_equal(500, existing.reload.import_limit)
+      assert_redirected_to(
+        project_external_sites_path(project_id: @project.id)
+      )
+      existing.reload
+
+      assert_nil(existing.remote_project_id)
+      assert_not(existing.importing?,
+                 "Nothing to search is nothing to import")
+      assert_nil(existing.candidate_count)
+    end
+
+    # A search with nothing to narrow it has no number to ask for and
+    # nothing to import, so the panel offers neither.
+    def test_an_unbounded_search_offers_no_actions
+      assert_empty(@project.target_names)
+      assert_empty(@project.target_locations)
+      create_project_site
+      make_admin("dick")
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#project_site_candidates",
+                    text: /#{:project_sites_unbounded.l}/)
+      assert_select(
+        "#project_site_candidates form[action=?]",
+        refresh_count_project_updates_path(project_id: @project.id),
+        count: 0
+      )
+      assert_select("#project_site_candidates a",
+                    { text: :project_import_start.l, count: 0 })
+      assert_select("#project_site_candidates a",
+                    { text: :project_auto_import_turn_on.l, count: 0 })
     end
 
     def test_a_row_of_another_project_is_not_found
       other = ProjectExternalSite.create!(project: projects(:bolete_project),
-                                          external_site: @inat,
-                                          use_constraints: true)
+                                          external_site: @inat)
       make_admin("dick")
       patch(:update,
             params: { project_id: @project.id, id: other.id,

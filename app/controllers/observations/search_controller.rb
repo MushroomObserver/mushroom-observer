@@ -61,6 +61,7 @@ module Observations
       :has_collection_numbers,
       :has_notes,
       :has_notes_fields,
+      :lacks_notes_fields,
       :notes_has,
       :has_comments,
       :comments_has,
@@ -130,6 +131,7 @@ module Observations
                       [:has_images, :has_field_slips],
                       [:has_occurrence, :has_collection_numbers],
                       [:has_notes, :has_notes_fields],
+                      :lacks_notes_fields,
                       [:notes_has, :has_comments],
                       :comments_has]
         },

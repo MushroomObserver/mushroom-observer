@@ -263,6 +263,13 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   after_update :notify_users_after_change
   after_update :update_occurrence_specimen_cache
   after_update :cleanup_abandoned_occurrence
+  # And about a data field filled in or the location changing (#5878).
+  after_update lambda { |obs|
+    next unless ProjectAlert::Collector.current
+
+    ProjectAlert::Collector.touch_edits(obs,
+                                        ProjectAlert::Edits.of_update(obs))
+  }
   before_destroy :destroy_orphaned_collection_numbers
   before_destroy :notify_species_lists
   after_destroy :destroy_dependents
@@ -271,8 +278,28 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
   after_create_commit lambda { |obs|
-    ProjectAlert::Collector.touch(obs, obs)
+    ProjectAlert::Collector.touch(obs, obs, created: true)
+    ProjectAlert::Collector.consider_for_adding(obs)
   }
+
+  # What decides whether a project matches an Observation: its name,
+  # its date, and where it is. See Observation::Scopes'
+  # project_candidates.
+  MATCHING_ATTRIBUTES = %w[name_id when location_id lat lng].freeze
+
+  # An edit that brings an Observation into what a project matches
+  # offers it the same way a new one does, to a project adding
+  # automatically. The digests hear nothing: an edit is not an
+  # arrival (#5853).
+  after_update_commit lambda { |obs|
+    next unless obs.saved_changes.keys.intersect?(MATCHING_ATTRIBUTES)
+
+    ProjectAlert::Collector.consider_for_adding(obs)
+  }
+
+  # A foray Observation citing an iNat number joins the record's
+  # import copy, whether the number or the field slip came second.
+  after_commit :link_inat_citations, on: [:create, :update]
 
   # Automatically (but silently) log destruction.
   self.autolog_events = [:destroyed]
@@ -1740,6 +1767,14 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   end
 
   private
+
+  def link_inat_citations
+    return if reflection? || destroyed?
+    return unless saved_change_to_notes? || saved_change_to_occurrence_id?
+    return unless Inat::CitationLinker.cites?(notes)
+
+    LinkInatCitationsJob.perform_later(id)
+  end
 
   def normalize_for_display(key)
     key.to_s.tr("_", " ")

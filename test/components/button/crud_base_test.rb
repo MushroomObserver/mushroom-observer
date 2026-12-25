@@ -167,6 +167,18 @@ class ButtonSubclassesTest < ComponentTestCase
     assert_html(html, "button svg.mo-icon-delete")
   end
 
+  # A choice that turns something off keeps a black label.
+  # rubocop:disable-next MO/NoCosmeticClassAssertion
+  def test_delete_without_danger
+    herbarium = herbaria(:nybg_herbarium)
+    html = render_button(Components::Button::Delete,
+                         target: herbarium, danger: false)
+
+    assert_html(html, "input[name='_method'][value='delete']")
+    assert_no_html(html, ".text-danger")
+    assert_no_html(html, "[class*='false']")
+  end
+
   # rubocop:disable-next MO/NoCosmeticClassAssertion
   def test_delete_size_kwarg
     herbarium = herbaria(:nybg_herbarium)

@@ -7,6 +7,8 @@
 #  create::  first save, which is what brings the row into being
 #  update::  later saves
 #  look_up:: looks up the project's targets on iNat
+#  candidates:: the count region alone, for a page drawn while a count
+#               was pending
 #
 #  Site admins only, which is how the issue's rollout gate is expressed:
 #  a site admin creating the row is the approval, so there is no
@@ -41,6 +43,17 @@ module Projects
 
       @site.assign_attributes(site_params)
       save_site
+    end
+
+    # The count region alone, as stored now, for a page drawn while a
+    # count was still pending.
+    def candidates
+      return unless find_project!
+
+      render(Views::Controllers::Projects::Candidates.new(
+               candidates: candidates_for_region,
+               project_site: project_sites[inat_site.id], frame: :answer
+             ), layout: false)
     end
 
     # Looks up the project's targets on iNat, so an admin can see
@@ -103,7 +116,8 @@ module Projects
     def render_index_view(status: :ok, **render_opts)
       render(Views::Controllers::Projects::ExternalSites::Index.new(
                project: @project, project_sites: project_sites,
-               sites: sites, candidates: candidates, user: @user
+               sites: sites, candidates: candidates_for_region,
+               user: @user
              ),
              status: status, **render_opts)
     end
@@ -136,7 +150,7 @@ module Projects
     def build_project_sites
       rows = @project.project_external_sites.index_by(&:external_site_id)
       rows[inat_site.id] ||= @project.project_external_sites.new(
-        external_site: inat_site, use_constraints: @project.constraints?
+        external_site: inat_site
       )
       rows[@site.external_site_id] = @site if @site
       rows
@@ -149,7 +163,7 @@ module Projects
     # What the saved configuration would bring in, as stored when
     # iNat last answered. The page asks iNat nothing and starts no
     # lookups.
-    def candidates
+    def candidates_for_region
       Inat::CandidateCount.for(project_site: project_sites[inat_site.id])
     end
 
@@ -157,7 +171,7 @@ module Projects
       @project = Project.safe_find(params[:project_id].to_s) ||
                  flash_error_and_goto_index(Project, params[:project_id].to_s)
       return nil unless @project
-      return nil unless site_admin?
+      return nil unless project_admin?
 
       @project
     end
@@ -173,18 +187,24 @@ module Projects
       false
     end
 
-    def site_admin?
-      return true if in_admin_mode?
+    # Project admins configure their project's iNaturalist settings
+    # (#5853). A site admin used to be the gate, because an import of
+    # unknown size was the worry; the cap on what enabling imports
+    # commits a project to is that gate now, and it refuses the case the
+    # permission was standing in for.
+    def project_admin?
+      return true if in_admin_mode? || @project.is_admin?(@user)
 
       flash_error(:permission_denied.t)
       redirect_to(project_path(@project.id))
       false
     end
 
+    # Importing is not submitted: it follows the count the page
+    # reports, so the form only carries the project to mirror.
     def site_params
       params.require(:project_external_site).
-        permit(:remote_project_id, :use_constraints, :importing,
-               :auto_import, :import_limit)
+        permit(:remote_project_id)
     end
   end
 end

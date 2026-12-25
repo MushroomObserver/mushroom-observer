@@ -134,6 +134,18 @@ class InatImport < ApplicationRecord
     where(user: ids)
   }
 
+  # The record a project's automatic imports reuse, which is what
+  # tells a project admin turning them off whether one is running.
+  # Told from an import they start by hand by having no iNat
+  # username of its own (#5853), and from an import of the records a
+  # foray Observation cites (Inat::CitedImport) by listing no iNat ids.
+  scope :automatic_for, lambda { |project|
+    where(project_id: project, inat_username: nil,
+          import_others: true, inat_ids: [nil, ""])
+  }
+
+  scope :running, -> { where(state: "Importing") }
+
   scope :stuck, lambda {
     where(state: "Importing", ended_at: nil).
       where(updated_at: ...STUCK_THRESHOLD.ago)
@@ -161,6 +173,14 @@ class InatImport < ApplicationRecord
     # specific ID list, or a URL query. Without any of these, import_all
     # would fetch all fungal/slime-mold observations across all iNat users.
     inat_username.present? || inat_ids.present? || inat_url.present?
+  end
+
+  # The record the ten-minute cycle reuses for a project, told from
+  # an import a person started by its having no iNat account of its
+  # own. What it brings in arrives with nobody watching, so it
+  # arrives unreviewed (#5853).
+  def automatic?
+    inat_username.blank? && import_others?
   end
 
   def job_pending?
@@ -375,20 +395,14 @@ class InatImport < ApplicationRecord
 
   private
 
-  # Memoized: the cap is read for each observation a run handles. A
-  # limit edited while a run is in flight applies to the next one.
+  # A flat ceiling on what one project may take in, all-time, rather
+  # than a number the project sets for itself (#5853). An import with
+  # no project is a person importing their observations and is not
+  # capped.
   def project_import_limit
-    return @project_import_limit if defined?(@project_import_limit)
-
-    @project_import_limit = stored_project_import_limit
-  end
-
-  def stored_project_import_limit
     return nil if project_id.blank?
 
-    ProjectExternalSite.
-      find_by(project_id: project_id,
-              external_site: ExternalSite.inaturalist)&.import_limit
+    Inat::Constants::IMPORT_CAP
   end
 
   def user_import_history?

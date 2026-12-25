@@ -1,1 +1,6 @@
-|{white-space:nowrap}. 2026-12-11 | Fix repeated iNaturalist import emails | "PR#5862":https://github.com/MushroomObserver/mushroom-observer/pull/5862 |
+|{white-space:nowrap}. 2026-12-21 | Add an Analytics tab showing how well a Project is documented | "PR#5901":https://github.com/MushroomObserver/mushroom-observer/pull/5901 |
+|{white-space:nowrap}. 2026-12-21 | Move an Observation up in Activity when one joins its Occurrence | "PR#5903":https://github.com/MushroomObserver/mushroom-observer/pull/5903 |
+|{white-space:nowrap}. 2026-12-21 | Link imported iNat Observations to their foray Field Slips | "PR#5906":https://github.com/MushroomObserver/mushroom-observer/pull/5906 |
+|{white-space:nowrap}. 2026-12-19 | Delete a sequence another user added to your Observation | "PR#5893":https://github.com/MushroomObserver/mushroom-observer/pull/5893 |
+|{white-space:nowrap}. 2026-12-19 | Show the iNaturalist count right after saving a Project's settings | "PR#5899":https://github.com/MushroomObserver/mushroom-observer/pull/5899 |
+|{white-space:nowrap}. 2026-12-19 | Fix automatic iNat imports ignoring a Project's start date | "PR#5897":https://github.com/MushroomObserver/mushroom-observer/pull/5897 |
