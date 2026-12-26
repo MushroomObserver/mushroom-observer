@@ -37,7 +37,7 @@ export default class extends Controller {
 
     if (this.old_callback) {
       this.old_callback.bind(event.target).call();
-    } else {
+    } else if (this.hasNameTarget) {
       this.nameTarget.innerHTML = file.name
     }
   }

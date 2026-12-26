@@ -579,7 +579,6 @@
   reload: reload
   # remove an image from an observation, or an observation from a project
   remove: remove
-  remove_photo: Remove photo
   save: save
   save_changes: save changes
   save_edits: save edits
@@ -1651,7 +1650,6 @@
 
   # observations/images/remove
   image_remove_remove: Remove
-  image_remove_title: Remove Images from [name]
 
   # images/reuse
   image_reuse_all_users: All images
@@ -1661,6 +1659,7 @@
   image_reuse_title: Reuse Image for [name]
   image_reuse_id: Image ID
   image_reuse_reuse: Reuse
+  image_reuse_images: Reuse Images
   image_reuse_id_help: Either click one of the images below, or if you know the image ID, just enter it here and click '[:image_reuse_reuse]'.
 
   # images/show
@@ -2411,8 +2410,6 @@
 
   # glossary_term#show
   show_glossary_term: Show Glossary Term
-  show_glossary_term_reuse_image: Add Example
-  show_glossary_term_remove_image: Remove Examples
   show_glossary_term_creator: Creator of this Glossary Term
   show_glossary_term_editor: "[:editors.ti]"
   show_glossary_term_editors: "[:editors.ti]"
@@ -2435,6 +2432,12 @@
   edit_glossary_term: "[:edit_object(type=:glossary_term)]"
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
+  glossary_term_images_select: Select Images
+  form_glossary_term_upload_error: Something went wrong while uploading image. Skipping it for now. You can try uploading it again later.
+  glossary_term_images_gallery_empty: No images yet.
+  glossary_term_images_heading: Examples
+  glossary_term_images_set_first: Set first
+  glossary_term_images_first: First
 
 
   # glossary_term errors
@@ -2990,6 +2993,7 @@
   checklist_taxon: taxon
   checklist_taxa: taxa
   project_banner_login_prompt: More information about this project and the names listed below is available if you log in.
+  project_current_image_none: No image yet.
 
   # theme/color_themes
   color_themes_text: "**General Concept:** The [:app_title] website provides a number of color themes, some based on different groups of mushrooms. By default the simple clean \"Black on White\" theme is used. However, a [:user] can choose to use a particular theme throughout the site by selecting the theme on the [:user] preference page.\n\nThe idea of using mushrooms for color follows in the tradition of using mushrooms to dye fabrics. Each color in a mushroom theme was pulled from a photograph included in the site from the given group. The colors attempt to express the characteristic colors of the group. In a few cases, the [:images] were adjusted using an automatic color balance operation in order to get a more characteristic color.\n\nThe following links describe each of the available themes including links to the [:images] the colors were extracted from:"
@@ -3465,7 +3469,8 @@
   form_projects_title: "[:title.ti]"
   form_projects_open_membership: Enable users to add themselves and disable shared editing
   form_projects_where: Optional Project Location
-  form_projects_image_upload: Upload photo
+  form_projects_image_upload: Upload a banner image
+  form_projects_image_reuse: Reuse an existing image
   form_projects_accept_any_dates: Accept any dates
   form_projects_enforce_date_range: Enforce date range
 
@@ -4253,7 +4258,6 @@
   runtime_no_update: Unable to update [type].
   runtime_not_owner_id: "You are not the owner of [type] #[value]."
   runtime_removed: Successfully removed [type].
-  runtime_removed_from: Successfully removed [type] from [name].
   runtime_removed_id: "Successfully removed [type] #[value]."
   runtime_removed_id_from: "Successfully removed [type] #[value] from [name]."
   runtime_spiders_begone: Spiders Begone! Please login (mushroomobserver.org/account/login/new) to access this page.
@@ -4363,10 +4367,7 @@
   runtime_observation_success: "[:runtime_created_id(type=:observation,value=id)]"
   runtime_prefs_success: "[:runtime_updated_at(type=:preferences)]"
   runtime_project_add_observation_success: "[:runtime_added_id_to(type=:observation,value=id)]"
-  runtime_profile_invalid_image: "[:runtime_invalid(type=:image,value=name)]"
-  runtime_profile_removed_image: "[:runtime_removed_from(type=:image,name=:profile)]"
   runtime_profile_success: "[:runtime_updated_at(type=:profile)]"
-  runtime_profile_uploaded_image: "[:runtime_uploaded_name(type=:image,value=name)]"
   runtime_sequence_success: "[:runtime_created_id(type=:SEQUENCE,value=id)]"
   sequence_on_reflection_companion_created: That observation is a read-only reflection of its imported source, so Mushroom Observer created a linked [:companion_observation] for your sequence. The two are grouped as one occurrence for the same specimen.
   sequence_on_reflection_companion_existing: That observation is a reflection of its imported source, so your sequence goes on its linked [:companion_observation] for the same specimen.
@@ -4403,7 +4404,6 @@
   runtime_email_new_password_success: Password successfully changed. New password has been sent to your email account.
   runtime_form_names_misspelling_bad: The alternate spelling you entered is not recognized.
   runtime_form_names_misspelling_same: Correct spelling and incorrect spelling are the same!
-  runtime_image_changed_your_image: "Changed your profile image to image #[id]."
   runtime_image_move_failed: "Something went wrong on the server and we failed to save image #[id]. Please try again."
   runtime_image_process_failed: "Something went wrong on the server and we failed to process image #[id]. Please try again."
   runtime_name_for_description_not_found: Sorry, the name this description belongs to no longer exists.

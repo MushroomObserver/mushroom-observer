@@ -39,37 +39,18 @@ module Views::Controllers::Account::Profile
     def render_image_column
       Panel() do |panel|
         panel.with_body do
-          div(class: "text-center") { render_current_image } if @user.image
-          render(ImageFieldsForm.new(
-                   @user,
-                   copyright_holder: @copyright_holder,
-                   copyright_year: @copyright_year,
-                   licenses: @licenses,
-                   upload_license_id: @upload_license_id
-                 ))
+          div(data: { controller: "image-attachment" }) do
+            render(CurrentImage.new(target: @user))
+            render(ImageFieldsForm.new(
+                     @user,
+                     copyright_holder: @copyright_holder,
+                     copyright_year: @copyright_year,
+                     licenses: @licenses,
+                     upload_license_id: @upload_license_id
+                   ))
+          end
         end
       end
-    end
-
-    def render_current_image
-      div(class: "position-relative d-inline-block mb-3") do
-        InteractiveImage(user: @user, image: @user.image, votes: false)
-        div(class: "top-right p-card") { render_remove_image_button }
-      end
-    end
-
-    def render_remove_image_button
-      Button(
-        type: :put,
-        name: :remove_photo.l,
-        icon: :remove,
-        icon_class: "text-danger",
-        icon_position: :after,
-        show_label: :always,
-        size: :sm,
-        target: account_profile_remove_image_path,
-        confirm: :are_you_sure.l
-      )
     end
   end
 end

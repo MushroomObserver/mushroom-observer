@@ -1412,7 +1412,7 @@ export default class extends GeocodeController {
   }
 
   // Action called via toggleMap, after bufferInputs from lat/lng inputs, to
-  // update map marker, and directly by form-exif controller emitting the
+  // update map marker, and directly by the form-images--exif controller emitting the
   // pointChanged event. Checks if lat & lng fields already populated on load if
   // so, drops a pin on that location and center. Otherwise, checks if place
   // input has been prepopulated and uses that to focus map and drop a marker.

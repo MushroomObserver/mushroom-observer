@@ -23,9 +23,9 @@ class Components::Form::CameraInfo < Components::Base
   include Phlex::Rails::Helpers::TurboStreamFrom
 
   # True for a freshly-uploaded image, where client-side JS
-  # (form-exif_controller.js) fills the date/GPS fields in from the
-  # local file. False for a saved image, where the fields load lazily
-  # from the server instead (#5369).
+  # (form-images/exif_controller.js) fills the date/GPS fields in from
+  # the local file. False for a saved image, where the fields load
+  # lazily from the server instead (#5369).
   prop :upload, _Boolean, default: false
   # All value props are nilable to handle missing data.
   prop :img_id, _Nilable(String), &:to_s
@@ -72,9 +72,9 @@ class Components::Form::CameraInfo < Components::Base
   end
 
   # A freshly-uploaded image renders the fields directly, so
-  # form-exif_controller.js can fill them in from the local file. A
-  # saved image loads them lazily from the server instead, since
-  # reading EXIF data can be slow (#5369).
+  # form-images/exif_controller.js can fill them in from the local
+  # file. A saved image loads them lazily from the server instead,
+  # since reading EXIF data can be slow (#5369).
   def render_exif_info
     if @upload
       render_eager_exif_fields

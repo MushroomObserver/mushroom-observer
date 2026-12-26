@@ -3,70 +3,53 @@
 require("application_system_test_case")
 
 class ImageUploadSystemTest < ApplicationSystemTestCase
-  def test_create_glossary_term_with_image_upload
+  # Selecting a file only stages it and reveals its copyright/license/
+  # date fields -- uploading and attaching both happen when Save is
+  # clicked (form-images--glossary-term's job-style flow, same as
+  # Observation's). Every field is set away from the uploader's
+  # defaults, so a value that silently fell back to those defaults
+  # would fail the final assertions.
+  def test_edit_glossary_term_image_upload_overrides_defaults
     setup_image_dirs
 
-    user = users("rolf")
+    user = users(:rolf)
+    other_license = licenses(:ccnc30)
+    assert_not_equal(user.license, other_license)
+    term = glossary_terms(:no_images_glossary_term)
+    assert_empty(term.images)
+
     login!(user)
+    visit(edit_glossary_term_path(term))
+    assert_selector("body.glossary_terms__edit")
 
-    visit(new_glossary_term_path)
-    assert_selector("body.glossary_terms__new")
-
-    # Fill in glossary term fields. None of these have JS listening
-    # on keystrokes, so set the value directly instead of typing it
-    # -- typed keystrokes can drop characters under worker contention.
-    unique_name = "Fungal Cap #{Time.now.to_i}"
-    set_field_value("glossary_term_name", unique_name)
-    assert_field("glossary_term_name", with: unique_name)
-    set_field_value("glossary_term_description", "The top part of a mushroom")
-    assert_field("glossary_term_description",
-                 with: "The top part of a mushroom")
-
-    # Attach image file (file input is inside styled button, not visible)
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("glossary_term_upload_image", image_path, visible: :all)
+    attach_file("select_images_button", image_path, visible: :all)
 
-    # Fill in copyright fields
-    set_field_value("glossary_term_upload_copyright_holder", user.name)
-    assert_field("glossary_term_upload_copyright_holder", with: user.name)
-    select(Time.zone.now.year.to_s, from: "glossary_term_upload_copyright_year")
+    # Each pending item's fields are namespaced by a client-generated
+    # id, so they're found by id suffix rather than a fixed id.
+    assert_selector("input[id$='_copyright_holder']", wait: 5)
+    find("input[id$='_copyright_holder']").set("Someone Else")
+    find("input[id$='_when_1i']").set("2020")
+    find("select[id$='_license_id']").select(other_license.display_name)
+    click_button(:save.ti)
 
-    # License is pre-selected with user's default (since we fixed
-    # the value/display swap)
-
-    # Re-check right before submit: nothing between here and setting
-    # the value above should have touched this field.
-    assert_field("glossary_term_description",
-                 with: "The top part of a mushroom")
-
-    # Submit and verify both Image and GlossaryTerm are created
-    assert_difference("Image.count", 1) do
-      assert_difference("GlossaryTerm.count", 1) do
-        within("form[action='/glossary_terms']") do
-          click_button("Save")
-        end
-      end
-    end
-
-    # Verify we're on the show page after successful creation
-    assert_selector("body.glossary_terms__show")
-
-    # Verify the glossary term was created correctly
-    glossary_term = GlossaryTerm.find_by(name: unique_name)
-    assert(glossary_term, "Glossary term should be created")
-    assert_equal("The top part of a mushroom", glossary_term.description)
-
-    # Verify the image was associated
-    assert_equal(1, glossary_term.images.count,
-                 "Glossary term should have one image")
+    assert_selector("body.glossary_terms__show", wait: 10)
+    term.reload
+    assert_equal(1, term.images.count)
+    image = term.images.first
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(other_license, image.license)
   end
 
-  # Test that the file input rejects non-image files with an alert
+  # Test that the file input rejects non-image files with an alert.
+  # The new-project upload field still goes through file-input's
+  # validation alongside image-attachment's select action (see
+  # FileField's class comment).
   def test_file_input_rejects_non_image_files
     user = users("rolf")
     login!(user)
 
-    # Use the projects form which has file_field_with_label
     visit(new_project_path)
     assert_selector("body.projects__new")
 
@@ -78,13 +61,81 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     begin
       # Attach the non-image file and expect an alert
       alert_text = accept_alert do
-        attach_file("project_upload_image", text_file.path,
-                    visible: :all)
+        attach_file("project_image_upload", text_file.path, visible: :all)
       end
 
       assert_equal("Please select an image file.", alert_text)
     ensure
       text_file.unlink
     end
+  end
+
+  # New Project has no id yet to attach against -- the selected file
+  # submits as a plain part of this create form instead
+  # (new_record_upload_fields), and the controller builds and attaches
+  # the Image once the project saves.
+  def test_new_project_image_upload
+    setup_image_dirs
+    user = users(:rolf)
+    license = licenses(:ccnc30)
+    title = "New Record Upload Project"
+    assert_nil(Project.find_by(title: title))
+
+    login!(user)
+    visit(new_project_path)
+    assert_selector("body.projects__new")
+
+    fill_in("project_title", with: title)
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    attach_file("project_image_upload", image_path, visible: :all)
+
+    assert_selector("#project_image_copyright_holder", wait: 5)
+    set_field_value("project_image_copyright_holder", "Someone Else")
+    select("2020", from: "project_image_copyright_year")
+    select(license.display_name, from: "project_image_license_id")
+    click_button(:create.ti)
+
+    assert_selector("body.projects__show", wait: 10)
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_not_nil(project.image, "Project should have an attached image")
+    assert_equal("Someone Else", project.image.copyright_holder)
+    assert_equal(2020, project.image.when.year)
+    assert_equal(license, project.image.license)
+  end
+
+  # A new GlossaryTerm has no id yet, so the selected file uploads to
+  # the shared per-image endpoint and attaches after Save -- the same
+  # good_image_ids flow the edit test above exercises on an existing
+  # term.
+  def test_new_glossary_term_image_upload
+    setup_image_dirs
+    user = users(:rolf)
+    license = licenses(:ccnc30)
+    name = "New Record Upload Term"
+    assert_nil(GlossaryTerm.find_by(name: name))
+
+    login!(user)
+    visit(new_glossary_term_path)
+    assert_selector("body.glossary_terms__new")
+
+    fill_in("glossary_term_name", with: name)
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    attach_file("select_images_button", image_path, visible: :all)
+
+    assert_selector("input[id$='_copyright_holder']", wait: 5)
+    find("input[id$='_copyright_holder']").set("Someone Else")
+    find("input[id$='_when_1i']").set("2020")
+    find("select[id$='_license_id']").select(license.display_name)
+    click_button(:save.ti)
+
+    assert_selector("body.glossary_terms__show", wait: 10)
+    term = GlossaryTerm.find_by(name: name)
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    assert_equal(1, term.images.count)
+    image = term.images.first
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(license, image.license)
   end
 end

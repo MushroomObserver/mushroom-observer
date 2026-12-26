@@ -9,16 +9,17 @@ class Components::Form::UploadGallery::TurboStreamThumb < Components::Base
   prop :user, _Nilable(::User), default: nil
   prop :image, _Nilable(::Image), default: nil
   prop :img_id, ::String
-
-  CAROUSEL_ID = "observation_upload_images_carousel"
+  prop :carousel_id, ::String,
+       default: "observation_upload_images_carousel"
+  prop :upload_controller, ::String, default: "form-images--observation"
 
   def view_template
     li(id: "carousel_thumbnail_#{@img_id}",
        class: "carousel-indicator mx-1",
        data: {
-         target: "##{CAROUSEL_ID}",
+         target: "##{@carousel_id}",
          slide_to: "0",
-         form_images_target: "thumbnail",
+         "#{@upload_controller}-target": "thumbnail",
          image_uuid: @img_id,
          image_status: "upload"
        }) do

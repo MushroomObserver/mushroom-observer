@@ -19,7 +19,6 @@ module Account
       end
 
       check_and_maybe_update_user_place_name
-      upload_image_if_present
       deal_with_possible_profile_changes
     end
 
@@ -67,19 +66,6 @@ module Account
       elsif @user.location
         @user.location = nil
       end
-    end
-
-    def upload_image_if_present
-      # Check if we need to upload an image.
-      upload = params.dig(:user, :upload, :image)
-      return if upload.blank?
-
-      image = upload_image(upload, params[:user][:upload][:copyright_holder],
-                           params[:user][:upload][:license_id],
-                           params[:user][:upload][:copyright_year])
-      return unless image
-
-      @user.image = image
     end
 
     def deal_with_possible_profile_changes

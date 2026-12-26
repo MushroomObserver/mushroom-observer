@@ -21,6 +21,8 @@
 #
 #    create_image_objects_and_update_bad_images
 #    try_to_save_image
+#    flash_successful_image_upload
+#    flash_failed_image_upload
 #    update_good_images
 #    attach_good_images
 #    strip_images!
@@ -236,23 +238,34 @@ module ObservationsController::SharedFormMethods
 
   # Try to save a single image.  If successful, add it to good_images.
   def try_to_save_image(idx, image, name)
-    if !image.save
-      @bad_images.push(image)
-      flash_object_errors(image)
-    elsif !image.process_image(strip: @observation.gps_hidden)
+    if Image::Upload.save_and_process(image, strip: @observation.gps_hidden)
+      flash_successful_image_upload(idx, image)
+    else
+      flash_failed_image_upload(image, name)
+    end
+  end
+
+  def flash_successful_image_upload(idx, image)
+    name = image.original_name
+    name = "##{image.id}" if name.empty?
+    flash_notice(:runtime_image_uploaded.t(name: name))
+    @good_images.push(image)
+    return unless @observation.thumb_image_id == -idx
+
+    @observation.thumb_image_id = image.id
+  end
+
+  # `image.persisted?` tells a save failure (no extra notice, just
+  # the save errors) from a process_image failure (the extra notice
+  # below, plus process_image's errors) -- Image::Upload#save_and_
+  # process collapses both into one boolean.
+  def flash_failed_image_upload(image, name)
+    if image.persisted?
       name_str = name ? "'#{name}'" : "##{image.id}"
       flash_notice(:runtime_no_upload_image.t(name: name_str))
-      @bad_images.push(image)
-      flash_object_errors(image)
-    else
-      name = image.original_name
-      name = "##{image.id}" if name.empty?
-      flash_notice(:runtime_image_uploaded.t(name: name))
-      @good_images.push(image)
-      if @observation.thumb_image_id == -idx
-        @observation.thumb_image_id = image.id
-      end
     end
+    @bad_images.push(image)
+    flash_object_errors(image)
   end
 
   # List of images that we've successfully uploaded, but which haven't been

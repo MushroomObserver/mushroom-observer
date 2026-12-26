@@ -20,6 +20,10 @@ module Views::Controllers::Projects
     # emailed this project's alerts. Absent on the new-project form,
     # which has no project to subscribe to yet.
     prop :user, _Nilable(::User), default: nil
+    # Echoes back a deferred upload (see deferred_upload_fields) from
+    # an earlier failed submission, so resubmitting the new-project
+    # form doesn't silently lose or re-upload it.
+    prop :new_image_id, _Nilable(String), default: nil
 
     # Adds the dirty-form Stimulus controller to the rendered <form>
     # tag when the caller opts in. Used on the Admin/Details tab to
@@ -50,7 +54,7 @@ module Views::Controllers::Projects
                ))
         render_approved_where_hidden
         render_dates_section
-        render_upload_fields if @upload_params
+        render_image_management if @upload_params
         render_alert_subscriptions
         render_add_automatically
         submit(submit_text, center: true)
@@ -201,13 +205,58 @@ module Views::Controllers::Projects
       end
     end
 
-    def render_upload_fields
-      upload_fields(
+    # A new project has no id yet for the reuse-an-existing-image
+    # link or the turbo-upload flow to point at, so its selected file
+    # submits as a plain part of this create form instead (see
+    # new_record_upload_fields).
+    def render_image_management
+      div(class: "mb-3", data: { controller: "image-attachment" }) do
+        if model.persisted?
+          render_persisted_image_management
+        else
+          render_new_project_upload_fields
+        end
+      end
+    end
+
+    def render_persisted_image_management
+      render(CurrentImage.new(target: model))
+      div(class: "mb-2") do
+        render_reuse_image_button
+        whitespace
+        render_project_turbo_upload_fields
+      end
+    end
+
+    def render_reuse_image_button
+      tab = ::Tab::Project::ReuseImage.new(project: model)
+      Button(type: :get, name: tab.title, target: tab.path,
+             icon: tab.html_options[:icon], show_label: :always)
+    end
+
+    def render_project_turbo_upload_fields
+      turbo_upload_fields(
+        target_type: "Project", target_id: model.id,
         file_field_label: :form_projects_image_upload.l,
         copyright_holder: @upload_params[:copyright_holder],
         copyright_year: @upload_params[:copyright_year],
         licenses: @upload_params[:licenses],
-        upload_license_id: @upload_params[:upload_license_id]
+        upload_license_id: @upload_params[:upload_license_id],
+        preview_class: "banner-image-wrap mb-2"
+      )
+    end
+
+    def render_new_project_upload_fields
+      new_record_upload_fields(
+        field_namespace: "project[image]",
+        file_field_label: :form_projects_image_upload.l,
+        image_id_field_name: "project[new_image_id]",
+        image_id_value: @new_image_id,
+        copyright_holder: @upload_params[:copyright_holder],
+        copyright_year: @upload_params[:copyright_year],
+        licenses: @upload_params[:licenses],
+        upload_license_id: @upload_params[:upload_license_id],
+        preview_class: "banner-image-wrap mb-2"
       )
     end
 

@@ -54,10 +54,14 @@ class FormCheckboxCollapseTest < ComponentTestCase
   end
 
   def test_input_data_in_attributes_goes_to_input_not_label
-    html = render_collapse(data: { "form-exif-target": "collapseCheck" })
+    html = render_collapse(
+      data: { "form-images--exif-target": "collapseCheck" }
+    )
 
-    assert_html(html, "input[data-form-exif-target='collapseCheck']")
-    assert_no_html(html, "label[data-form-exif-target='collapseCheck']")
+    assert_html(html,
+                "input[data-form-images--exif-target='collapseCheck']")
+    assert_no_html(html,
+                   "label[data-form-images--exif-target='collapseCheck']")
   end
 
   def test_extra_label_data_merged_with_collapse_trigger

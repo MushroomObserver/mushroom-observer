@@ -11,21 +11,24 @@ module Views::Controllers::Account::Profile
     end
 
     # User without a profile image: upload button reads "Upload
-    # photo...", and every field submits under user[upload][] cross-
-    # associated to Form's id (not a DOM descendant of it).
+    # photo...", and every field submits async, under image[], via a
+    # manual fetch to Images::UploadsController#create rather than as
+    # part of the page's main Form submission.
     def test_user_without_image
       user = users(:mary)
       html = render_form(user:)
 
-      assert_html(html, "input[type='file']" \
-                        "[name='user[upload][image]']" \
-                        "[form='#{Form::ID}']")
-      assert_html(html, "input[name='user[upload][copyright_holder]']" \
-                        "[form='#{Form::ID}']")
-      assert_html(html, "select[name='user[upload][copyright_year]']" \
-                        "[form='#{Form::ID}']")
-      assert_html(html, "select[name='user[upload][license_id]']" \
-                        "[form='#{Form::ID}']")
+      assert_html(html, "input[type='file'][name='image[upload]']")
+      assert_html(html, "input[name='image[copyright_holder]']")
+      assert_html(html, "select[name='image[copyright_year]']")
+      assert_html(html, "select[name='image[license_id]']")
+      assert_html(
+        html,
+        "[data-action='image-attachment#confirmUpload']" \
+        "[data-image-attachment-url-param=" \
+        "'#{routes.upload_image_path(target_type: "User",
+                                     target_id: user.id)}']"
+      )
 
       assert_html(html, ".file-field", text: "#{:upload_photo.l}...")
       assert_not_includes(html, :upload_new_photo.l)
@@ -52,10 +55,10 @@ module Views::Controllers::Account::Profile
       assert_html(html, ".file-field", text: "#{:upload_new_photo.l}...")
       assert_not_includes(html, "#{:upload_photo.l}...")
 
-      assert_html(html, "input[name='user[upload][copyright_holder]']" \
+      assert_html(html, "input[name='image[copyright_holder]']" \
                         "[value='#{image.copyright_holder}']")
       assert_html(html,
-                  "select[name='user[upload][copyright_year]'] " \
+                  "select[name='image[copyright_year]'] " \
                   "option[value='#{image.when.year}'][selected]")
     end
 

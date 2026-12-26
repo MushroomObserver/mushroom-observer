@@ -54,11 +54,13 @@ class CollapsibleTest < ComponentTestCase
 
   def test_extra_attrs_forwarded
     html = render_collapsible(
-      id: "geo", data: { form_exif_target: "collapseFields" }
+      id: "geo", data: { form_images__exif_target: "collapseFields" }
     )
 
-    assert_html(html,
-                ".collapse#geo[data-form-exif-target='collapseFields']")
+    assert_html(
+      html,
+      ".collapse#geo[data-form-images--exif-target='collapseFields']"
+    )
   end
 
   def test_id_kwarg_always_wins_over_any_other_id_source

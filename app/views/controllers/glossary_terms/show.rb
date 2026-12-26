@@ -38,7 +38,6 @@ module Views::Controllers::GlossaryTerms
     def render_left_column
       render_definition_panel
       ContentPadded do
-        render_image_action_links
         render_versions_footer
       end
     end
@@ -71,16 +70,6 @@ module Views::Controllers::GlossaryTerms
         votes: true,
         id_prefix: "glossary_term_image"
       )
-    end
-
-    def render_image_action_links
-      div(class: "mb-3") do
-        Link(type: :get,
-             tab: ::Tab::GlossaryTerm::ReuseImages.new(term: @glossary_term))
-        br
-        Link(type: :get, name: :show_glossary_term_remove_image.t,
-             target: remove_images_from_glossary_term_path(@glossary_term.id))
-      end
     end
 
     def render_other_images

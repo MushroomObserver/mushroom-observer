@@ -5,6 +5,8 @@
 # building / saving the project record, and the post-save and
 # rollback paths.
 module ProjectsController::Creation
+  include Images::Uploadable
+
   private
 
   def create_members_group(title)
@@ -57,11 +59,25 @@ module ProjectsController::Creation
 
   def save_new_project(user_group, admin_group, location, where)
     @project = build_new_project(user_group, admin_group, location)
-    upload_image_if_present
-    return finalize_saved_project(where) if @project.save
+    if @project.save
+      attach_uploaded_project_image
+      return finalize_saved_project(where)
+    end
 
     flash_object_errors(@project)
     cleanup_failed_project_creation(user_group, admin_group, where)
+  end
+
+  # Built before @project.save so a validation failure elsewhere still
+  # keeps the image (the file input can't be repopulated on reload;
+  # cleanup_failed_project_creation carries its id forward instead).
+  def attach_uploaded_project_image
+    image = new_attached_image(:project)
+    return unless image
+
+    @project.update(image: image)
+    image.current_user = @user
+    image.log_create_for(@project)
   end
 
   def build_new_project(user_group, admin_group, location)
@@ -110,6 +126,7 @@ module ProjectsController::Creation
     @project = Project.new(project_params)
     @project_dates_any = true
     @raw_place_name = where
+    @new_image_id = new_attached_image(:project)&.id
     image_ivars
     render_new_view_invalid
   end

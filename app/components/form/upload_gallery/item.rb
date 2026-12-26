@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 # Inner content of a single editable image-upload slide. The outer
-# `<div class="item …">` wrapper (with its `data-form-images-target`,
-# `data-form-exif-target`, `data-image-uuid`, `data-image-status`,
-# `data-geocode` attributes) is owned by the `Components::Carousel`
-# primitive (via `c.item(...) { render(this) }`); this component emits
-# the image column + form column + control buttons that go inside.
+# `<div class="item …">` wrapper (with its upload/EXIF-controller
+# target, `data-image-uuid`, `data-image-status`, `data-geocode`
+# attributes) is owned by the `Components::Carousel` primitive (via
+# `c.item(...) { render(this) }`); this component emits the image
+# column + form column + control buttons that go inside.
 #
 # Layout:
 # - Left column: image preview
@@ -26,6 +26,9 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
   prop :obs_thumb_id, _Nilable(::Integer), default: nil
   prop :camera_info, ::Hash, default: -> { {} }
   prop :sibling, _Boolean, default: false
+  prop :record_param, ::String, default: "observation"
+  prop :upload_controller, ::String, default: "form-images--observation"
+  prop :exif_controller, _Nilable(::String), default: "form-images--exif"
 
   def initialize(upload: false, obs_thumb_id: nil, camera_info: {}, **props)
     props[:size] ||= :large
@@ -72,7 +75,7 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
   # construct icon markup (the sprite URL is build-hashed).
   def render_upload_status_overlay
     div(class: "upload-status-overlay ab-fab d-none",
-        data: { form_images_target: "uploadStatus" }) do
+        data: { "#{@upload_controller}-target": "uploadStatus" }) do
       Icon(type: :spinner, class: "spinner-right upload-status-spinner")
       Icon(type: :check, class: "upload-status-check d-none")
     end
@@ -90,17 +93,26 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
                    user: @user,
                    image: @img_instance,
                    img_id: @img_id,
-                   upload: @upload
+                   upload: @upload,
+                   record_param: @record_param
                  ))
         end
 
-        render(Components::Form::CameraInfo.new(
-                 img_id: @img_id,
-                 upload: @upload,
-                 **@camera_info
-               ))
+        render_camera_info
       end
     end
+  end
+
+  # Skipped when this gallery has no EXIF wiring -- GlossaryTerm's
+  # images have no camera/GPS data to show.
+  def render_camera_info
+    return unless @exif_controller
+
+    render(Components::Form::CameraInfo.new(
+             img_id: @img_id,
+             upload: @upload,
+             **@camera_info
+           ))
   end
 
   def render_control_buttons
@@ -127,7 +139,7 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
     checked = @obs_thumb_id&.== @img_instance&.id
 
     render(Components::ApplicationForm::ButtonStyleRadio.new(
-             name: "observation[thumb_image_id]",
+             name: "#{@record_param}[thumb_image_id]",
              value: value,
              id: "thumb_image_id_#{@img_id}",
              checked: checked,
@@ -147,8 +159,8 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
 
   def remove_image_button(image_id)
     action = image_id ? "removeAttachedItem" : "removeClickedItem"
-    data = { form_images_target: "removeImg",
-             action: "form-images##{action}:prevent" }
+    data = { "#{@upload_controller}-target": "removeImg",
+             action: "#{@upload_controller}##{action}:prevent" }
     data[:image_id] = image_id if image_id
 
     Button(

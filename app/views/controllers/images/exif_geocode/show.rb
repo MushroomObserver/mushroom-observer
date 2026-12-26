@@ -7,7 +7,7 @@ module Views::Controllers::Images
     # #5369 for why this loads lazily instead of at page-render time.
     #
     # The frame carries `data-geocode` and `data-exif-date` so
-    # `form-exif_controller.js` can copy them onto the carousel
+    # `form-images/exif_controller.js` can copy them onto the carousel
     # item once this loads, keeping "Use this info" working for
     # sibling images the same way it already works for the primary.
     class Show < Views::Base
@@ -53,7 +53,7 @@ module Views::Controllers::Images
         {
           geocode: geocode_json,
           exif_date: simple_date&.to_json,
-          action: "turbo:frame-load->form-exif#syncItemExif"
+          action: "turbo:frame-load->form-images--exif#syncItemExif"
         }
       end
 

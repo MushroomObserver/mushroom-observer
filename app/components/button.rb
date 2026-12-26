@@ -29,7 +29,7 @@
 #
 # @example Rich content via block (name: optional)
 #   Button(
-#     data: { action: "form-exif#transfer:prevent" }
+#     data: { action: "form-images--exif#transfer:prevent" }
 #   ) do
 #     span(class: "when-enabled") { :enabled.l }
 #     span(class: "when-disabled") { :disabled.l }

@@ -45,9 +45,12 @@ class Components::ApplicationForm < Superform::Rails::Form
     # @param image_id [Integer, String] the image ID
     # @param field_key [Symbol] the field name (:notes, :when, etc.)
     # @param value [Object] the field value
+    # @param record_param [String] the owning record's top-level params
+    #   key (e.g. "observation", "glossary_term")
     # @return [FieldProxy] a field proxy for use with field components
-    def self.image_proxy(type, image_id, field_key, value = nil)
-      namespace = "observation[#{type}][#{image_id}]"
+    def self.image_proxy(type, image_id, field_key, value = nil,
+                         record_param: "observation")
+      namespace = "#{record_param}[#{type}][#{image_id}]"
       new(namespace, field_key, value)
     end
 

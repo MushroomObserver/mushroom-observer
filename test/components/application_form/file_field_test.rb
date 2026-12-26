@@ -42,21 +42,45 @@ class FileFieldTest < ComponentTestCase
     assert_html(form, "input[accept='image/*']")
   end
 
-  def test_file_field_with_custom_controller
+  # `multiple: true` skips file-input's validation (see the class
+  # comment) -- form-images--observation does a per-file size check
+  # instead.
+  def test_file_field_with_custom_controller_multiple
     form = render_form do
       file_field(:images,
                  label: "Images",
-                 controller: "form-images",
-                 action: "change->form-images#addSelectedFiles")
+                 multiple: true,
+                 controller: "form-images--observation",
+                 action: "change->form-images--observation" \
+                         "#addSelectedFiles")
     end
 
-    # Should NOT have file-input controller on wrapper
     assert_no_html(form, "[data-controller='file-input']")
-
-    # Should have custom action
-    assert_includes(form, "change->form-images#addSelectedFiles")
+    assert_includes(form, "change->form-images--observation#addSelectedFiles")
 
     # Should NOT render filename display (that's for file-input controller)
+    assert_not_includes(form, "data-file-input-target=\"name\"")
+  end
+
+  # A single-file custom controller gets file-input's validation
+  # alongside its action.
+  def test_file_field_with_custom_controller_single_file
+    form = render_form do
+      file_field(:upload,
+                 label: "Image",
+                 controller: "image-attachment",
+                 action: "change->image-attachment#select")
+    end
+
+    # Only file-input's scope is on this wrapper -- image-attachment's
+    # scope is declared by an ancestor the caller sets up (see the
+    # class comment).
+    assert_html(form, "[data-controller='file-input']")
+    assert_includes(form, "change->file-input#validate")
+    assert_includes(form, "change->image-attachment#select")
+    assert_includes(form, "data-max-upload-size")
+
+    # No filename display -- the custom controller has its preview.
     assert_not_includes(form, "data-file-input-target=\"name\"")
   end
 

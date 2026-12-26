@@ -4,31 +4,21 @@ module Views::Controllers::GlossaryTerms
   # Wrap of `GlossaryTerms::Form` for the create-new flow.
   class New < Views::FullPageBase
     prop :glossary_term, ::GlossaryTerm
-    prop :copyright_holder, _Nilable(::String), default: nil
-    prop :copyright_year, _Nilable(::Integer), default: nil
-    # `License.available_names_and_ids` returns an array of
-    # `[String, Integer]` pairs; type as an Array of Array.
-    prop :licenses, _Nilable(_Array(::Array)), default: nil
-    # `License#id` is Integer in normal flow, but failed-form reloads
-    # round-trip the param through
-    # `params[:glossary_term][:upload][:license_id]` as a String.
-    prop :upload_license_id, _Nilable(_Union(::Integer, ::String)),
-         default: nil
+    prop :user, ::User
+    # Images already uploaded but not yet attached,
+    # carried forward across a failed submission's reload -- see
+    # GlossaryTermsController#update_good_images.
+    prop :good_images, _Array(::Image), default: -> { [] }
 
     def view_template
       add_new_title(:create_object, :glossary_term)
       add_context_nav(::Tab::GlossaryTerm::FormNew.new)
+      container_class(:full)
 
-      render(Form.new(
-               @glossary_term,
-               enctype: "multipart/form-data",
-               upload_params: {
-                 copyright_holder: @copyright_holder,
-                 copyright_year: @copyright_year,
-                 licenses: @licenses,
-                 upload_license_id: @upload_license_id
-               }
-             ))
+      render(Form.new(@glossary_term,
+                      enctype: "multipart/form-data",
+                      user: @user,
+                      good_images: @good_images))
     end
   end
 end
