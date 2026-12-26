@@ -17,10 +17,9 @@ class IndexFungorum::NameMatcher
 
   # IF holds published names only.
   def self.applicable?(name)
-    name.registrable? &&
-      name.text_name.exclude?('"') &&
-      name.text_name.exclude?(" sp.") &&
-      !name.author.to_s.match?(/\bsensu\b/i)
+    # A sensu Name stands for someone's use of a published name, so IF's
+    # record for that name does not describe it.
+    name.registrable? && !name.author.to_s.match?(/\bsensu\b/i)
   end
 
   # IF abbreviates subgenus as "subgen." where MO writes "subg.".
