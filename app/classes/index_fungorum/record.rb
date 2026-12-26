@@ -3,6 +3,8 @@
 # One Index Fungorum name record, read from the XML of NameSearch or
 # NameByKey, with its fields in the forms MO stores.
 class IndexFungorum::Record
+  # Ranks IF's NameByKey response has a `<Rank>_x0020_name` field for;
+  # (a subset of MO's ranks)
   # Highest rank first. NameByKey supplies these; NameSearch does not.
   CLASSIFICATION_RANKS = %w[
     Kingdom Phylum Subphylum Class Subclass Order Family
