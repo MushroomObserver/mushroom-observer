@@ -10,6 +10,12 @@ class IndexFungorum::Record
     Kingdom Phylum Subphylum Class Subclass Order Family
   ].freeze
 
+  # Record numbers signifying typifications, rather than the name's main record
+  # https://www.indexfungorum.org/Resources.asp
+  TYPIFICATION_NUMBERS = [
+    590_000..599_999, 690_000..699_999, 10_000_000..10_999_999
+  ].freeze
+
   def initialize(node)
     @node = node
   end
@@ -32,6 +38,10 @@ class IndexFungorum::Record
 
   def orthographic_variant?
     status == "Orthographic variant"
+  end
+
+  def typification?
+    TYPIFICATION_NUMBERS.any? { |numbers| numbers.cover?(record_number) }
   end
 
   # Is this IF's current name?

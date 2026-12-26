@@ -99,6 +99,16 @@ class IndexFungorum::RecordTest < UnitTestCase
                         "An unplaced family should be left out")
   end
 
+  def test_typification
+    name_record, typification = records("name_search_melanopus").
+                                sort_by(&:record_number)
+
+    assert_not(name_record.typification?,
+               "Record #{name_record.record_number} is the name's record")
+    assert(typification.typification?,
+           "Record #{typification.record_number} is a typification")
+  end
+
   def test_homonyms_and_status
     amanitas = records("name_search_amanita")
 

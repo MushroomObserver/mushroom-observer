@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<NewDataSet>
+  <IndexFungorum>
+    <NAME_x0020_OF_x0020_FUNGUS>Melanopus</NAME_x0020_OF_x0020_FUNGUS>
+    <AUTHORS>Pat.</AUTHORS>
+    <INFRASPECIFIC_x0020_RANK>gen.</INFRASPECIFIC_x0020_RANK>
+    <TYPIFICATION_x0020_DETAILS>Type not indicated</TYPIFICATION_x0020_DETAILS>
+    <PAGE>137</PAGE>
+    <YEAR_x0020_OF_x0020_PUBLICATION>1887</YEAR_x0020_OF_x0020_PUBLICATION>
+    <CORRECTION>https://gallica.bnf.fr/ark:/12148/bpt6k57734495/f158.image</CORRECTION>
+    <LITERATURE_x0020_LINK>2956</LITERATURE_x0020_LINK>
+    <STS_x0020_FLAG>g</STS_x0020_FLAG>
+    <RECORD_x0020_NUMBER>18036</RECORD_x0020_NUMBER>
+    <BASIONYM_x0020_RECORD_x0020_NUMBER>18036</BASIONYM_x0020_RECORD_x0020_NUMBER>
+    <PROTONYM_x0020_RECORD_x0020_NUMBER>18036</PROTONYM_x0020_RECORD_x0020_NUMBER>
+    <NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>18036</NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME>Polyporus</CURRENT_x0020_NAME>
+    <CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>18334</CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>18334</CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <UpdatedBy />
+    <AddedBy />
+    <UpdatedDate>2025-08-27T09:41:22.02+01:00</UpdatedDate>
+    <AddedDate>2006-11-20T14:54:00+00:00</AddedDate>
+    <UUID>1cb1d1e5-36b9-11d5-9548-00d0592d548c</UUID>
+    <NAME_x0020_STATUS>Legitimate</NAME_x0020_STATUS>
+    <pubLink>2956</pubLink>
+    <pubType />
+    <pubOriginalTitle>Hyménomycètes de l'Europe</pubOriginalTitle>
+    <pubTransTitle />
+    <pubOtherTitle />
+    <pubEdition />
+    <pubPlaceOfPublication>Uppsala</pubPlaceOfPublication>
+    <pubISBN />
+    <pubISSN />
+    <pubTransSupTitle />
+    <pubTransOther />
+    <pubPublishers />
+    <pubNotes />
+    <pubAcceptedTitle>Hyménomycètes d'Europe</pubAcceptedTitle>
+    <pubIMIAbbr>Hyménomyc. Eur.</pubIMIAbbr>
+    <pubIMIAbbrLoc>Paris</pubIMIAbbrLoc>
+    <pubAddBy />
+    <pubUpdateBy />
+    <pubUpdateDate>2000-03-21T00:00:00+00:00</pubUpdateDate>
+    <Genus_x0020_name>Melanopus</Genus_x0020_name>
+    <Family_x0020_name>Polyporaceae</Family_x0020_name>
+    <Order_x0020_name>Polyporales</Order_x0020_name>
+    <Subclass_x0020_name>Incertae sedis</Subclass_x0020_name>
+    <Class_x0020_name>Agaricomycetes</Class_x0020_name>
+    <Subphylum_x0020_name>Agaricomycotina</Subphylum_x0020_name>
+    <Phylum_x0020_name>Basidiomycota</Phylum_x0020_name>
+    <Kingdom_x0020_name>Fungi</Kingdom_x0020_name>
+    <Authors1>Pat.</Authors1>
+    <Page1>137</Page1>
+    <Year_x0020_of_x0020_Publication1>1887</Year_x0020_of_x0020_Publication1>
+    <Literature_x0020_Link1>2956</Literature_x0020_Link1>
+    <ING_x0020_NCU_x0020_Record_x0020_Number>3504100</ING_x0020_NCU_x0020_Record_x0020_Number>
+    <Fundic_x0020_Record_x0020_Number>18036</Fundic_x0020_Record_x0020_Number>
+    <Correct_x0020_Name_x0020_Fundic_x0020_Record_x0020_Number>18334</Correct_x0020_Name_x0020_Fundic_x0020_Record_x0020_Number>
+    <ING-NCU_x0020_Flag>X</ING-NCU_x0020_Flag>
+    <Correct_x0020_Name>Polyporus P. Micheli ex Adans.</Correct_x0020_Name>
+    <Current_x0020_Use>X</Current_x0020_Use>
+    <Correct_x0020_Name_x0020_Parent_x0020_Taxon>Polyporaceae</Correct_x0020_Name_x0020_Parent_x0020_Taxon>
+    <IsUnique>y</IsUnique>
+    <FUNINDEX_x0020_Record_x0020_Number_x0020_of_x0020_type_x0020_species>228536</FUNINDEX_x0020_Record_x0020_Number_x0020_of_x0020_type_x0020_species>
+    <UpdatedBy1 />
+    <UpdatedDate1>2002-12-19T13:46:09+00:00</UpdatedDate1>
+    <AddedBy1 />
+    <timestamp>AAAAAAhmrvA=</timestamp>
+  </IndexFungorum>
+</NewDataSet>

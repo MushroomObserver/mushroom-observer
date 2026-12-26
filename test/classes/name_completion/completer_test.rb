@@ -202,6 +202,21 @@ class NameCompletion::CompleterTest < UnitTestCase
                  "The genus should be classified down to its family")
   end
 
+  # IF lists a typification record beside the genus's record.
+  def test_typification_record_is_set_aside
+    stub_if_name_search("Melanopus", "name_search_melanopus")
+    stub_if_name_by_key(18_036, "name_by_key_melanopus")
+    genus = create_name("Melanopus")
+
+    result = complete(genus)
+
+    assert_equal(:filled, result.outcome,
+                 "The typification should not make the genus ambiguous")
+    assert_equal(18_036, genus.reload.icn_id,
+                 "The genus's record, not its typification, should be used")
+    assert_equal("Pat.", genus.author, "Wrong author")
+  end
+
   def test_deprecated_genus_is_ambiguous
     stub_if_name_search("Amanita", "name_search_amanita")
     genus = names(:amanita)

@@ -72,7 +72,7 @@ class IndexFungorum::NameMatcher
 
   def exact_matches
     @client.name_search(text_name).
-      select { |rec| rec.text_name == text_name }
+      select { |rec| rec.text_name == text_name && !rec.typification? }
   end
 
   def choose(matches)
