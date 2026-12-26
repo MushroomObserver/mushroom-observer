@@ -397,6 +397,60 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_equal(image, project.image)
   end
 
+  # The file rides along with the create request itself, rather than
+  # forwarding a previously-uploaded image's id (see the deferred-id
+  # test above).
+  def test_create_project_with_uploaded_file
+    setup_image_dirs
+    title = "Project With An Uploaded Image"
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    params = build_params(title, "summary")
+    params[:project][:image] = {
+      upload: file,
+      copyright_holder: "Someone Else",
+      copyright_year: "2020",
+      license_id: rolf.license.id.to_s
+    }
+
+    File.stub(:rename, false) do
+      post_requires_login(:create, params)
+    end
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    image = project.image
+    assert_not_nil(image, "Project should have an attached image")
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(rolf.license, image.license)
+  end
+
+  def test_create_project_with_uploaded_file_save_failure
+    setup_image_dirs
+    title = "Project With A Failed Image Upload"
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    params = build_params(title, "summary")
+    params[:project][:image] = {
+      upload: file, copyright_holder: "Someone Else",
+      copyright_year: "2020", license_id: rolf.license.id.to_s
+    }
+    bad_image = images(:peltigera_image)
+
+    bad_image.stub(:save, false) do
+      Image.stub(:new, bad_image) do
+        post_requires_login(:create, params)
+      end
+    end
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_nil(project.image)
+  end
+
   def test_create_project_with_any_dates
     title = "Project without start or end"
     start = Time.zone.today

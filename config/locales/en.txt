@@ -1961,7 +1961,6 @@
   profile_location: Primary location
   profile_mailing_address: Mailing Address for Collections
   image_copyright_holder: Copyright holder and license for this image
-  image_copyright_holder_multiple: Copyright holder and license for these images
   image_copyright_warning: Please only upload an image that you created or which you own the copyright of.
   profile_danger_zone: Danger Zone
   profile_danger_zone_intro: "Either choice below narrows how the wider mycology community can use your content. MO can remove what is on MO; it cannot reach copies that other sites or people have already taken."

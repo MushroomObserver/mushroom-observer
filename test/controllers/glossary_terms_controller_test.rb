@@ -470,6 +470,26 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_equal(original_thumb_id, term.reload.thumb_image_id)
   end
 
+  # A thumb_image_id choice naming a pending (not yet attached)
+  # good_image is accepted -- the term has no id-checkable association
+  # to it yet, only the good_image_ids list to check against.
+  def test_update_glossary_term_thumb_image_id_accepts_pending_image
+    term = glossary_terms(:plane_glossary_term)
+    login
+    image = images(:disconnected_coprinus_comatus_image)
+
+    post(:update,
+         params: { id: term.id,
+                   glossary_term: { name: term.name,
+                                    description: term.description,
+                                    good_image_ids: image.id.to_s,
+                                    thumb_image_id: image.id.to_s } })
+
+    term.reload
+    assert(term.images.member?(image))
+    assert_equal(image.id, term.thumb_image_id)
+  end
+
   def test_update_glossary_term_no_name
     params = changes_to_conic.merge
     params[:glossary_term][:name] = ""

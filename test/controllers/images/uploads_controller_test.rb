@@ -37,6 +37,33 @@ module Images
       assert_equal("2014-11-27", @json_response["when"])
     end
 
+    # dick (used above) keeps keep_filenames at its "toss" default, so
+    # original_name always comes back nil for him -- mary's account
+    # keeps filenames, exercising the other branch.
+    def test_upload_image_keeps_original_name_when_user_keeps_filenames
+      setup_image_dirs
+      login("mary")
+      file = Rack::Test::UploadedFile.new(
+        Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+      )
+
+      params = {
+        image: {
+          when: { "3i" => "27", "2i" => "11", "1i" => "2014" },
+          original_name: "Coprinus_comatus.jpg",
+          upload: file
+        }
+      }
+
+      File.stub(:rename, false) do
+        post(:create, params: params)
+      end
+      json = JSON.parse(@response.body)
+
+      assert_response(:success)
+      assert_equal("Coprinus_comatus.jpg", json["original_name"])
+    end
+
     def test_create_without_image_param_does_not_crash
       login("dick")
 

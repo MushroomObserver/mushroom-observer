@@ -29,7 +29,7 @@ class Components::ApplicationForm < Superform::Rails::Form
       render_turbo_upload_fields(
         { target_type:, target_id:, copyright_holder:, copyright_year:,
           licenses:, upload_license_id:, upload_button_label:,
-          preview_class:, multiple: }
+          preview_class: }
       )
     end
 
@@ -58,7 +58,7 @@ class Components::ApplicationForm < Superform::Rails::Form
         render_upload_fields_body(
           { copyright_holder:, copyright_year:, licenses:,
             upload_license_id:, preview_class: args[:preview_class],
-            multiple: false, namespace: field_namespace }
+            namespace: field_namespace }
         )
       end
       hidden_field(image_id_field_name, value: image_id_value)
@@ -149,14 +149,13 @@ class Components::ApplicationForm < Superform::Rails::Form
     def render_turbo_upload_fields(fields)
       fields => {
         target_type:, target_id:, copyright_holder:, copyright_year:,
-        licenses:, upload_license_id:, upload_button_label:, preview_class:,
-        multiple:
+        licenses:, upload_license_id:, upload_button_label:, preview_class:
       }
       div(class: "d-none mt-2",
           data: { image_attachment_target: "uploadFields" }) do
         render_upload_fields_body(
           { copyright_holder:, copyright_year:, licenses:,
-            upload_license_id:, preview_class:, multiple:,
+            upload_license_id:, preview_class:,
             namespace: "image" }
         )
         render_turbo_confirm_button(target_type, target_id,
@@ -167,22 +166,16 @@ class Components::ApplicationForm < Superform::Rails::Form
     # `preview_class:` shapes the not-yet-uploaded preview image
     # (mo/_images.scss) -- pass "banner-image-wrap" for a target
     # whose current-image display crops to that shape (Project).
-    # `multiple:` picks the singular/plural copyright heading.
     # `namespace:` is "image" for the turbo-stream (separate-request)
     # flow, or the record's param path (e.g. "project[image]") for
     # the new-record (same-request) flow.
     def render_upload_fields_body(fields)
       fields => {
         copyright_holder:, copyright_year:, licenses:, upload_license_id:,
-        preview_class:, multiple:, namespace:
+        preview_class:, namespace:
       }
       div(class: preview_class, data: { image_attachment_target: "preview" })
-      heading = if multiple
-                  :image_copyright_holder_multiple.l
-                else
-                  :image_copyright_holder.l
-                end
-      div(class: "mb-2") { strong { plain(heading) } }
+      div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
       render_copyright_warning
       render_holder_and_year_fields(copyright_holder, copyright_year,
                                     namespace: namespace)

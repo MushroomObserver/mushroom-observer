@@ -195,13 +195,15 @@ class GlossaryTermsController < ApplicationController
     @good_images = ids.split.filter_map { |id| Image.safe_find(id.to_i) }
   end
 
-  # Now that the term has been successfully saved, attach any images
-  # that were uploaded earlier. Mirrors
-  # ObservationsController::SharedFormMethods#attach_good_images.
+  # Pushes onto `images` directly, not via `add_image` -- thumb
+  # selection is already decided before save, and `add_image`'s
+  # `thumb_image.nil?` check lazily reloads a strict-loaded association
+  # once `thumb_image_id=` invalidates its cache.
   def attach_good_images
     @good_images.each do |image|
-      next unless @glossary_term.add_image(image)
+      next if @glossary_term.images.include?(image)
 
+      @glossary_term.images << image
       image.current_user = @user
       image.log_create_for(@glossary_term)
     end
