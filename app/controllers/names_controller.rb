@@ -330,7 +330,7 @@ class NamesController < ApplicationController
   end
 
   def render_new_view(status: :ok, **render_opts)
-    render(phlex_new_form, status: status, **render_opts)
+    render(render_new_form, status: status, **render_opts)
   end
 
   def render_edit_view(status: :ok, **render_opts)
@@ -344,7 +344,7 @@ class NamesController < ApplicationController
            status: status, **render_opts)
   end
 
-  def phlex_new_form
+  def render_new_form
     Views::Controllers::Names::New.new(
       name: @name, user: @user,
       name_string: @name_string, approved_rank: @approved_rank,
