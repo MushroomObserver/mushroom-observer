@@ -232,6 +232,21 @@ class NameCompletion::CompleterTest < UnitTestCase
     assert_equal("P. Micheli ex F.H. Wigg.", genus.author, "Wrong author")
   end
 
+  # IF numbers this typification among infrageneric names; the job
+  # matches by author, which the typification shares.
+  def test_flagged_typification_is_set_aside
+    stub_if_name_search("Grifola", "name_search_grifola")
+    stub_if_name_by_key(17_697, "name_by_key_grifola")
+    genus = create_name("Grifola Gray")
+
+    result = complete(genus)
+
+    assert_equal(:filled, result.outcome,
+                 "The typification should not make the genus ambiguous")
+    assert_equal(17_697, genus.reload.icn_id,
+                 "The genus's record, not its typification, should be used")
+  end
+
   def test_deprecated_genus_is_ambiguous
     stub_if_name_search("Amanita", "name_search_amanita")
     genus = names(:amanita)

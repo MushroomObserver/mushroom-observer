@@ -44,8 +44,10 @@ class IndexFungorum::Record
     status == "Legitimate"
   end
 
+  # Is the record a typification rather than the name per se
   def typification?
-    TYPIFICATION_NUMBERS.any? { |numbers| numbers.cover?(record_number) }
+    field("STS_x0020_FLAG") == "t" ||
+      TYPIFICATION_NUMBERS.any? { |numbers| numbers.cover?(record_number) }
   end
 
   # Is this IF's current name?

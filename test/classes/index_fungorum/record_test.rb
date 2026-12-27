@@ -109,6 +109,16 @@ class IndexFungorum::RecordTest < UnitTestCase
            "Record #{typification.record_number} is a typification")
   end
 
+  def test_typification_flagged_outside_typification_numbers
+    name_record, typification = records("name_search_grifola").
+                                sort_by(&:record_number)
+
+    assert_not(name_record.typification?,
+               "Record #{name_record.record_number} is the name's record")
+    assert(typification.typification?,
+           "Record #{typification.record_number} is flagged a typification")
+  end
+
   def test_homonyms_and_status
     amanitas = records("name_search_amanita")
 
