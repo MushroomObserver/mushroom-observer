@@ -118,5 +118,7 @@ class IndexFungorum::RecordTest < UnitTestCase
                  "Only Amanita Pers. is IF's current name")
     assert_equal("Illegitimate", amanitas.second.status,
                  "Amanita Adans. is illegitimate")
+    assert_equal([true, false, true], amanitas.map(&:legitimate?),
+                 "Amanita Dill. ex Boehm. and Amanita Pers. are legitimate")
   end
 end

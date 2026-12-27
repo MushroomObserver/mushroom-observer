@@ -217,6 +217,21 @@ class NameCompletion::CompleterTest < UnitTestCase
     assert_equal("Pat.", genus.author, "Wrong author")
   end
 
+  # IF has three invalid Mucilago records beside the legitimate one.
+  def test_sole_legitimate_record_is_used
+    stub_if_name_search("Mucilago", "name_search_mucilago")
+    stub_if_name_by_key(848_134, "name_by_key_mucilago")
+    genus = create_name("Mucilago")
+
+    result = complete(genus)
+
+    assert_equal(:filled, result.outcome,
+                 "Invalid homonyms should not make the genus ambiguous")
+    assert_equal(848_134, genus.reload.icn_id,
+                 "The legitimate record should be used")
+    assert_equal("P. Micheli ex F.H. Wigg.", genus.author, "Wrong author")
+  end
+
   def test_deprecated_genus_is_ambiguous
     stub_if_name_search("Amanita", "name_search_amanita")
     genus = names(:amanita)

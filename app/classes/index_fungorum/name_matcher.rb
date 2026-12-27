@@ -8,10 +8,11 @@
 #   matcher.candidates # => the records it could not choose between
 #   matcher.note       # => why, for :ambiguous
 #
-# The Name's ICN identifier, then its author, narrow the choice. With
-# `loose: true` a typed identifier or author that fits no record is set
-# aside and the name alone decides, so that a form can show the user
-# what Index Fungorum has instead of what they typed.
+# The Name's ICN identifier, then its author, then current and
+# legitimate names narrow the choice. With `loose: true` a typed
+# identifier or author that fits no record is set aside and the name
+# alone decides, so that a form can show the user what Index Fungorum
+# has instead of what they typed.
 class IndexFungorum::NameMatcher
   attr_reader :outcome, :candidates, :note
 
@@ -85,7 +86,7 @@ class IndexFungorum::NameMatcher
     end
     return pool.first if pool.one?
 
-    choose_current(pool)
+    choose_by_status(pool)
   end
 
   def choose_by_author(pool)
@@ -98,10 +99,13 @@ class IndexFungorum::NameMatcher
                     "#{@name.author}")
   end
 
-  # Only an accepted MO Name can be assumed to mean IF's accepted one.
-  def choose_current(pool)
+  def choose_by_status(pool)
     current = pool.select(&:current?)
+    # Only an accepted MO Name can be assumed to mean IF's accepted one.
     return current.first if !@name.deprecated && current.one?
+
+    legitimate = pool.select(&:legitimate?)
+    return legitimate.first if legitimate.one?
 
     ambiguous(pool, "#{pool.size} Index Fungorum records have this name")
   end

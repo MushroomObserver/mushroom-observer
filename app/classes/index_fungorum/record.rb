@@ -40,6 +40,10 @@ class IndexFungorum::Record
     status == "Orthographic variant"
   end
 
+  def legitimate?
+    status == "Legitimate"
+  end
+
   def typification?
     TYPIFICATION_NUMBERS.any? { |numbers| numbers.cover?(record_number) }
   end
