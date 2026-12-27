@@ -192,7 +192,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
     t.boolean "one_per_page", default: false, null: false
   end
 
-  create_table "field_slip_review_items", charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
+  create_table "field_slip_review_items", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "observation_id", null: false
     t.integer "image_id"
@@ -649,6 +649,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
     t.string "lifeform", limit: 1024, default: " ", null: false
     t.boolean "locked", default: false, null: false
     t.integer "icn_id"
+    t.index ["correct_spelling_id"], name: "index_names_on_correct_spelling_id"
+    t.index ["icn_id"], name: "index_names_on_icn_id"
     t.index ["search_name"], name: "fulltext_names_search_name", type: :fulltext
     t.index ["search_name"], name: "index_names_on_search_name"
     t.index ["synonym_id"], name: "synonym_index"
@@ -671,6 +673,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
     t.text "reasons"
     t.integer "external_site_id"
     t.index ["external_site_id"], name: "index_namings_on_external_site_id"
+    t.index ["name_id"], name: "index_namings_on_name_id"
     t.index ["observation_id", "user_id", "name_id"], name: "index_namings_on_obs_user_name", unique: true
     t.index ["observation_id"], name: "index_namings_on_observation_id"
   end
