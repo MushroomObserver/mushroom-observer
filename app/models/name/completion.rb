@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Queues NameCompletionJob when a Name is created, or when an edit
-# changes its name, author, citation or identifier, or leaves the Name
-# incomplete.
+# saves a new version that changes its name, author, citation or
+# identifier, or leaves the Name incomplete.
 module Name::Completion
   EDIT_TRIGGERS = %w[text_name author citation icn_id].freeze
   FILLABLE = %w[icn_id author citation].freeze
@@ -35,6 +35,8 @@ module Name::Completion
 
   def complete_after_edit
     return if skip_completion
+    # Saves touching only the timestamp or count a page view make no version.
+    return unless saved_changes.key?("version")
     return unless incomplete? || saved_changes.keys.intersect?(EDIT_TRIGGERS)
 
     NameCompletionJob.complete_later(self, resolve_synonyms: false)

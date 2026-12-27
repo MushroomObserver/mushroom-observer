@@ -66,6 +66,22 @@ class NameCompletionJobTest < ActiveJob::TestCase
     end
   end
 
+  def test_touching_an_incomplete_name_queues_nothing
+    name = saved_name("Amanita muscaria")
+
+    assert_no_enqueued_jobs(only: NameCompletionJob) do
+      name.touch
+    end
+  end
+
+  def test_viewing_an_incomplete_name_queues_nothing
+    name = saved_name("Amanita muscaria")
+
+    assert_no_enqueued_jobs(only: NameCompletionJob) do
+      name.update_view_stats
+    end
+  end
+
   def test_the_completer_save_queues_nothing
     stub_if_amanita_muscaria
     name = saved_name("Amanita muscaria")
