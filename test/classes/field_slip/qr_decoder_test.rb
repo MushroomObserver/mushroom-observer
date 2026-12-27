@@ -263,6 +263,21 @@ class FieldSlip::QRDecoderTest < UnitTestCase
     assert(read.qr_present)
   end
 
+  # Two slips in one photo: which comes first in zbar's output says
+  # nothing about which slip the photo is of, so the model decides.
+  def test_reading_names_no_slip_when_two_slips_decode
+    read = stub_reading(%w[OPEN-0219 OPEN-0007])
+
+    assert_nil(read.slip_code)
+    assert(read.qr_present)
+  end
+
+  def test_reading_names_a_slip_decoded_twice
+    read = stub_reading(%w[OPEN-0219 open-0219])
+
+    assert_equal("OPEN-0219", read.slip_code)
+  end
+
   def test_reading_reports_no_qr_when_nothing_decodes
     read = stub_reading([])
 

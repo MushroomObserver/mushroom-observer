@@ -14,9 +14,10 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     perform_with_reading(slip_code: code, qr_present: code.present?)
   end
 
-  def perform_with_reading(slip_code:, qr_present: false)
+  def perform_with_reading(slip_code:, qr_present: false,
+                           slip_codes: [slip_code].compact)
     reading = FieldSlip::QRDecoder::Reading.new(
-      slip_code: slip_code, qr_present: qr_present
+      slip_code: slip_code, qr_present: qr_present, slip_codes: slip_codes
     )
     FieldSlip::QRDecoder.stub(:available?, true) do
       FieldSlip::QRDecoder.stub(:reading, reading) do
@@ -25,86 +26,75 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     end
   end
 
-  def test_attaches_the_decoded_slip_code
-    perform_with_code("OPEN-0219")
-
-    assert_equal("OPEN-0219", @obs.reload.field_slip.code)
-    assert_includes(projects(:open_membership_project).observations.reload,
-                    @obs)
-  end
-
-  # The image just proved itself to be a slip photo, so the read
-  # starts right away -- by the time a reviewer arrives, the extract
-  # is usually waiting.
-  def test_a_fresh_attach_chains_the_extraction
-    assert_enqueued_with(job: ExtractFieldSlipJob,
-                         args: [@image.id, @obs.user.id]) do
+  # zbar finds the slip photo; the model reads it, with the QR codes
+  # along to pick the template and to stand in for a read with no code.
+  def test_a_slip_code_starts_a_read_for_this_observation
+    assert_enqueued_with(
+      job: ExtractFieldSlipJob,
+      args: [@image.id, @obs.user.id, @obs.id, ["OPEN-0219"]]
+    ) do
       perform_with_code("OPEN-0219")
     end
 
     assert(FieldSlipExtract.find_by(image_id: @image.id).pending?)
+    assert_nil(@obs.reload.occurrence, "the read attaches, not the scan")
   end
 
-  # Adding photos to an already-linked observation never re-reads a
-  # slip somebody may have reviewed.
-  def test_no_extraction_chained_when_nothing_was_attached
-    slip = FieldSlip.find_or_create_by_code("OPEN-0800", @obs.user)
-    @obs.field_slip = slip
-    @obs.save!
+  def test_two_slip_codes_start_one_read_carrying_both
+    codes = %w[OPEN-0219 OPEN-0007]
+    assert_enqueued_with(job: ExtractFieldSlipJob,
+                         args: [@image.id, @obs.user.id, @obs.id, codes]) do
+      perform_with_reading(slip_code: nil, qr_present: true,
+                           slip_codes: codes)
+    end
+    assert_no_enqueued_jobs(only: ResolveFieldSlipCodeJob)
+  end
+
+  # A photo read before attaches from that read, and is not read again.
+  def test_a_photo_read_before_attaches_without_a_new_read
+    FieldSlipExtract.record(
+      image: @image, user: @obs.user, prompt_version: "1",
+      result: FieldSlip::Extractor::Result.new(
+        provider: "g", model: "m", raw: {}, confidence: {}, template: "mo",
+        fields: { "Field Slip Code" => "OPEN-0219" }
+      )
+    )
+
+    assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
+      perform_with_code("OPEN-0007")
+    end
+
+    assert_equal("OPEN-0219", @obs.reload.field_slip.code)
+  end
+
+  # A second scan of the photo (one per Observation sharing it) leaves
+  # the read already running to finish.
+  def test_a_running_read_is_not_started_again
+    FieldSlipExtract.start!(image: @image, user: @obs.user)
 
     assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
       perform_with_code("OPEN-0219")
     end
   end
 
-  def test_an_import_copy_joins_the_occurrence_of_an_in_use_slip
-    native = slip_holder("OPEN-0900")
-    @obs.update!(reflected_at: Time.zone.now)
-
+  def test_leaves_the_observation_alone_when_the_photo_has_no_code
     assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
-      perform_with_code("OPEN-0900")
+      perform_with_code(nil)
     end
 
-    assert_equal(native.reload.occurrence, @obs.reload.occurrence)
-    assert_equal(native.id, @obs.occurrence.primary_observation_id)
-  end
-
-  # The slip stays in its Project; the copy's date is the violation.
-  def test_an_import_copy_breaking_the_constraints_keeps_the_slip
-    native = slip_holder("OPEN-0903")
-    project = projects(:open_membership_project)
-    project.update!(start_date: Date.new(2000, 1, 1),
-                    end_date: Date.new(2100, 1, 1))
-    @obs.update!(reflected_at: Time.zone.now, when: Date.new(1990, 1, 1))
-
-    perform_with_code("OPEN-0903")
-
-    assert_equal(project, native.reload.field_slip.project)
-    assert_equal(native.occurrence, @obs.reload.occurrence)
-    assert_includes(project.observations.reload, @obs)
-    assert(project.violates_constraints?(@obs))
-  end
-
-  def test_anyone_else_leaves_an_in_use_slip_alone
-    slip_holder("OPEN-0901")
-
-    perform_with_code("OPEN-0901")
-
     assert_nil(@obs.reload.occurrence)
   end
 
-  def test_leaves_the_observation_alone_when_the_photo_has_no_code
-    perform_with_code(nil)
-
-    assert_nil(@obs.reload.occurrence)
-  end
-
+  # Adding photos to an already-linked observation does not re-read a
+  # slip somebody may have reviewed.
   def test_noop_when_the_observation_is_already_linked
     slip = FieldSlip.find_or_create_by_code("OPEN-0800", @obs.user)
     @obs.field_slip = slip
     @obs.save!
 
-    perform_with_code("OPEN-0219")
+    assert_no_enqueued_jobs(only: ExtractFieldSlipJob) do
+      perform_with_code("OPEN-0219")
+    end
 
     assert_equal("OPEN-0800", @obs.reload.field_slip.code)
   end
@@ -141,15 +131,5 @@ class DetectFieldSlipQRJobTest < ActiveJob::TestCase
     assert_no_enqueued_jobs(only: ResolveFieldSlipCodeJob) do
       perform_with_reading(slip_code: nil, qr_present: false)
     end
-  end
-
-  private
-
-  def slip_holder(code)
-    native = observations(:coprinus_comatus_obs)
-    native.update!(occurrence: nil)
-    native.field_slip = FieldSlip.find_or_create_by_code(code, native.user)
-    native.save!
-    native
   end
 end
