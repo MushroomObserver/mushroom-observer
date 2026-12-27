@@ -1552,7 +1552,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
                  good_image_ids: (obs.image_ids + [image.id]).join(" ")
                ) }
     FieldSlip::QRDecoder.stub(:available?, true) do
-      FieldSlip::QRDecoder.stub(:slip_code_in, "OPEN-0920") do
+      FieldSlip::QRDecoder.stub(:reading, slip_reading("OPEN-0920")) do
         put(:update, params: params)
       end
     end
@@ -1579,7 +1579,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
                  good_image_ids: (obs.image_ids + [image.id]).join(" ")
                ) }
     FieldSlip::QRDecoder.stub(:available?, true) do
-      FieldSlip::QRDecoder.stub(:slip_code_in, "OPEN-0923") do
+      FieldSlip::QRDecoder.stub(:reading, slip_reading("OPEN-0923")) do
         put(:update, params: params)
       end
     end
@@ -1603,7 +1603,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
 
     login("rolf")
     FieldSlip::QRDecoder.stub(:available?, true) do
-      FieldSlip::QRDecoder.stub(:slip_code_in, "OPEN-0921") do
+      FieldSlip::QRDecoder.stub(:reading, slip_reading("OPEN-0921")) do
         put(:update, params: { id: obs.id, observation: obs_params(obs) })
       end
     end
@@ -1633,7 +1633,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
                  good_image_ids: (obs.image_ids + [image.id]).join(" ")
                ) }
     FieldSlip::QRDecoder.stub(:available?, true) do
-      FieldSlip::QRDecoder.stub(:slip_code_in, "OPEN-0922") do
+      FieldSlip::QRDecoder.stub(:reading, slip_reading("OPEN-0922")) do
         put(:update, params: params)
       end
     end
@@ -1656,6 +1656,10 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     end
 
     assert_flash_error
+  end
+
+  def slip_reading(code)
+    FieldSlip::QRDecoder::Reading.new(slip_code: code, qr_present: true)
   end
 
   def obs_params(obs)

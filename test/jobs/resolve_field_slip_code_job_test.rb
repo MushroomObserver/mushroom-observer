@@ -95,6 +95,15 @@ class ResolveFieldSlipCodeJobTest < ActiveJob::TestCase
     assert_nil(@obs.reload.occurrence)
   end
 
+  # An earlier read that failed left nothing behind to protect.
+  def test_reads_past_an_earlier_failed_read
+    FieldSlipExtract.fail!(image: @image, user: @user, error: "timeout")
+
+    perform_reading("OPEN-0219")
+
+    assert_equal("OPEN-0219", @obs.reload.field_slip.code)
+  end
+
   # A provider failure is logged, not raised, so the job does not wedge
   # -- the collector can still scan by hand.
   def test_logs_and_swallows_a_provider_failure

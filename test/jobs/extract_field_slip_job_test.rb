@@ -189,6 +189,43 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
     assert_nil(@obs.reload.occurrence)
   end
 
+  # A photo scan names its Observation, so the read attaches there even
+  # when the photo is shared, and the scan's one QR code covers a read
+  # that found no code.
+  def test_a_scan_requested_read_attaches_to_the_scanned_observation
+    @obs.update!(occurrence: nil)
+
+    assert_enqueued_with(job: ExtractFieldSlipJob,
+                         args: [@image.id, users(:rolf).id, @obs.id,
+                                ["OPEN-0219"]]) do
+      ExtractFieldSlipJob.request(image: @image, user: users(:rolf),
+                                  observation: @obs, qr_codes: ["OPEN-0219"])
+    end
+    FieldSlip::Extractor.stub(:default, fake_extractor(result)) do
+      ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id, @obs.id,
+                                      ["OPEN-0219"])
+    end
+
+    assert_equal("OPEN-0219", @obs.reload.field_slip.code)
+  end
+
+  # The scanned Observation was deleted before the read ran: the read is
+  # kept, and its code does not go to the photo's other Observation.
+  def test_a_read_for_a_deleted_observation_attaches_nothing
+    isolate_image_to_obs
+    @obs.update!(occurrence: nil)
+    ExtractFieldSlipJob.request(image: @image, user: users(:rolf))
+
+    FieldSlip::Extractor.stub(:default,
+                              fake_extractor(result_with_code("OPEN-0219"))) do
+      ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id, -1,
+                                      ["OPEN-0219"])
+    end
+
+    assert(FieldSlipExtract.find_by(image_id: @image.id).complete?)
+    assert_nil(@obs.reload.occurrence)
+  end
+
   def test_a_read_without_a_code_attaches_nothing
     isolate_image_to_obs
     @obs.update!(occurrence: nil)
