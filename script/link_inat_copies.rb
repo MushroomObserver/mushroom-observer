@@ -117,7 +117,7 @@ class LinkInatCopies
 
   # A photo with a slip read was a slip photo, and is settled.
   def unread_photos(copies)
-    read = FieldSlipExtract.where(status: "complete").pluck(:image_id).to_set
+    read = FieldSlipExtract.complete.pluck(:image_id).to_set
     copies.flat_map do |obs|
       obs.images.reject { |img| read.include?(img.id) }.map { |img| [obs, img] }
     end

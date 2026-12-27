@@ -28,6 +28,9 @@ class FieldSlipReviewItem < ApplicationRecord
   validates :code, :reason, presence: true
 
   scope :unsettled, -> { where(settled_at: nil) }
+  scope :of_kind, ->(kind) { where(kind: kind.to_s) }
+  scope :scans, -> { of_kind(:scan) }
+  scope :citations, -> { of_kind(:citation) }
 
   # problem: kind:, code: and reason:.
   def self.record!(project:, observation:, image: nil, **problem)

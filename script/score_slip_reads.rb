@@ -56,7 +56,7 @@ class ScoreSlipReads
   private
 
   def reads
-    FieldSlipExtract.where(status: "complete", reviewed_at: nil).
+    FieldSlipExtract.complete.unreviewed.
       where(image_id: ObservationImage.
                       where(observation_id: @project.observations.select(:id)).
                       select(:image_id)).

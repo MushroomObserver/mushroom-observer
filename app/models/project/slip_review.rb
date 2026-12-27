@@ -84,14 +84,14 @@ class Project::SlipReview
 
   def relation(kind)
     case kind
-    when :failed_read then reads.where(status: "failed")
-    when :unreviewed_read then reads.where(status: "complete")
-    else items.where(kind: kind.to_s)
+    when :failed_read then reads.failed
+    when :unreviewed_read then reads.complete
+    else items.of_kind(kind)
     end
   end
 
   def reads
-    FieldSlipExtract.where(reviewed_at: nil, image_id: project_image_ids).
+    FieldSlipExtract.unreviewed.where(image_id: project_image_ids).
       includes(image: { observations: { occurrence: :observations } }).
       order(:image_id)
   end
@@ -116,7 +116,7 @@ class Project::SlipReview
 
   # A scan whose Observation now holds the slip it read.
   def resolved_scans
-    scans = items.where(kind: "scan").pluck(:id, :observation_id, :code)
+    scans = items.scans.pluck(:id, :observation_id, :code)
     held = Observation.where(id: scans.map(&:second)).
            joins(occurrence: :field_slip).pluck(:id, FieldSlip[:code]).to_set
     scans.filter_map { |id, obs, code| id if held.include?([obs, code]) }
@@ -125,7 +125,7 @@ class Project::SlipReview
   # A citation whose cited iNat copy is now in the Observation's
   # Occurrence.
   def resolved_citations
-    cites = items.where(kind: "citation").pluck(:id, :observation_id, :code)
+    cites = items.citations.pluck(:id, :observation_id, :code)
     occurrences = occurrence_ids(cites.map(&:second))
     linked = linked_copies(cites.map(&:third))
     cites.filter_map do |id, obs, code|

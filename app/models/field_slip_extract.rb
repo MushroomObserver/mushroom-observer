@@ -43,6 +43,10 @@ class FieldSlipExtract < AbstractModel
 
   validates :status, inclusion: { in: STATUSES }
 
+  scope :complete, -> { where(status: "complete") }
+  scope :failed, -> { where(status: "failed") }
+  scope :unreviewed, -> { where(reviewed_at: nil) }
+
   # Replaces any previous read of this image. The provider/model here
   # are what will be asked; `record` overwrites them with what actually
   # answered.

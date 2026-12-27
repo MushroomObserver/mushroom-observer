@@ -34,7 +34,7 @@ class SlipExtractRepairer
     puts(@apply ? "APPLYING changes." : "DRY RUN.")
     # Streamed rather than loaded whole: every completed extract on
     # the site flows through here.
-    FieldSlipExtract.where(status: "complete").includes(:image).
+    FieldSlipExtract.complete.includes(:image).
       find_each do |extract|
         obs, image = candidate_for(extract)
         repair(obs, image, extract) if obs
