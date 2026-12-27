@@ -247,6 +247,20 @@ class NameCompletion::CompleterTest < UnitTestCase
                  "The genus's record, not its typification, should be used")
   end
 
+  # Both Leotia Pers. records are Legitimate; the later one is an isonym.
+  def test_isonym_is_set_aside
+    stub_if_name_search("Leotia", "name_search_leotia")
+    stub_if_name_by_key(2737, "name_by_key_leotia")
+    genus = create_name("Leotia Pers.")
+
+    result = complete(genus)
+
+    assert_equal(:filled, result.outcome,
+                 "The isonym should not make the genus ambiguous")
+    assert_equal(2737, genus.reload.icn_id,
+                 "The original record, not its isonym, should be used")
+  end
+
   def test_deprecated_genus_is_ambiguous
     stub_if_name_search("Amanita", "name_search_amanita")
     genus = names(:amanita)

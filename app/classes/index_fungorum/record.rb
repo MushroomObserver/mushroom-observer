@@ -44,6 +44,11 @@ class IndexFungorum::Record
     status == "Legitimate"
   end
 
+  # Is ithe record a later isonym?
+  def isonym?
+    field("STS_x0020_FLAG") == "i"
+  end
+
   # Is the record a typification rather than the name per se
   def typification?
     field("STS_x0020_FLAG") == "t" ||

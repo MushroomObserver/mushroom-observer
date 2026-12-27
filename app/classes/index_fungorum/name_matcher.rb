@@ -72,8 +72,10 @@ class IndexFungorum::NameMatcher
   end
 
   def exact_matches
-    @client.name_search(text_name).
-      select { |rec| rec.text_name == text_name && !rec.typification? }
+    @client.name_search(text_name).select do |rec|
+      # Typifications and isonyms restate a name record.
+      rec.text_name == text_name && !rec.typification? && !rec.isonym?
+    end
   end
 
   def choose(matches)

@@ -119,6 +119,16 @@ class IndexFungorum::RecordTest < UnitTestCase
            "Record #{typification.record_number} is flagged a typification")
   end
 
+  def test_isonym
+    original, isonym, invalid = records("name_search_leotia")
+
+    assert_not(original.isonym?,
+               "Record #{original.record_number} is the original")
+    assert(isonym.isonym?, "Record #{isonym.record_number} is an isonym")
+    assert_not(invalid.isonym?,
+               "Record #{invalid.record_number} is not an isonym")
+  end
+
   def test_homonyms_and_status
     amanitas = records("name_search_amanita")
 
