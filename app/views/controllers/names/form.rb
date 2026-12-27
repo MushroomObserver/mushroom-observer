@@ -12,8 +12,7 @@ module Views::Controllers::Names
     prop :correct_spelling, _Nilable(String), default: nil
     prop :approved_rank, _Nilable(String), default: nil
     prop :completion_conflicts,
-         _Array(::NameCompletion::Suggestion::Conflict),
-         default: -> { [] }
+         _Array(::NameCompletion::Suggestion::Conflict)
 
     def view_template
       super do
