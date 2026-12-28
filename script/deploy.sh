@@ -269,12 +269,10 @@ maybe_pause_before_start() {
 # deploy: this runs once the queues are drained and the maintenance
 # page is up, and stopping here leaves both that way through the
 # restart, so running the deploy again afterwards finishes it. mo has
-# no sudo for apt or reboot, so this only reports and asks. Held
-# packages are left out, since each is upgraded separately.
+# no sudo for apt or reboot, so this only reports and asks.
 check_host_maintenance() {
     local pending reboot_pkgs
-    pending=$(apt list --upgradable 2>/dev/null | tail -n +2 | cut -d/ -f1 |
-                  grep -vxF -f <(apt-mark showhold 2>/dev/null; echo ""))
+    pending=$(apt list --upgradable 2>/dev/null | tail -n +2 | cut -d/ -f1)
     if [ -f /var/run/reboot-required ]; then
         reboot_pkgs=$(sort -u /var/run/reboot-required.pkgs 2>/dev/null |
                           tr '\n' ' ')
@@ -309,8 +307,7 @@ check_host_maintenance() {
     echo "  script/deploy.sh       # finishes the deploy and takes the page down"
     echo ""
     echo "All four services should say active; the site stays behind the"
-    echo "maintenance page until the deploy finishes. Held packages are not"
-    echo "included: $(apt-mark showhold 2>/dev/null | tr '\n' ' ')"
+    echo "maintenance page until the deploy finishes."
     echo ""
     if [ ! -t 0 ]; then
         echo "No terminal to ask on; continuing with the deploy."
