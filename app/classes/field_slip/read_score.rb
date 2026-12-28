@@ -59,22 +59,19 @@ class FieldSlip
     def score = differences.sum(&:points)
     def matches? = score.zero?
 
-    # Nothing for a person to check: every difference is the same value
-    # written another way, or a safe addition, onto the one Observation
-    # the photo belongs to. A photo shared by several Observations was
-    # scored against only the first of them.
+    # Nothing for a person to check: the read would change nothing on the
+    # one Observation the photo belongs to, though it may write a value
+    # another way. A photo shared by several Observations was scored
+    # against only the first of them.
     def settles_itself?
-      sole_observation? &&
-        differences.all? { |diff| diff.kind == :format || safe_addition?(diff) }
+      sole_observation? && differences.all? { |diff| diff.kind == :format }
     end
 
-    # Applies the safe additions and marks the read reviewed, with no
-    # reviewer. A format difference is left as the Observation has it.
+    # Marks the read reviewed, with no reviewer. The Observation keeps
+    # its values as they are.
     def settle!
       return unless observation && settles_itself?
 
-      additions = differences.select { |diff| safe_addition?(diff) }
-      apply_additions(additions) if additions.any?
       @extract.mark_reviewed!(nil)
     end
 
@@ -102,24 +99,6 @@ class FieldSlip
 
     def sole_observation?
       ObservationImage.where(image_id: @extract.image_id).count == 1
-    end
-
-    # An ID By onto an Observation holding none, which the save stores as
-    # a User link (scoring leaves that on the unsaved copy): the initials
-    # name someone the Project knows.
-    def safe_addition?(diff)
-      return false unless diff.kind == :adds
-      return false unless @template.fields[diff.field] == ID_BY_TARGET
-
-      value_of(ID_BY_TARGET) != diff.read
-    end
-
-    def apply_additions(additions)
-      Extractor::Applier.new(
-        observation: Observation.find(observation.id),
-        chosen: additions.to_h { |diff| [diff.field, diff.read] },
-        user: @extract.user, template: @template, inat_code: inat_code?
-      ).apply
     end
 
     def observation

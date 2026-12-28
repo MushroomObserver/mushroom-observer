@@ -163,18 +163,18 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_predicate(score({ "Collector" => "Dorothy Smullen" }), :matches?)
   end
 
-  def test_an_id_by_the_project_knows_settles_itself
+  # Initials can be misread as someone else's ("DPW" as "DHW").
+  def test_an_id_by_the_project_knows_needs_a_person
     project = projects(:eol_project)
     project.add_observation(@obs)
     ProjectAlias.create!(project: project, name: "DHW", target: mary)
     read = score({ "ID By" => "DHW" })
 
-    assert_predicate(read, :settles_itself?)
+    assert_not(read.settles_itself?)
     read.settle!
 
-    assert_equal(mary.textile_name, @obs.reload.notes[:Field_Slip_ID_By])
-    assert_predicate(read.extract.reload, :reviewed?)
-    assert_nil(read.extract.reviewed_by)
+    assert_not(read.extract.reload.reviewed?)
+    assert_nil(@obs.reload.notes[:Field_Slip_ID_By])
   end
 
   def test_a_value_written_another_way_settles_and_is_kept
@@ -187,20 +187,7 @@ class FieldSlip::ReadScoreTest < UnitTestCase
 
     assert_equal("Dorothy C. Smullen (dcs)", @obs.reload.collector)
     assert_predicate(read.extract.reload, :reviewed?)
-  end
-
-  def test_an_addition_beside_a_format_difference_writes_only_the_addition
-    project = projects(:eol_project)
-    project.add_observation(@obs)
-    ProjectAlias.create!(project: project, name: "DHW", target: mary)
-    @obs.update_columns(collector: "Dorothy C. Smullen (dcs)")
-    read = score({ "Collector" => "D. Smullen", "ID By" => "DHW" })
-
-    assert_predicate(read, :settles_itself?)
-    read.settle!
-
-    assert_equal("Dorothy C. Smullen (dcs)", @obs.reload.collector)
-    assert_equal(mary.textile_name, @obs.notes[:Field_Slip_ID_By])
+    assert_nil(read.extract.reviewed_by)
   end
 
   def test_a_photo_on_two_observations_needs_a_person
