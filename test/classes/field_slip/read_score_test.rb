@@ -177,6 +177,32 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_nil(read.extract.reviewed_by)
   end
 
+  def test_a_value_written_another_way_settles_and_is_kept
+    @obs.update_columns(collector: "Dorothy C. Smullen (dcs)")
+    read = score({ "Collector" => "D. Smullen" })
+
+    assert_equal({ "Collector" => :format }, kinds(read))
+    assert_predicate(read, :settles_itself?)
+    read.settle!
+
+    assert_equal("Dorothy C. Smullen (dcs)", @obs.reload.collector)
+    assert_predicate(read.extract.reload, :reviewed?)
+  end
+
+  def test_an_addition_beside_a_format_difference_writes_only_the_addition
+    project = projects(:eol_project)
+    project.add_observation(@obs)
+    ProjectAlias.create!(project: project, name: "DHW", target: mary)
+    @obs.update_columns(collector: "Dorothy C. Smullen (dcs)")
+    read = score({ "Collector" => "D. Smullen", "ID By" => "DHW" })
+
+    assert_predicate(read, :settles_itself?)
+    read.settle!
+
+    assert_equal("Dorothy C. Smullen (dcs)", @obs.reload.collector)
+    assert_equal(mary.textile_name, @obs.notes[:Field_Slip_ID_By])
+  end
+
   def test_a_photo_on_two_observations_needs_a_person
     observations(:coprinus_comatus_obs).images << @image
     read = score({})

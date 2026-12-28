@@ -59,19 +59,22 @@ class FieldSlip
     def score = differences.sum(&:points)
     def matches? = score.zero?
 
-    # Nothing for a person to check: every difference is a safe addition,
-    # onto the one Observation the photo belongs to. A photo shared by
-    # several Observations was scored against only the first of them.
+    # Nothing for a person to check: every difference is the same value
+    # written another way, or a safe addition, onto the one Observation
+    # the photo belongs to. A photo shared by several Observations was
+    # scored against only the first of them.
     def settles_itself?
-      sole_observation? && differences.all? { |diff| safe_addition?(diff) }
+      sole_observation? &&
+        differences.all? { |diff| diff.kind == :format || safe_addition?(diff) }
     end
 
     # Applies the safe additions and marks the read reviewed, with no
-    # reviewer.
+    # reviewer. A format difference is left as the Observation has it.
     def settle!
       return unless observation && settles_itself?
 
-      apply_additions if differences.any?
+      additions = differences.select { |diff| safe_addition?(diff) }
+      apply_additions(additions) if additions.any?
       @extract.mark_reviewed!(nil)
     end
 
@@ -111,10 +114,10 @@ class FieldSlip
       value_of(ID_BY_TARGET) != diff.read
     end
 
-    def apply_additions
+    def apply_additions(additions)
       Extractor::Applier.new(
         observation: Observation.find(observation.id),
-        chosen: differences.to_h { |diff| [diff.field, diff.read] },
+        chosen: additions.to_h { |diff| [diff.field, diff.read] },
         user: @extract.user, template: @template, inat_code: inat_code?
       ).apply
     end
