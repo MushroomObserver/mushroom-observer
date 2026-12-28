@@ -85,9 +85,14 @@ class FieldSlip::ReadCodeAttacherTest < UnitTestCase
   def test_anyone_else_leaves_an_in_use_slip_alone
     slip_holder("OPEN-0901")
 
-    attach(read("OPEN-0901"))
+    extract = read("OPEN-0901")
+    attach(extract)
 
     assert_nil(@obs.reload.occurrence)
+    item = FieldSlipReviewItem.find_by(observation: @obs)
+    assert_equal(%w[scan OPEN-0901 in_use], [item.kind, item.code, item.reason])
+    assert_equal(extract.image, item.image)
+    assert_equal(FieldSlip.find_by(code: "OPEN-0901").project, item.project)
   end
 
   private

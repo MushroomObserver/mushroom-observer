@@ -162,7 +162,8 @@ putting PII (emails, etc.) in GitHub issues/PRs/comments — enforced
 by a `PreToolUse` hook.
 See `.claude/rules/code_comments.md` — comment the *why* (only when
 unclear), never the *what*; keep one source of truth, don't duplicate
-the same rationale across files.
+the same rationale across files; put each comment directly above the
+line it explains.
 See `.claude/rules/ui_conventions.md` — new UI is built without seeing
 it: copy spacing and interaction affordances (field help, destructive
 icons) from a page that already does the job, and read the rendered

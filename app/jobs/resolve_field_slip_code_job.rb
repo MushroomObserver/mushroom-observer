@@ -55,6 +55,8 @@ class ResolveFieldSlipCodeJob < ApplicationJob
       "ResolveFieldSlipCodeJob: read code #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"
     )
+    FieldSlipReviewItem.record_scan!(observation: observation, image: image,
+                                     code: code, result: result)
     return unless result == :attached
 
     ExtractFieldSlipJob.request(image: image, user: user)

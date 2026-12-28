@@ -69,6 +69,7 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
 
   has_many :comments, as: :target, dependent: :destroy, inverse_of: :target
   has_many :field_slips, dependent: :nullify
+  has_many :field_slip_review_items, dependent: :delete_all
   has_many :interests, as: :target, dependent: :destroy, inverse_of: :target
 
   # Pure join tables — no destroy callbacks, no further cascades. Use

@@ -32,6 +32,9 @@ class FieldSlip
         "FieldSlip::ReadCodeAttacher: #{code} -> #{result} " \
         "(observation #{target.id}, image #{@extract.image_id})"
       )
+      FieldSlipReviewItem.record_scan!(observation: target,
+                                       image: @extract.image,
+                                       code: code, result: result)
       result
     end
 
