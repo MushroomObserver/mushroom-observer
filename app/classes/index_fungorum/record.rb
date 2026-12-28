@@ -44,7 +44,7 @@ class IndexFungorum::Record
     status == "Legitimate"
   end
 
-  # Is ithe record a later isonym?
+  # Is the record a later isonym?
   def isonym?
     field("STS_x0020_FLAG") == "i"
   end

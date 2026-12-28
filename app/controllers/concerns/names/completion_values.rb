@@ -61,8 +61,12 @@ module Names::CompletionValues
   def edited_copy
     copy = Name.find(@name.id)
     copy.attributes = @parse.params
-    copy.icn_id = params[:name][:icn_id]
-    copy.citation = params[:name][:citation].to_s.strip_squeeze
+    set_unparsed_attrs(copy)
+    # The status change itself is made after the save, by approve or
+    # deprecate; the copy carries it so the form shows what was chosen.
+    if params[:name].key?(:deprecated)
+      copy.deprecated = params[:name][:deprecated].to_s == "true"
+    end
     copy
   end
 

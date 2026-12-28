@@ -171,6 +171,42 @@ class NamesControllerCompletionTest < FunctionalTestCase
     assert(name.reload.author.blank?, "Nothing should be saved yet")
   end
 
+  def test_edit_choice_keeps_the_other_typed_fields
+    name = stored_name
+    params = update_params(name, author: "L.")
+    params[:name][:notes] = "Typed notes"
+    params[:name][:deprecated] = "true"
+
+    put(:update, params:)
+
+    assert_unprocessable
+    assert_select("textarea[name='name[notes]']", { text: "Typed notes" },
+                  "The typed notes should come back with the choice")
+    assert_select("select[name='name[deprecated]'] " \
+                  "option[value='true'][selected]", { count: 1 },
+                  "The chosen status should come back with the choice")
+  end
+
+  def test_change_email_reports_the_filled_identifier
+    name = Name.new_name(Name.parse_name("Amanita xyzzyx").params.
+                         merge(user: rolf))
+    name.skip_notify = true
+    name.save!
+    params = update_params(name, author: "")
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      put(:update, params:)
+    end
+    mail = ActionMailer::Base.deliveries.find do |delivery|
+      delivery.subject.include?("Nontrivial Name Change")
+    end
+
+    assert_not_nil(mail, "Renaming should email the webmaster")
+    assert_includes(mail.body.to_s,
+                    "new identifier : #{muscaria_record.record_number}",
+                    "The email should report the identifier completion filled")
+  end
+
   def test_edit_keeping_the_typed_value_emails_the_webmaster
     name = stored_name
 

@@ -401,19 +401,19 @@ class NamesController < ApplicationController
     redirect_to_show_name
   end
 
-  def set_unparsed_attrs
-    set_locked_if_admin
-    set_icn_id_if_unlocked_or_admin
-    @name.citation = params[:name][:citation].to_s.strip_squeeze
-    @name.notes    = params[:name][:notes].to_s.strip
+  def set_unparsed_attrs(name = @name)
+    assign_locked_if_admin(name)
+    assign_icn_id_if_unlocked_or_admin(name)
+    name.citation = params[:name][:citation].to_s.strip_squeeze
+    name.notes    = params[:name][:notes].to_s.strip
   end
 
-  def set_locked_if_admin
-    @name.locked = params[:name][:locked].to_s == "1" if in_admin_mode?
+  def assign_locked_if_admin(name)
+    name.locked = params[:name][:locked].to_s == "1" if in_admin_mode?
   end
 
-  def set_icn_id_if_unlocked_or_admin
-    @name.icn_id = params[:name][:icn_id] if editable_in_session?
+  def assign_icn_id_if_unlocked_or_admin(name)
+    name.icn_id = params[:name][:icn_id] if editable_in_session?
   end
 
   # ------
@@ -656,18 +656,15 @@ class NamesController < ApplicationController
     ).deliver_later
   end
 
-  # `.count` (not `.length`) deliberately: this only needs the
-  # totals, not the actual rows, so it doesn't need `@name` fetched
-  # via `Name.merge_includes`'s `.namings`/`.observations` preload
-  # (unlike `merge_names` below) — a plain COUNT query per number.
   def email_name_change_content
     :email_name_change.l(
       user: @user.login,
       old_identifier: @name.icn_id,
-      new_identifier: params[:name][:icn_id],
+      new_identifier: edited_icn_id,
       citation_link: Name.citation_url(edited_citation) || "none",
       old: @name.real_search_name(@user),
       new: @parse.real_search_name(@user),
+      # `.count`, not `.length`: a COUNT query, without loading the rows.
       observations: @name.observations.count,
       namings: @name.namings.count,
       show_url: "#{MO.http_domain}/names/#{@name.id}",
@@ -675,7 +672,12 @@ class NamesController < ApplicationController
     )
   end
 
-  # The citation this edit saves, including one filled by completion.
+  # The identifier and citation this edit saves, including any filled by
+  # completion.
+  def edited_icn_id
+    @completion_fills&.dig(:icn_id) || params[:name][:icn_id]
+  end
+
   def edited_citation
     @completion_fills&.dig(:citation) ||
       params[:name][:citation].to_s.strip_squeeze
