@@ -18,6 +18,9 @@ class Inat
 
     Outcome = Data.define(:inat_id, :status, :reflection_id)
 
+    # Left for a person, on the Project's Slip Review page.
+    REVIEW = [:other_slip, :implausible, :occurrence_full].freeze
+
     # A number after "iNat" may be written in groups ("INat 387345 385"),
     # as the slip read accepts it, so single spaces and dashes join it.
     CITED_REF = %r{observations/(\d{6,})|iNat[^0-9]{0,4}(\d(?:[ \-–]?\d){5,})}i
@@ -92,12 +95,20 @@ class Inat
     end
 
     def perform(outcome)
+      record_for_review(outcome) if REVIEW.include?(outcome.status)
       return outcome unless outcome.status == :linkable
 
       reflection = Observation.find(outcome.reflection_id)
       NativeLink.link!(native: @native, reflection: reflection, user: @user)
       add_to_project(reflection)
       outcome.with(status: :linked)
+    end
+
+    def record_for_review(outcome)
+      FieldSlipReviewItem.record!(
+        project: slip.project, observation: @native, kind: "citation",
+        code: outcome.inat_id, reason: outcome.status
+      )
     end
 
     # The slip's Project holds every Observation of its Occurrence. A copy

@@ -418,6 +418,23 @@ Hopefully this is not necessary on a fresh clean system, but
   gem pristine --all
 ```
 
+## A Gemini API key for reading field slips
+
+Field slips are read using Google's Gemini. The automated tests do not
+need a key; reading a slip in your browser does. We recommend getting
+a personal key at https://aistudio.google.com/api-keys and set it in
+your shell, for example in `~/.zshrc`:
+
+```sh
+export GEMINI_API_KEY=your-key
+```
+
+Then restart the Rails server and its job worker so they see it.  Do
+not publish your key in any public way or Google will automatically
+disable it. This include the `config/credentials.yml.enc` since that
+file's master key is printed below in this README, so anything put in
+it is public.  Note that the free-tier key has daily limits.
+
 ## Prevent direct commits to the main branch
 
 > Create a file `.git/hooks/pre-commit` with the following content:

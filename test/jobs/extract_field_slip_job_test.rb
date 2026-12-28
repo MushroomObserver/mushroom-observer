@@ -63,6 +63,8 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
     assert_equal("A. W. Wilson", extract.value_for("Collector"))
     assert_equal(FieldSlip::Extractor::PROMPT_VERSION,
                  extract.prompt_version)
+    assert_not(extract.reviewed?,
+               "a read adding a Collector is left for a person")
   end
 
   # A provider failure used to leave nothing behind but a log line;
@@ -155,6 +157,20 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
     assert_equal("OPEN-0219", @obs.reload.field_slip.code)
     assert_includes(projects(:open_membership_project).observations.reload,
                     @obs)
+  end
+
+  def test_a_code_only_read_needs_no_review
+    isolate_image_to_obs
+    @obs.update!(occurrence: nil)
+
+    FieldSlip::Extractor.stub(:default,
+                              fake_extractor(result_with_code("OPEN-0219"))) do
+      ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id)
+    end
+
+    extract = FieldSlipExtract.find_by(image_id: @image.id)
+    assert(extract.reviewed?, "a read matching its Observation is settled")
+    assert_nil(extract.reviewed_by)
   end
 
   def test_a_read_code_never_touches_a_linked_observation

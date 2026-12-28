@@ -54,6 +54,7 @@ class ExtractFieldSlipJob < ApplicationJob
                                          observation: observation,
                                          qr_codes: qr_codes)
     end
+    settle_if_safe(extract)
     extract
   rescue RestClient::Exceptions::Timeout => e
     return retry_job(wait: TIMEOUT_WAIT) if executions < TIMEOUT_ATTEMPTS
@@ -73,5 +74,12 @@ class ExtractFieldSlipJob < ApplicationJob
       "#{error.backtrace&.first(10)&.join("\n")}"
     )
     FieldSlipExtract.fail!(image: image, user: user, error: error.message)
+  end
+
+  # A read that would change nothing on its Observation, or only add
+  # what is safe to add without a person (see ReadScore#settle!), is
+  # settled here and stays off the Slip Review list.
+  def settle_if_safe(extract)
+    FieldSlip::ReadScore.new(extract.reload).settle!
   end
 end

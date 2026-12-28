@@ -3,9 +3,10 @@
 module Views::Controllers::Projects
   class ObservationSubtabs < Views::Base
     prop :project, ::Project
+    prop :user, _Nilable(::User), default: nil
     prop :current_subtab,
          _Union("observations", "map", "images", "download",
-                "field_slips", "violations")
+                "field_slips", "violations", "slip_review")
 
     def view_template
       NavTabs(
@@ -14,7 +15,8 @@ module Views::Controllers::Projects
                            ProjectNavs::SUBTAB_VERTICAL_MARGINS),
         current: @current_subtab,
         tabs: ::Tab::Project::ObservationSubtabs.new(
-          project: @project, query: current_query, controller: controller
+          project: @project, query: current_query, controller: controller,
+          user: @user
         )
       )
     end
