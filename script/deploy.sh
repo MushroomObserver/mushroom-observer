@@ -270,7 +270,7 @@ maybe_pause_before_start() {
 # page is up, and stopping here leaves both that way through the
 # restart, so running the deploy again afterwards finishes it. mo has
 # no sudo for apt or reboot, so this only reports and asks. Held
-# packages are left out, since each is upgraded on its own.
+# packages are left out, since each is upgraded separately.
 check_host_maintenance() {
     local pending reboot_pkgs
     pending=$(apt list --upgradable 2>/dev/null | tail -n +2 | cut -d/ -f1 |
