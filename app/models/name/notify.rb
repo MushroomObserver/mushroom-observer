@@ -16,10 +16,15 @@ module Name::Notify
   end
 
   # Notify webmaster that a new name was created.
-  # Migrated from QueuedEmail::Webmaster to ActionMailer + ActiveJob.
   def notify_webmaster
     return if skip_notify
+    # NameCompletionJob sends it once it has filled the Name.
+    return if NameCompletionJob.applies_to?(self)
 
+    email_webmaster_created
+  end
+
+  def email_webmaster_created
     message = WebmasterMailer.prepend_user(
       user,
       "#{MO.http_domain}/names/#{id}\n" \
@@ -32,8 +37,8 @@ module Name::Notify
     ).deliver_later
   end
 
-  # This is called after saving potential changes to a Name.  It will determine
-  # if the changes are important enough to notify the authors, and do so.
+  # Notify users if there are important changes to the Name.
+  # (Called after saving potential Name)
   def notify_users
     return if skip_notify
     return unless saved_version_changes?

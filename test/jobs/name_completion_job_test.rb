@@ -9,6 +9,7 @@ class NameCompletionJobTest < ActiveJob::TestCase
   def setup
     super
     MO.complete_names = true
+    ActionMailer::Base.deliveries.clear
   end
 
   def teardown
@@ -29,13 +30,20 @@ class NameCompletionJobTest < ActiveJob::TestCase
     name
   end
 
+  def created_emails(name)
+    ActionMailer::Base.deliveries.select do |mail|
+      mail.subject.include?("created #{name.real_text_name(name.user)}")
+    end
+  end
+
   def test_creating_a_name_queues_the_job
     name = new_name("Amanita muscaria")
 
     assert(name.save, "Could not create #{name.search_name}")
 
     assert_enqueued_with(job: NameCompletionJob,
-                         args: [name.id, { resolve_synonyms: true }])
+                         args: [name.id,
+                                { resolve_synonyms: true, announce: true }])
   end
 
   def test_editing_a_lookup_field_queues_the_job_without_synonyms
@@ -44,7 +52,8 @@ class NameCompletionJobTest < ActiveJob::TestCase
     name.update!(author: "L.")
 
     assert_enqueued_with(job: NameCompletionJob,
-                         args: [name.id, { resolve_synonyms: false }])
+                         args: [name.id,
+                                { resolve_synonyms: false, announce: false }])
   end
 
   def test_editing_an_incomplete_name_queues_the_job
@@ -53,7 +62,8 @@ class NameCompletionJobTest < ActiveJob::TestCase
     name.update!(notes: "Edited notes")
 
     assert_enqueued_with(job: NameCompletionJob,
-                         args: [name.id, { resolve_synonyms: false }])
+                         args: [name.id,
+                                { resolve_synonyms: false, announce: false }])
   end
 
   def test_editing_other_fields_of_a_complete_name_queues_nothing
@@ -127,20 +137,18 @@ class NameCompletionJobTest < ActiveJob::TestCase
   end
 
   # Fixtures lack Agaricomycetes and Amanitaceae.
-  def test_new_classification_names_email_the_webmaster
+  def test_new_classification_names_are_announced_by_their_jobs
     stub_if_amanita_muscaria
-    name = new_name("Amanita muscaria")
-    name.skip_notify = true
-    name.save!
+    name = saved_name("Amanita muscaria")
 
-    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
-      NameCompletionJob.perform_now(name.id)
-    end
-    subjects = ActionMailer::Base.deliveries.map(&:subject)
+    NameCompletionJob.perform_now(name.id)
 
     %w[Agaricomycetes Amanitaceae].each do |text_name|
-      assert(subjects.any? { |subject| subject.include?(text_name) },
-             "The webmaster should hear that #{text_name} was created")
+      created = Name.find_by(text_name:)
+      assert_not_nil(created, "#{text_name} should be created")
+      assert_enqueued_with(job: NameCompletionJob,
+                           args: [created.id,
+                                  { resolve_synonyms: true, announce: true }])
     end
   end
 
@@ -183,15 +191,72 @@ class NameCompletionJobTest < ActiveJob::TestCase
     name.save!
 
     log = with_captured_logger do
-      perform_enqueued_jobs(only: NameCompletionJob) do
-        NameCompletionJob.perform_later(name.id)
+      perform_enqueued_jobs(
+        only: [NameCompletionJob, ActionMailer::MailDeliveryJob]
+      ) do
+        NameCompletionJob.perform_later(name.id, announce: true)
       end
     end
 
     assert_requested(:get, %r{fungus\.asmx/NameSearch}, times: 3)
+    assert_equal(1, created_emails(name).size,
+                 "Giving up should still send the created email")
     assert_includes(log, "Stopped retrying NameCompletionJob",
                     "Active Job should log the job giving up")
     assert_nil(name.reload.icn_id, "Nothing should be filled")
+  end
+
+  def test_create_with_skip_notify_queues_no_announcement
+    name = new_name("Amanita muscaria")
+    name.skip_notify = true
+    name.save!
+
+    assert_enqueued_with(job: NameCompletionJob,
+                         args: [name.id,
+                                { resolve_synonyms: true, announce: false }])
+  end
+
+  def test_announcement_shows_the_filled_citation
+    stub_if_amanita_muscaria
+    name = saved_name("Amanita muscaria")
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      NameCompletionJob.perform_now(name.id, announce: true)
+    end
+    created = created_emails(name)
+
+    assert_equal(1, created.size, "The job should send one created email")
+    url = Name.citation_url(name.reload.citation)
+    assert_includes(created.first.body.to_s, "citation link : #{url}",
+                    "The email should show the citation the job filled")
+  end
+
+  def test_no_announcement_unless_asked
+    stub_if_amanita_muscaria
+    name = saved_name("Amanita muscaria")
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      NameCompletionJob.perform_now(name.id)
+    end
+
+    assert_empty(created_emails(name), "An edit should send no created email")
+  end
+
+  def test_announcement_sent_when_the_job_fails
+    name = saved_name("Amanita muscaria")
+    failing = Object.new
+    def failing.complete = raise(ArgumentError.new("boom"))
+
+    NameCompletion::Completer.stub(:new, failing) do
+      perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+        assert_raises(ArgumentError) do
+          NameCompletionJob.perform_now(name.id, announce: true)
+        end
+      end
+    end
+
+    assert_equal(1, created_emails(name).size,
+                 "A failed job should still send the created email")
   end
 
   def test_merged_away_name_is_ignored

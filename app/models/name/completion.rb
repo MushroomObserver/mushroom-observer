@@ -2,7 +2,8 @@
 
 # Queues NameCompletionJob when a Name is created, or when an edit
 # saves a new version that changes its name, author, citation or
-# identifier, or leaves the Name incomplete.
+# identifier, or leaves the Name incomplete. For a created Name, the job
+# sends the webmaster the "created" email.
 module Name::Completion
   EDIT_TRIGGERS = %w[text_name author citation icn_id].freeze
   FILLABLE = %w[icn_id author citation].freeze
@@ -10,7 +11,9 @@ module Name::Completion
   extend ActiveSupport::Concern
 
   included do
-    after_create_commit { NameCompletionJob.complete_later(self) }
+    after_create_commit do
+      NameCompletionJob.complete_later(self, announce: !skip_notify)
+    end
     after_update_commit :complete_after_edit
   end
 

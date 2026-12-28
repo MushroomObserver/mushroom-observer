@@ -4,6 +4,8 @@
 # classification. See NameCompletion::Completer.
 # When more than one IF record could be the Name, the webmaster gets an
 # email listing them, and the Name is left as it was.
+# With announce, sends the webmaster the "created" email for a new Name
+# afterwards, so it shows what was filled; it is sent even if the job fails.
 class NameCompletionJob < ApplicationJob
   queue_as :maintenance
 
@@ -14,25 +16,47 @@ class NameCompletionJob < ApplicationJob
   retry_on IndexFungorum::Error, wait: :polynomially_longer,
                                  attempts: 3 do |job, error|
     job.log("gave up: #{error.message}")
+    job.announce_after_failure
   end
 
-  def self.complete_later(name, resolve_synonyms: true)
-    return unless MO.complete_names
-    return unless NameCompletion::Completer.applicable?(name)
+  def self.applies_to?(name)
+    MO.complete_names && NameCompletion::Completer.applicable?(name)
+  end
 
-    perform_later(name.id, resolve_synonyms:)
+  def self.complete_later(name, resolve_synonyms: true, announce: false)
+    return unless applies_to?(name)
+
+    perform_later(name.id, resolve_synonyms:, announce:)
   end
 
   # Takes an id: the Name may be merged away before this runs.
-  def perform(name_id, resolve_synonyms: true)
+  def perform(name_id, resolve_synonyms: true, announce: false)
     return unless (name = Name.find_by(id: name_id))
 
-    result = NameCompletion::Completer.new(name, resolve_synonyms:).complete
+    result = complete(name, resolve_synonyms)
     log("#{name.search_name}: #{result.outcome} #{result.note}".strip)
+    name.reload.email_webmaster_created if announce
     email_webmaster(name, result) if result.outcome == :ambiguous
   end
 
+  def announce_after_failure
+    name_id, options = arguments
+    return unless options&.dig(:announce)
+
+    Name.find_by(id: name_id)&.email_webmaster_created
+  end
+
   private
+
+  def complete(name, resolve_synonyms)
+    NameCompletion::Completer.new(name, resolve_synonyms:).complete
+  rescue IndexFungorum::Error
+    # retry_on announces once it gives up.
+    raise
+  rescue StandardError
+    announce_after_failure
+    raise
+  end
 
   def email_webmaster(name, result)
     WebmasterMailer.build(

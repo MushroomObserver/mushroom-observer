@@ -349,6 +349,18 @@ class Name::NotifyTest < UnitTestCase
     end
   end
 
+  def test_notify_webmaster_leaves_it_to_completion
+    MO.complete_names = true
+    name = Name.new(text_name: "Testname completed", user: rolf,
+                    display_name: "**__Testname completed__**")
+
+    assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      name.notify_webmaster
+    end
+  ensure
+    MO.complete_names = false
+  end
+
   def test_notify_webmaster_skip_notify
     # Test that skip_notify prevents notify_webmaster
     name = Name.new(
