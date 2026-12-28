@@ -56,7 +56,10 @@ fi
 # kept. The .part rename means a clean-*.gz file is always a whole dump.
 stamp=$(basename "$latest" .gz)
 clean_file="clean-${stamp#database-}.gz"
-mysqldump -u mo -pmo mo_development | gzip > "$clean_file.part"
+# Without --set-gtid-purged=OFF the dump sets SQL_LOG_BIN and
+# GTID_PURGED, which the mo user lacks the privilege to load.
+mysqldump -u mo -pmo --set-gtid-purged=OFF mo_development |
+  gzip > "$clean_file.part"
 mv "$clean_file.part" "$clean_file"
 rm checkpoint.gz
 echo "Wrote $clean_file and deleted the raw checkpoint.gz."
