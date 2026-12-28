@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-28 (deploy-2026-12-28-13-00)
+
+- Bump arel_extensions from 2.5.0 to 2.6.0 ([PR5921](https://github.com/MushroomObserver/mushroom-observer/pull/5921), @app/dependabot)
+- Bump prawn-svg from 1.0.0 to 1.1.0 ([PR5922](https://github.com/MushroomObserver/mushroom-observer/pull/5922), @app/dependabot)
+- Bump image_processing from 2.3.0 to 2.3.1 ([PR5923](https://github.com/MushroomObserver/mushroom-observer/pull/5923), @app/dependabot)
+- Bump debug from 1.11.2 to 1.13.0 ([PR5924](https://github.com/MushroomObserver/mushroom-observer/pull/5924), @app/dependabot)
+- Bump webmock from 5.1.0 to 5.1.1 ([PR5925](https://github.com/MushroomObserver/mushroom-observer/pull/5925), @app/dependabot)
+- Stop Project and Species List pages loading all their Observations ([PR5911](https://github.com/MushroomObserver/mushroom-observer/pull/5911), @mo-nathan)
+- Make `Query#results(limit:)` fetch only that many records ([PR5915](https://github.com/MushroomObserver/mushroom-observer/pull/5915), @mo-nathan)
+- Speed up Name pages: index Name lookups, count in the database ([PR5914](https://github.com/MushroomObserver/mushroom-observer/pull/5914), @mo-nathan)
+- Let the model read pick the Field Slip for every slip photo ([PR5916](https://github.com/MushroomObserver/mushroom-observer/pull/5916), @mo-nathan)
+- Add comment placement rule to shared Claude config ([PR5930](https://github.com/MushroomObserver/mushroom-observer/pull/5930), @JoeCohen)
+- Add a Slip Review tab, score slip reads, and make iNat imports more efficient ([PR5909](https://github.com/MushroomObserver/mushroom-observer/pull/5909), @mo-nathan)
+
 ## 2026-12-21 (deploy-2026-12-21-13-00)
 
 - Keep the start date in an automatic iNat import's search ([PR5897](https://github.com/MushroomObserver/mushroom-observer/pull/5897), @mo-nathan)
