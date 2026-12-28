@@ -39,16 +39,24 @@ fi
 CHANGED="$(git diff --name-only "$PRE_SWITCH" "$POST_SWITCH" 2>/dev/null || true)"
 
 if printf '%s\n' "$CHANGED" | grep -qxF "config/locales/en.txt"; then
-  echo "" >&2
-  echo "🌐 branch switch: en.txt changed — running bin/rails lang:update" >&2
-  if bin/rails lang:update >/tmp/post_checkout_lang.log 2>&1; then
-    echo "   ✅ lang:update complete (DB/cache updated)" >&2
-    # Shared with check_lang_update_before_test.sh, so a `rails test`
-    # right after this checkout doesn't redundantly re-run lang:update.
-    git hash-object config/locales/en.txt \
-      > /tmp/mo_lang_update_synced_hash 2>/dev/null || true
-  else
-    echo "   ⚠️  lang:update failed; see /tmp/post_checkout_lang.log" >&2
+  # Shared cache file with check_lang_update_before_test.sh, keyed the
+  # same way (blob hash + branch) -- skip re-running lang:update for a
+  # branch+content combination already synced earlier this session.
+  LANG_CACHE_FILE="/tmp/mo_lang_update_synced_hash"
+  LANG_CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "detached")"
+  LANG_FILE_HASH="$(git hash-object config/locales/en.txt 2>/dev/null || true)"
+  LANG_CURRENT_HASH="${LANG_FILE_HASH}-${LANG_CURRENT_BRANCH}"
+  LANG_CACHED_HASH="$(cat "$LANG_CACHE_FILE" 2>/dev/null || true)"
+
+  if [ -z "$LANG_FILE_HASH" ] || [ "$LANG_CURRENT_HASH" != "$LANG_CACHED_HASH" ]; then
+    echo "" >&2
+    echo "🌐 branch switch: en.txt changed — running bin/rails lang:update" >&2
+    if bin/rails lang:update >/tmp/post_checkout_lang.log 2>&1; then
+      echo "   ✅ lang:update complete (DB/cache updated)" >&2
+      echo "$LANG_CURRENT_HASH" > "$LANG_CACHE_FILE" 2>/dev/null || true
+    else
+      echo "   ⚠️  lang:update failed; see /tmp/post_checkout_lang.log" >&2
+    fi
   fi
 fi
 
