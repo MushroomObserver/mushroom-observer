@@ -294,7 +294,8 @@ class FieldSlip
       bare = bare_name(read)
       return nil if known_names.any? { |name| name.start_with?(bare) }
 
-      kind = proposed_name ? :near : name_kind(bare)
+      # An already proposed Name is one the review leaves unticked.
+      kind = proposed_name ? :format : name_kind(bare)
       difference(@template.name_field, read, observation.name&.text_name,
                  kind, weight: NAME_WEIGHT)
     end

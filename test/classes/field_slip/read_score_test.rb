@@ -235,8 +235,9 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     @obs.update_columns(name_id: names(:coprinus_comatus).id)
     read = score({ "ID" => "Coprinus comata" })
 
-    assert_equal({ "ID" => :near }, kinds(read))
+    assert_equal({ "ID" => :format }, kinds(read))
     assert_equal("Coprinus comatus", read.proposed_name)
+    assert_predicate(read, :settles_itself?)
 
     other = score({ "ID" => "Coprinus comatulus" })
 
