@@ -20,8 +20,11 @@ module Name::Notify
   def notify_webmaster
     return if skip_notify
 
-    message = WebmasterMailer.prepend_user(user,
-                                           "#{MO.http_domain}/names/#{id}")
+    message = WebmasterMailer.prepend_user(
+      user,
+      "#{MO.http_domain}/names/#{id}\n" \
+      "citation link : #{Name.citation_url(citation) || "none"}"
+    )
     WebmasterMailer.build(
       sender_email: user.email,
       subject: "#{user.login} created #{real_text_name(user)}",

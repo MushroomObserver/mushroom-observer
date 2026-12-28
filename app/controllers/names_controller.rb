@@ -665,6 +665,7 @@ class NamesController < ApplicationController
       user: @user.login,
       old_identifier: @name.icn_id,
       new_identifier: params[:name][:icn_id],
+      citation_link: Name.citation_url(edited_citation) || "none",
       old: @name.real_search_name(@user),
       new: @parse.real_search_name(@user),
       observations: @name.observations.count,
@@ -672,6 +673,12 @@ class NamesController < ApplicationController
       show_url: "#{MO.http_domain}/names/#{@name.id}",
       edit_url: "#{MO.http_domain}/names/#{@name.id}/edit"
     )
+  end
+
+  # The citation this edit saves, including one filled by completion.
+  def edited_citation
+    @completion_fills&.dig(:citation) ||
+      params[:name][:citation].to_s.strip_squeeze
   end
 
   # -------------
