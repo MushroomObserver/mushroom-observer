@@ -1,6 +1,6 @@
 # Code comments: explain *why* (only when unclear), one source of truth
 
-Four rules for every comment in this codebase — app code, tests,
+Five rules for every comment in this codebase — app code, tests,
 config, `Gemfile`, scripts, everywhere.
 
 ## 1. Comment the *why*, and only when it isn't already clear
@@ -100,6 +100,13 @@ Same principle for other padding that doesn't add information — write
 short, declarative sentences, not stacked qualifiers or a parenthetical
 inside a parenthetical. If a sentence reads awkwardly once the padding
 is cut, restructure the sentence — don't put the padding back.
+
+## 5. Put the comment directly above the line it explains
+
+Place a comment directly above the line it explains, not above the
+whole method. Put a comment before `def` only when it explains the
+method as a whole. When one comment explains lines in different
+places, split it and put each part above its own line.
 
 ## Why this is a rule
 
