@@ -31,7 +31,9 @@ class FieldSlip
         "(letters and digits, often beside a QR code). Return JSON " \
         "{\"slip_present\": true|false, \"code\": \"<the printed " \
         "slip code, or null>\"}. If no field slip is visible, " \
-        "slip_present is false and code is null. Read only what is " \
+        "slip_present is false and code is null. If more than one " \
+        "slip is visible, return the code of the one the photo is " \
+        "of: the largest and most in focus. Read only what is " \
         "printed; do not invent a code."
 
       # The model that will be asked for, credentials override first --

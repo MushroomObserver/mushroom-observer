@@ -223,7 +223,6 @@ class Project < AbstractModel # rubocop:disable Metrics/ClassLength
      { comments: Comment.index_includes_tree },
      { interests: :user },
      :location,
-     :observations,
      :project_members,
      :rss_log,
      { species_lists: [:location, :projects, :user] },
