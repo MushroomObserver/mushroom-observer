@@ -18,6 +18,7 @@ class Components::Form::UploadGallery::TurboStreamSlide < Components::Base
   prop :record_param, ::String, default: "observation"
   prop :upload_controller, ::String, default: "form-images--observation"
   prop :exif_controller, _Nilable(::String), default: "form-images--exif"
+  prop :year_only, _Boolean, default: false
 
   def view_template
     div(id: "carousel_item_#{@img_id}",
@@ -32,7 +33,8 @@ class Components::Form::UploadGallery::TurboStreamSlide < Components::Base
                camera_info: { file_name: @file_name, file_size: @file_size },
                record_param: @record_param,
                upload_controller: @upload_controller,
-               exif_controller: @exif_controller
+               exif_controller: @exif_controller,
+               year_only: @year_only
              ))
     end
   end

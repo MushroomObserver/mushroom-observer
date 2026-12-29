@@ -190,6 +190,8 @@
 
 
 .image-form-carousel {
+  // $screen-sm-min is BS3 naming; the breakpoint below is meant to
+  // be BS4's md.
   // padding-bottom: 100%;
 
   // @media screen and (min-width: $screen-sm-min) {
@@ -215,7 +217,7 @@
     padding-bottom: 100%;
     border-bottom: 1px solid $panel-inner-border;
 
-    @media screen and (min-width: $screen-md-min) {
+    @media screen and (min-width: $screen-sm-min) {
       // padding-bottom: 50%;
       border-bottom: none;
       border-right: 1px solid $panel-inner-border;
@@ -247,7 +249,7 @@
     // reflection note) wraps instead of overflowing and being clipped.
     white-space: normal;
 
-    @media screen and (min-width: $screen-md-min) {
+    @media screen and (min-width: $screen-sm-min) {
       padding-top: 4.5rem;
       padding-right: 1.5rem;
     }
@@ -262,7 +264,7 @@
     width: 100%;
     padding-bottom: calc(50% - 12rem);
 
-    @media screen and (min-width: $screen-md-min) {
+    @media screen and (min-width: $screen-sm-min) {
       width: 50%;
       bottom: 6rem;
     }

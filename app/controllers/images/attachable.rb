@@ -1,12 +1,9 @@
 # frozen_string_literal: true
 
 module Images
-  # Shared "attach/detach an image on any target" mechanics -- target
+  # Shared "attach an image on any target" mechanics -- target
   # resolution, permission, and the association change -- included by
-  # both `Images::ReuseController` (attach an existing image) and
-  # `Images::UploadsController` (attach a newly uploaded one). Each
-  # controller shapes its response differently (redirect vs
-  # turbo_stream); only the model-agnostic parts live here.
+  # `Images::ReuseController` (the reuse-picker's attach-by-id).
   module Attachable
     extend ActiveSupport::Concern
 
@@ -18,19 +15,24 @@ module Images
     }.freeze
 
     # Has-many (`add_image`/`remove_image`) vs belongs-to
-    # (`image=`) targets -- picks which generic attach/detach method
-    # below applies.
+    # (`image=`) targets -- picks which generic attach method below
+    # applies.
     HAS_MANY_TARGETS = %w[Observation GlossaryTerm].freeze
 
-    # `log_reuse_for`/`log_remove_from` (`AbstractModel#log`) need the
-    # target to have an `rss_log` -- Observation, GlossaryTerm, and
-    # Project all do; User doesn't, so logging is skipped there.
+    # `log_reuse_for` (`AbstractModel#log`) needs the target to have
+    # an `rss_log` -- Observation, GlossaryTerm, and Project all do;
+    # User doesn't, so logging is skipped there.
     LOGGABLE_TARGETS = %w[Observation GlossaryTerm Project].freeze
 
     private
 
+    # A new project has no id yet -- the reuse picker reaches here
+    # with target_type: "Project" and no target_id (see
+    # Tab::Project::ReuseImage#path), picking for a project that
+    # doesn't exist yet rather than an existing one.
     def find_target!(type, id)
       return @user if type == "User"
+      return ::Project.new if type == "Project" && id.blank?
 
       model = TARGET_MODELS[type]
       unless model
@@ -43,8 +45,9 @@ module Images
 
     # Observation: must have edit permission. User: target_id must
     # match the current user's id. Project: must have edit permission
-    # (same check `ProjectsController#update` uses). GlossaryTerm:
-    # any logged-in user may edit.
+    # (same check `ProjectsController#update` uses) -- unless it's the
+    # new-project case above, where any logged-in user may pick.
+    # GlossaryTerm: any logged-in user may edit.
     def check_target_permission?(type)
       case type
       when "Observation" then check_observation_permission?
@@ -69,7 +72,7 @@ module Images
     end
 
     def check_project_permission?
-      return true if permission!(@target)
+      return true if @target.new_record? || permission!(@target)
 
       redirect_to(project_path(@target.id))
       false
@@ -94,69 +97,11 @@ module Images
       true
     end
 
-    # Inverse of the above. Detaching isn't subject to the target's
-    # validations, so the only failure mode is "wasn't attached to
-    # begin with" -- returns whether it was, so a caller can flash a
-    # removal success only when something changed.
-    def detach_image_from_target?(image)
-      return false unless image_attached_to_target?(image)
-
-      if HAS_MANY_TARGETS.include?(params[:target_type])
-        @target.remove_image(image)
-      else
-        @target.update(image: nil)
-      end
-      log_image_change(image, :log_remove_from)
-      true
-    end
-
-    def image_attached_to_target?(image)
-      if HAS_MANY_TARGETS.include?(params[:target_type])
-        @target.images.member?(image)
-      else
-        @target.image == image
-      end
-    end
-
     def log_image_change(image, method)
       return unless LOGGABLE_TARGETS.include?(params[:target_type])
 
       image.current_user = @user
       image.send(method, @target)
-    end
-
-    ############################################################################
-    # Shared turbo_stream response: replaces the target's current-
-    # image(s) display in place, for the async staged-upload gallery's
-    # select-confirm-remove flow (image-attachment_controller.js).
-    # GlossaryTerm/User/Project only -- Observation's attach/detach
-    # stays on a full-page redirect shape (see ReuseController).
-
-    def render_current_image_turbo_stream
-      render(turbo_stream: [
-               turbo_stream.replace(*current_image_turbo_stream_target),
-               turbo_stream_flash_update
-             ])
-    end
-
-    def current_image_turbo_stream_target
-      case params[:target_type]
-      when "GlossaryTerm" then glossary_term_gallery_target
-      when "User"
-        current_image_target(Views::Controllers::Account::Profile::
-                             CurrentImage)
-      when "Project"
-        current_image_target(Views::Controllers::Projects::CurrentImage)
-      end
-    end
-
-    def glossary_term_gallery_target
-      [Views::Controllers::GlossaryTerms::Images::Gallery::GALLERY_ID,
-       Views::Controllers::GlossaryTerms::Images::Gallery.new(term: @target)]
-    end
-
-    def current_image_target(view_class)
-      [view_class::TARGET_ID, view_class.new(target: @target)]
     end
   end
 end

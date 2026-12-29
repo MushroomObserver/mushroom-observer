@@ -18,9 +18,10 @@ import BaseImageUploadController from "controllers/form-images/base_controller"
 // the observation” takes.
 
 // This controller needs to be on the whole form, to enable the large drop area.
-// (formerly "observation_images" section of the form). Adds drag/drop/paste
-// and EXIF-wait on top of the shared form-images machinery (base_controller.js)
-// -- genuinely about Observation's own data/UI, not shared upload mechanics.
+// (formerly "observation_images" section of the form). Adds EXIF-wait on
+// top of the shared form-images machinery (base_controller.js, which
+// already provides drag/drop/paste) -- genuinely about Observation's
+// own data/UI, not shared upload mechanics.
 //
 // Connects to data-controller="form-images--observation"
 export default class extends BaseImageUploadController {
@@ -28,65 +29,6 @@ export default class extends BaseImageUploadController {
   // anyway (30 * 100ms = 3s). See submitWhenExifReady for why this is
   // bounded rather than an unbounded wait.
   static MAX_EXIF_WAIT_ATTEMPTS = 30
-
-  set_bindings() {
-    super.set_bindings();
-
-    // Drag and Drop bindings on the form
-    this.drop_zone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      this.addDashedBorder();
-      return false;
-    });
-    this.drop_zone.addEventListener('dragenter', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.addDashedBorder();
-      return false;
-    });
-    this.drop_zone.addEventListener('dragleave', this.removeDashedBorder());
-
-    // ADDING FILES
-    this.drop_zone.addEventListener('drop', (e) => {
-      this.dropFiles(e);
-    });
-
-    // Paste works anywhere on the page, like drop works anywhere on
-    // the form. Document-level, so it needs the disconnect() cleanup.
-    this.paste_listener = (e) => { this.pasteFiles(e) };
-    document.addEventListener('paste', this.paste_listener);
-  }
-
-  disconnect() {
-    document.removeEventListener('paste', this.paste_listener);
-  }
-
-  addDashedBorder() {
-    this.drop_zone.classList.add('dashed-border');
-  }
-
-  removeDashedBorder() {
-    this.drop_zone.classList.remove('dashed-border');
-  }
-
-  dropFiles(e) {
-    if (e.preventDefault) { e.preventDefault(); }
-    this.removeDashedBorder();
-    const dataTransfer = e.dataTransfer;
-    if (dataTransfer.files.length > 0)
-      this.addFiles(dataTransfer.files);
-  }
-
-  // Only claims the paste when the clipboard holds image files --
-  // pasting text into the form's inputs must stay untouched.
-  pasteFiles(e) {
-    const files = Array.from(e.clipboardData?.files || [])
-      .filter((file) => file.type.startsWith('image/'));
-    if (files.length === 0) return;
-
-    e.preventDefault();
-    this.addFiles(files);
-  }
 
   // Callback for form-images--exif's "populated" event, dispatched with
   // an explicit target: itemElement so event.target resolves to this

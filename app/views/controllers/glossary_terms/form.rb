@@ -4,10 +4,10 @@ module Views::Controllers::GlossaryTerms
   # Form for creating/editing glossary terms.
   class Form < ::Components::ApplicationForm
     prop :user, ::User
-    # Images already uploaded but not yet attached --
-    # either from an earlier failed submission's reload, or (on edit)
-    # newly selected and pending the next Save. See
-    # GlossaryTermsController#update_good_images.
+    # The full set of images this carousel should end up attached --
+    # the term's current images on edit, plus any newly selected ones
+    # pending the next Save (or carried over from a failed
+    # submission's reload). See GlossaryTermsController#update_good_images.
     prop :good_images, _Array(::Image), default: -> { [] }
 
     UPLOAD_CONTROLLER = "form-images--glossary-term"
@@ -80,31 +80,67 @@ module Views::Controllers::GlossaryTerms
       )
     end
 
-    # Both flows (create and edit) share one pending-upload carousel --
-    # selecting files only previews them; Save is what uploads and
-    # attaches them (form-images--glossary-term, same job-style flow
-    # as Observation's form). A carousel doesn't fit the text-width
-    # container the Name/Description fields use above, so it -- and
-    # the persisted-record gallery alongside it -- sit outside that
-    # container instead.
+    # One carousel for both already-attached and newly selected
+    # images, same convergence as Observation's form: selecting files
+    # only previews them, and removing any image (attached or pending)
+    # only updates good_image_ids -- Save is what uploads, attaches,
+    # and detaches, all at once (form-images--glossary-term, same
+    # job-style flow Observation's form uses). A carousel doesn't fit
+    # the text-width container the Name/Description fields use above,
+    # so this section sits outside that container instead, same markup
+    # as Observation's images panel.
     def render_image_management
-      render_upload_carousel
-      render_persisted_gallery if model.persisted?
+      render(images_panel) do |panel|
+        panel.with_heading { :images.ti }
+        render_upload_body(panel)
+        render_carousel_body(panel)
+      end
     end
 
-    def render_upload_carousel
-      render_select_images_button
-      render(Components::Form::UploadGallery.new(
-               user: @user,
-               images: @good_images,
-               carousel_id: UPLOAD_CAROUSEL_ID,
-               obs_thumb_id: model.thumb_image_id,
-               record_param: "glossary_term",
-               upload_controller: UPLOAD_CONTROLLER,
-               exif_controller: nil
-             ))
-      render_good_image_ids_field
-      render_thumb_image_id_field
+    def images_panel
+      Components::Panel.new(
+        id: "glossary_term_images",
+        collapsible: true,
+        collapse_target: ".glossary_term_images_inner",
+        expanded: true
+      )
+    end
+
+    def render_upload_body(panel)
+      panel.with_body(collapse: true, id: "glossary_term_upload") do
+        render_reuse_and_select_row
+        DropPasteHint(wrap_class: "d-block mt-1")
+        render_good_image_ids_field
+        render_thumb_image_id_field
+      end
+    end
+
+    def render_reuse_and_select_row
+      div(class: "d-flex flex-wrap align-items-center") do
+        render_select_images_button
+        if model.persisted?
+          whitespace
+          span(class: "mx-2") { plain(:or.l) }
+          whitespace
+          render_reuse_images_button
+        end
+      end
+    end
+
+    def render_carousel_body(panel)
+      panel.with_body(collapse: true, classes: "p-0 border-top",
+                      id: "glossary_term_images_carousel") do
+        render(Components::Form::UploadGallery.new(
+                 user: @user,
+                 images: @good_images,
+                 carousel_id: UPLOAD_CAROUSEL_ID,
+                 obs_thumb_id: model.thumb_image_id,
+                 record_param: "glossary_term",
+                 upload_controller: UPLOAD_CONTROLLER,
+                 exif_controller: nil,
+                 year_only: true
+               ))
+      end
     end
 
     def upload_controller_data
@@ -138,11 +174,11 @@ module Views::Controllers::GlossaryTerms
       render(Components::ApplicationForm::FileField.new(
                field_proxy,
                multiple: true,
-               aria_label: :glossary_term_images_select.l,
+               aria_label: :image_attachment_upload.l,
                controller: UPLOAD_CONTROLLER,
                action: "change->#{UPLOAD_CONTROLLER}#addSelectedFiles",
                wrapper_options: { label: false,
-                                  button_text: :glossary_term_images_select.l,
+                                  button_text: :image_attachment_upload.l,
                                   wrap_class: "mb-0 d-inline-block" }
              ))
     end
@@ -160,27 +196,10 @@ module Views::Controllers::GlossaryTerms
             value: "", autocomplete: "off")
     end
 
-    # `data-controller="image-attachment"` here is for Gallery's
-    # per-image remove buttons (image-attachment#remove) -- unrelated
-    # to the upload carousel's form-images--glossary-term controller
-    # above.
-    def render_persisted_gallery
-      div(data: { controller: "image-attachment" }) do
-        hr(class: "my-2")
-        render_reuse_images_button
-        render_gallery_heading
-        render(Images::Gallery.new(term: model))
-      end
-    end
-
-    def render_gallery_heading
-      p { strong { append_colon(:glossary_term_images_heading.l) } }
-    end
-
     def render_reuse_images_button
       Button(
         type: :get,
-        name: :image_reuse_images.l,
+        name: :image_attachment_reuse.l,
         target: ::Tab::GlossaryTerm::ReuseImages.new(term: model).path,
         icon: :reuse,
         icon_position: :after,

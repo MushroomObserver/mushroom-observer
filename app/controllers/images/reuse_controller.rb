@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Shared "attach/detach an existing image" index, serving the
+# Shared "pick an existing image to attach" index, serving the
 # observation / glossary_term / profile / project pages.
 # `params[:target_type]`/`params[:target_id]` (query params on every
 # request -- see config/routes.rb) pick the target; see
@@ -8,14 +8,11 @@
 # interactions, same shape as `Observations::IdentifyController` --
 # the generic `build_index_with_query` machinery supplies the Image
 # query/pagination. `update` is a RESTful member action on the image
-# itself (`POST /images/:id/reuse`) that attaches `params[:id]`'s
-# Image to the target; `destroy` (`DELETE /images/:id/attachment`)
-# detaches it -- the inverse of the same relationship, regardless of
-# whether the image got there via reuse or a fresh upload. `destroy`
-# is reached from the async staged-upload gallery's remove button
-# (image-attachment_controller.js), so it responds turbo_stream for
-# every target but Observation (see Attachable's shared
-# `render_current_image_turbo_stream`).
+# itself (`POST /images/:id/reuse`) that either attaches `params[:id]`'s
+# Image to the target right away (Observation/GlossaryTerm), or, for
+# Project/Profile's deferred-to-save image slot, redirects back to the
+# edit form carrying the picked id -- nothing attaches until that
+# form submits.
 module Images
   class ReuseController < ApplicationController
     include Attachable
@@ -43,18 +40,6 @@ module Images
       return render_invalid_image_id unless image
 
       attach_image_to_target_type(image)
-    end
-
-    def destroy
-      return unless (@target = find_target!(params[:target_type],
-                                            params[:target_id]))
-      return unless check_target_permission?(params[:target_type])
-
-      image = Image.safe_find(params[:id])
-      return render_invalid_image_id unless image
-
-      flash_detach_success(image) if detach_image_from_target?(image)
-      respond_to_detach
     end
 
     def controller_model_name
@@ -157,9 +142,9 @@ module Images
     end
 
     ############################################################################
-    # Response shaping per target type -- `attach_image_to_target?`/
-    # `detach_image_from_target` (from the `Attachable` concern) make
-    # the association change; everything here is what to flash and
+    # Response shaping per target type -- `attach_image_to_target?`
+    # (from the `Attachable` concern) makes the association change for
+    # Observation/GlossaryTerm; everything here is what to flash and
     # where to redirect for each target.
 
     def attach_image_to_target_type(image)
@@ -193,43 +178,24 @@ module Images
       end
     end
 
+    # Doesn't attach anything -- Profile's image slot stages a reuse
+    # pick the same way it stages an upload; only the edit form's
+    # Save writes it to the db.
     def attach_reused_profile_image(image)
-      if @target.image == image
-        flash_notice(:runtime_no_changes.t)
-      else
-        attach_image_to_target?(image)
-        flash_notice(:runtime_image_reuse_success.t(id: image.id))
-      end
-      redirect_to(user_path(@target.id))
+      redirect_to(edit_account_profile_path(image_id: image.id))
     end
 
+    # Same staging as above, for Project's image slot -- a persisted
+    # project's picker redirects back to its Admin/Details page; a
+    # new project (not persisted, no id yet -- see Attachable#
+    # find_target!) redirects back to the create form instead.
     def attach_reused_project_image(image)
-      if @target.image == image
-        flash_notice(:runtime_no_changes.t)
+      if @target.persisted?
+        redirect_to(project_admin_path(project_id: @target.id,
+                                       image_id: image.id))
       else
-        attach_image_to_target?(image)
-        flash_notice(:runtime_image_reuse_success.t(id: image.id))
+        redirect_to(new_project_path(image_id: image.id))
       end
-      redirect_to(project_path(@target.id))
-    end
-
-    ############################################################################
-    # Response shaping for detach. Observation keeps the full-page
-    # redirect shape the rest of its attach/detach uses (out of scope
-    # for the async staged-upload gallery); the other three targets
-    # use that gallery's remove button, so they respond turbo_stream,
-    # replacing their current-image(s) display in place.
-
-    def respond_to_detach
-      if params[:target_type] == "Observation"
-        redirect_to(permanent_observation_path(id: @target.id))
-      else
-        render_current_image_turbo_stream
-      end
-    end
-
-    def flash_detach_success(image)
-      flash_notice(:runtime_image_remove_success.t(id: image.id))
     end
   end
 end

@@ -809,43 +809,12 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_equal(old_img3_notes, img3.reload.notes)
   end
 
-  def test_update_observation_with_non_image
-    obs = observations(:minimal_unknown_obs)
-    file = Rack::Test::UploadedFile.new(
-      Rails.root.join("test/fixtures/projects.yml").to_s, "text/plain"
-    )
-    params = {
-      id: obs.id,
-      observation: {
-        place_name: obs.place_name,
-        when: obs.when,
-        notes: obs.notes.to_h,
-        specimen: obs.specimen,
-        thumb_image_id: "0",
-        good_image_ids: "",
-        good_image: {},
-        image: {
-          "0" => {
-            image: file,
-            when: Time.zone.now
-          }
-        }
-      }
-    }
-    login("mary")
-    put(:update, params: params)
-
-    assert_unprocessable
-    assert_flash_error
-  end
-
   def test_update_observation_strip_images
     login("mary")
     obs = observations(:detailed_unknown_obs)
 
     setup_image_dirs
     fixture = "#{MO.root}/test/images/geotagged.jpg"
-    fixture = Rack::Test::UploadedFile.new(fixture, "image/jpeg")
 
     old_img1 = images(:turned_over_image)
     old_img2 = images(:in_situ_image)
@@ -863,14 +832,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
         id: obs.id,
         observation: {
           gps_hidden: "1",
-          good_image_ids: "#{old_img1.id} #{old_img2.id}",
-          image: {
-            "0" => {
-              image: fixture,
-              copyright_holder: "me",
-              when: Time.zone.now
-            }
-          }
+          good_image_ids: "#{old_img1.id} #{old_img2.id}"
         }
       }
     )
@@ -879,14 +841,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     old_img1.reload
     old_img2.reload
 
-    assert_equal(3, obs.images.length)
-    new_img = (obs.images - [old_img1, old_img2]).first
-
-    # process_image's synchronous strip_original_gps? call runs regardless
-    # of Rails.env.test? (only the resize/transfer Image::Processor#process
-    # call is skipped in test) -- the new upload's file genuinely exists on
-    # disk once move_original places it, so the strip genuinely succeeds.
-    assert_true(new_img.gps_stripped)
+    assert_equal(2, obs.images.length)
 
     # Make sure it stripped the image which had already been created.
     assert_true(old_img1.reload.gps_stripped)

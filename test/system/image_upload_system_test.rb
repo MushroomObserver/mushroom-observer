@@ -61,7 +61,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     begin
       # Attach the non-image file and expect an alert
       alert_text = accept_alert do
-        attach_file("project_image_upload", text_file.path, visible: :all)
+        attach_file("project_image_file", text_file.path, visible: :all)
       end
 
       assert_equal("Please select an image file.", alert_text)
@@ -71,9 +71,8 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
   end
 
   # New Project has no id yet to attach against -- the selected file
-  # submits as a plain part of this create form instead
-  # (new_record_upload_fields), and the controller builds and attaches
-  # the Image once the project saves.
+  # submits as a plain part of this create form instead, and the
+  # controller builds and attaches the Image once the project saves.
   def test_new_project_image_upload
     setup_image_dirs
     user = users(:rolf)
@@ -87,11 +86,11 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
 
     fill_in("project_title", with: title)
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("project_image_upload", image_path, visible: :all)
+    attach_file("project_image_file", image_path, visible: :all)
 
     assert_selector("#project_image_copyright_holder", wait: 5)
     set_field_value("project_image_copyright_holder", "Someone Else")
-    select("2020", from: "project_image_copyright_year")
+    set_field_value("project_image_when_1i", "2020")
     select(license.display_name, from: "project_image_license_id")
     click_button(:create.ti)
 
@@ -137,5 +136,213 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     assert_equal("Someone Else", image.copyright_holder)
     assert_equal(2020, image.when.year)
     assert_equal(license, image.license)
+  end
+
+  # Clicking Remove on a persisted project's current image clears the
+  # slot client-side (preview hidden, image_id blanked) with no
+  # request -- only Save writes the detach to the db.
+  def test_project_admin_image_slot_remove
+    project = projects(:eol_project)
+    assert_not_nil(project.image)
+
+    login!(project.user)
+    visit(project_admin_path(project_id: project.id))
+
+    find("[data-action='image-attachment#remove']").click
+
+    assert_selector("img[data-image-attachment-target='previewImg'].d-none",
+                    visible: :hidden)
+    assert_field("project[image_id]", with: "", type: :hidden)
+
+    click_button(:save_edits.ti)
+
+    assert_current_path(project_path(project.id))
+    assert_nil(project.reload.image)
+  end
+
+  # Selecting a file for a persisted project with no current image
+  # previews it in the same slot a current image would occupy, client-
+  # side, before Save attaches it.
+  def test_project_admin_image_slot_upload
+    setup_image_dirs
+    project = projects(:empty_project)
+    assert_nil(project.image)
+    license = licenses(:ccnc30)
+
+    login!(project.user)
+    visit(project_admin_path(project_id: project.id))
+
+    assert_selector("img[data-image-attachment-target='previewImg'].d-none",
+                    visible: :hidden)
+
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    attach_file("project_image_file", image_path, visible: :all)
+
+    assert_no_selector(
+      "img[data-image-attachment-target='previewImg'].d-none",
+      visible: :all, wait: 5
+    )
+    set_field_value("project_image_copyright_holder", "Someone Else")
+    set_field_value("project_image_when_1i", "2020")
+    select(license.display_name, from: "project_image_license_id")
+    click_button(:save_edits.ti)
+
+    assert_current_path(project_path(project.id))
+    image = project.reload.image
+    assert_not_nil(image, "Project should have an attached image")
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(license, image.license)
+  end
+
+  # Same slot behavior as Project's, on the profile edit page --
+  # Remove clears client-side, Save writes the detach.
+  def test_profile_image_slot_remove
+    user = users(:rolf)
+    assert_not_nil(user.image)
+
+    login!(user)
+    visit(edit_account_profile_path)
+
+    find("[data-action='image-attachment#remove']").click
+
+    assert_selector("img[data-image-attachment-target='previewImg'].d-none",
+                    visible: :hidden)
+    assert_field("user[image_id]", with: "", type: :hidden)
+
+    click_button(:update.ti)
+
+    assert_current_path(user_path(user.id))
+    assert_nil(user.reload.image)
+  end
+
+  # Same slot behavior as Project's -- the file submits with the
+  # page's Form, in a column alongside the name/location fields, one
+  # Save.
+  def test_profile_image_slot_upload
+    setup_image_dirs
+    user = users(:mary)
+    assert_nil(user.image)
+    license = licenses(:ccnc30)
+
+    login!(user)
+    visit(edit_account_profile_path)
+
+    assert_selector("img[data-image-attachment-target='previewImg'].d-none",
+                    visible: :hidden)
+
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    attach_file("user_image_file", image_path, visible: :all)
+
+    assert_no_selector(
+      "img[data-image-attachment-target='previewImg'].d-none",
+      visible: :all, wait: 5
+    )
+    set_field_value("user_image_copyright_holder", "Someone Else")
+    set_field_value("user_image_when_1i", "2020")
+    select(license.display_name, from: "user_image_license_id")
+    click_button(:update.ti)
+
+    assert_current_path(user_path(user.id))
+    image = user.reload.image
+    assert_not_nil(image, "User should have an attached image")
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(license, image.license)
+  end
+
+  # Picking a reuse image only stages its id in the form -- nothing
+  # attaches until Save. The Reset link drops the staged pick and
+  # shows the user's current image again, without saving anything.
+  def test_profile_reuse_pick_discarded_via_reset_link
+    user = users(:rolf)
+    original_image = user.image
+    assert_not_nil(original_image)
+    other_image = images(:commercial_inquiry_image)
+    assert_not_equal(original_image, other_image)
+
+    login!(user)
+    visit(edit_account_profile_path)
+    assert_field("user[image_id]", with: original_image.id.to_s,
+                                   type: :hidden)
+    assert_no_link(:image_reset_pick.l)
+
+    # Reuse is hidden alongside an image already showing -- Remove
+    # reveals it first (test_profile_remove_reveals_add_controls
+    # covers that reveal by itself).
+    find("[data-action='image-attachment#remove']").click
+    click_link(:image_attachment_reuse.l)
+    assert_selector("body.reuse__index")
+    within("#box_#{other_image.id}") { click_button(:use.ti) }
+
+    assert_field("user[image_id]", with: other_image.id.to_s, type: :hidden)
+    assert_equal(original_image, user.reload.image)
+
+    # A plain reload of this exact landing page keeps showing the
+    # staged pick -- image_id is part of the URL, same as any other
+    # query param surviving a refresh.
+    visit(page.current_url)
+    assert_field("user[image_id]", with: other_image.id.to_s, type: :hidden)
+
+    click_link(:image_reset_pick.l)
+
+    assert_field("user[image_id]", with: original_image.id.to_s,
+                                   type: :hidden)
+    assert_equal(original_image, user.reload.image)
+  end
+
+  # Reuse/select/paste-drag stay hidden while there's already an
+  # image showing -- Remove is the only offer until the slot is
+  # empty.
+  def test_profile_remove_reveals_add_controls
+    user = users(:rolf)
+    assert_not_nil(user.image)
+
+    login!(user)
+    visit(edit_account_profile_path)
+
+    assert_selector("[data-image-attachment-target='addControls'].d-none",
+                    visible: :hidden)
+
+    find("[data-action='image-attachment#remove']").click
+
+    assert_no_selector(
+      "[data-image-attachment-target='addControls'].d-none",
+      visible: :all
+    )
+    assert_selector(".drop-paste-hint")
+  end
+
+  # An empty slot must not reserve the form's 200px crop box -- only
+  # the "No image yet" message and the add-image controls should
+  # show, right at the top of the section. Picking a file reveals the
+  # image at that crop size and hides the message.
+  def test_project_admin_empty_slot_has_no_reserved_height
+    setup_image_dirs
+    project = projects(:empty_project)
+    assert_nil(project.image)
+
+    login!(project.user)
+    visit(project_admin_path(project_id: project.id))
+
+    assert_selector("[data-image-attachment-target='emptyMessage']",
+                    text: :project_current_image_none.l)
+    empty_height = evaluate_script(
+      "document.querySelector('.banner-image-wrap').offsetHeight"
+    )
+    assert_operator(empty_height, :<, 50,
+                    "empty slot reserved #{empty_height}px")
+
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    attach_file("project_image_file", image_path, visible: :all)
+
+    assert_selector(
+      "[data-image-attachment-target='emptyMessage'].d-none",
+      visible: :hidden, wait: 5
+    )
+    filled_height = evaluate_script(
+      "document.querySelector('.banner-image-wrap').offsetHeight"
+    )
+    assert_equal(200, filled_height)
   end
 end

@@ -35,7 +35,7 @@ module Views::Controllers::Images::Reuse
       when ::Observation then viewer_aware_unique_format_name(@target, @user)
       when ::GlossaryTerm then @target.unique_format_name
       when ::User then @target.legal_name
-      when ::Project then @target.title
+      when ::Project then @target.title.presence || :project.l
       end
     end
 

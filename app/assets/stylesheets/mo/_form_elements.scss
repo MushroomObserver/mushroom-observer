@@ -129,12 +129,13 @@ $btn-active-variants: (
 // to what ButtonStyleCheckbox/ButtonStyleRadio need: checked/
 // unchecked/focus, no indeterminate.
 //
-// Two-zone split: a fixed width for the custom-control graphic, the
-// rest to the label zone. Centers the graphic in both axes via
-// flexbox, not offset math -- BS4's `top`/`left: -1.5rem` offsets
-// assume the graphic sits in padding reserved by a label that also
-// wraps text, which isn't this shape (text lives in a separate
-// sibling `.label-zone`).
+// Two-zone split: the custom-control graphic in one flex child, the
+// label text in a flex-grow sibling, spaced apart via `gap-2` on the
+// button wrapper rather than a fixed width here -- a fixed
+// flex-basis on this zone made Safari miscompute the button's
+// shrink-to-fit width around the label's nowrap text. `align-items:
+// center` keeps the graphic vertically centered against the
+// button's height.
 //
 // Sizes below are literal px, not rem -- BS3's scaffolding sets
 // `html { font-size: 10px }` on purpose (so BS3's internal rem math
@@ -143,9 +144,7 @@ $btn-active-variants: (
 .checkbox-zone,
 .radio-zone {
   display: flex;
-  flex: 0 0 24px;
   align-items: center;
-  justify-content: center;
 }
 
 // `label-zone` is a `<label>` when `label_wrap: true` -- also needs

@@ -1,12 +1,13 @@
 import { Controller } from "@hotwired/stimulus"
 import { get, post } from '@rails/request.js'
+import { bindDragDropPaste } from "controllers/form-images/drag_drop_paste"
 
 // Shared machinery for the form-images family of Stimulus controllers --
 // today `form-images/observation_controller.js` (Observation's form,
-// EXIF/GPS + drag-drop on top of this) and
-// `form-images/glossary_term_controller.js` (GlossaryTerm's upload
-// carousel). Each concrete controller still registers under its own
-// Stimulus identifier (`form-images--observation`,
+// EXIF/GPS on top of this) and `form-images/glossary_term_controller.js`
+// (GlossaryTerm's upload carousel). Drag/drop and paste live here since
+// both forms offer them. Each concrete controller still registers under
+// its own Stimulus identifier (`form-images--observation`,
 // `form-images--glossary-term`),
 // configured per instance via data attributes on the controller's root
 // element -- `get_template_uri` (the per-item carousel-slide template
@@ -66,15 +67,13 @@ export default class BaseImageUploadController extends Controller {
     this.set_bindings();
   }
 
-  disconnect() {
-  }
-
   carouselTargetConnected() {
     this.sortCarousel();
   }
 
-  // Doing this rather than stimulus actions on the form element, because there
-  // are so many, and this gives finer-grain control (e.g. dragenter, below)
+  // Doing this rather than stimulus actions on the form element, because
+  // there are so many, and this gives finer-grain control (e.g. dragenter,
+  // in bindDragDropPaste)
   set_bindings() {
     // make sure submit buttons are enabled when the dom is loaded
     this.submit_buttons.forEach((element) => {
@@ -103,6 +102,16 @@ export default class BaseImageUploadController extends Controller {
       }
       return true;
     };
+
+    // Drag/drop/paste, on the form-target element -- the whole form
+    // for Observation, the carousel's container for GlossaryTerm.
+    this.unbindDragDropPaste = bindDragDropPaste(
+      this.drop_zone, (files) => this.addFiles(files)
+    );
+  }
+
+  disconnect() {
+    this.unbindDragDropPaste();
   }
 
   addSelectedFiles(event) {
@@ -519,12 +528,12 @@ export default class BaseImageUploadController extends Controller {
       return null;
 
     if (item.is_file)
-      _fd.append("image[upload]", item.file, item.file_name);
+      _fd.append("image[file]", item.file, item.file_name);
     else
       _fd.append("image[url]", item.url);
-    _fd.append("image[when][3i]", _info.day);
-    _fd.append("image[when][2i]", _info.month);
-    _fd.append("image[when][1i]", _info.year);
+    _fd.append("image[when(3i)]", _info.day);
+    _fd.append("image[when(2i)]", _info.month);
+    _fd.append("image[when(1i)]", _info.year);
     _fd.append("image[notes]", _info.notes);
     _fd.append("image[copyright_holder]", _info.copyright_holder);
     _fd.append("image[license_id]", _info.license);

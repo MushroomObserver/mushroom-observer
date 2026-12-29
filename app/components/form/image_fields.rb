@@ -33,10 +33,11 @@ class Components::Form::ImageFields < Components::Base
   private
 
   def render_copyright_holder
-    render(@field_for.call(:copyright_holder).text(
-             value: @image&.copyright_holder || @user.legal_name,
-             wrapper_options: { label: :form_images_copyright_holder }
-           ))
+    render_inline_grow_text(
+      :copyright_holder,
+      value: @image&.copyright_holder || @user.legal_name,
+      label: :form_images_copyright_holder
+    )
   end
 
   def render_date
@@ -93,9 +94,21 @@ class Components::Form::ImageFields < Components::Base
   end
 
   def render_original_name
-    render(@field_for.call(:original_name).text(
-             value: @image&.original_name,
-             wrapper_options: { label: :form_images_original_name }
+    render_inline_grow_text(
+      :original_name,
+      value: @image&.original_name,
+      label: :form_images_original_name
+    )
+  end
+
+  # Label beside the field instead of above it, field stretched to
+  # fill the row -- same shape as the year-only date field's `When:`.
+  def render_inline_grow_text(key, value:, label:)
+    render(@field_for.call(key).text(
+             value: value,
+             class: "flex-grow-1",
+             wrapper_options: { label: label, inline: true, grow: true,
+                                wrap_class: "mb-3" }
            ))
   end
 end

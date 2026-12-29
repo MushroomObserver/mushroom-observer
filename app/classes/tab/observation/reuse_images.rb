@@ -7,7 +7,11 @@ class Tab::Observation::ReuseImages < Tab::Base
   end
 
   def title
-    :reuse_photo.l
+    :image_attachment_reuse.t
+  end
+
+  def alt_title
+    "reuse_images"
   end
 
   def path

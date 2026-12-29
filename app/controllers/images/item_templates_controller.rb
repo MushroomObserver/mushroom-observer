@@ -17,13 +17,15 @@ module Images
         carousel_id: "observation_upload_images_carousel",
         record_param: "observation",
         upload_controller: "form-images--observation",
-        exif_controller: "form-images--exif"
+        exif_controller: "form-images--exif",
+        year_only: false
       },
       "GlossaryTerm" => {
         carousel_id: "glossary_term_upload_images_carousel",
         record_param: "glossary_term",
         upload_controller: "form-images--glossary-term",
-        exif_controller: nil
+        exif_controller: nil,
+        year_only: true
       }
     }.freeze
 
@@ -49,7 +51,8 @@ module Images
           file_size: params.permit(:file_size)[:file_size],
           record_param: @config[:record_param],
           upload_controller: @config[:upload_controller],
-          exif_controller: @config[:exif_controller]
+          exif_controller: @config[:exif_controller],
+          year_only: @config[:year_only]
         )
       )
     end

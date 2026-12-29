@@ -154,7 +154,10 @@ class Components::Button < Components::Base
 
     attrs = { class: merged_class, **extra_attrs }
     attrs[:type] = @type if @tag == :button
-    send(@tag, **attrs) { block ? yield : button_content }
+    send(@tag, **attrs) do
+      button_content
+      yield if block
+    end
   end
 
   private

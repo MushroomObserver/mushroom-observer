@@ -59,6 +59,7 @@ export default class extends Controller {
       this.previewImgTarget.src = event.target.result
       this.previewImgTarget.classList.remove("d-none")
       this.removeWrapperTarget.classList.remove("d-none")
+      this.addControlsTarget.classList.add("d-none")
       if (this.hasEmptyMessageTarget) {
         this.emptyMessageTarget.classList.add("d-none")
       }

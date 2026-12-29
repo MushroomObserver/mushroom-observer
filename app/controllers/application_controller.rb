@@ -350,35 +350,7 @@ class ApplicationController < ActionController::Base
   # defined here because used by both images_controller and
   # observations_controller
   def permitted_image_args
-    [:copyright_holder, :image, :license_id, :notes, :original_name, :when]
-  end
-
-  # Shared flash-reporting entry point for an image upload: profile's
-  # and a project's single photo field, and the turbo-upload-and-
-  # attach flow shared by GlossaryTerm/User/Project
-  # (Images::UploadsController#create_and_attach).
-  def upload_image(attributes)
-    result = Image::Upload.create(attributes)
-    return flash_uploaded_image(result.image) if result.success?
-
-    flash_image_upload_error(result.image)
-    nil
-  end
-
-  def flash_uploaded_image(image)
-    name = image.original_name
-    name = "##{image.id}" if name.empty?
-    flash_notice(:runtime_image_uploaded_image.t(name: name))
-    image
-  end
-
-  def flash_image_upload_error(image)
-    if image.persisted?
-      name = image.original_name
-      name = "???" if name.empty?
-      flash_error(:runtime_image_invalid_image.t(name: name))
-    end
-    flash_object_errors(image)
+    [:copyright_holder, :license_id, :notes, :original_name, :when]
   end
 
   # ViewerAwareFormat's default `user` arg.

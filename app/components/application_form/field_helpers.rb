@@ -21,7 +21,7 @@ class Components::ApplicationForm < Superform::Rails::Form
                        :addon_position,
                        :monospace, :label_class, :label_data, :label_aria,
                        :label_position, :width, :label_sr_only,
-                       :label_for].freeze
+                       :label_for, :year_only].freeze
 
     # Text field with label and Bootstrap form-group wrapper
     # @param field_name [Symbol] the field name

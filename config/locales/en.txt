@@ -597,9 +597,8 @@
   updating: updating
   # upload an image or checklist
   upload: upload
-  upload_photo: Upload photo
-  upload_new_photo: Upload new photo
-  reuse_photo: Reuse photo
+  image_attachment_reuse: Reuse existing
+  image_attachment_upload: Upload new
   use: use
   record: record
   identify: identify
@@ -706,9 +705,8 @@
   removed_from_project: Removed [object] from "[project]".
   removed_from_project_with_siblings: 'Removed all [count] observations of this collection from "[project]".'
   select_file: Select or drop files...
-  select_photos: Select Photos
   take_photo: Take Photo
-  drop_or_paste_images: "Drop or paste images anywhere, or"
+  drop_or_paste_images: "Or drop or paste images anywhere"
   drop_or_paste_image: "Or drop or paste an image anywhere"
   no_file_selected: No file selected.
   see_message_below: See message below.
@@ -1661,7 +1659,6 @@
   image_reuse_title: Reuse Image for [name]
   image_reuse_id: Image ID
   image_reuse_reuse: Reuse
-  image_reuse_images: Reuse Images
   image_reuse_id_help: Either click one of the images below, or if you know the image ID, just enter it here and click '[:image_reuse_reuse]'.
 
   # images/show
@@ -2434,7 +2431,6 @@
   edit_glossary_term: "[:edit_object(type=:glossary_term)]"
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
-  glossary_term_images_select: Select Images
   form_glossary_term_upload_error: Something went wrong while uploading image. Skipping it for now. You can try uploading it again later.
   glossary_term_images_gallery_empty: No images yet.
   glossary_term_images_heading: Examples
@@ -3471,9 +3467,7 @@
   form_projects_title: "[:title.ti]"
   form_projects_open_membership: Enable users to add themselves and disable shared editing
   form_projects_where: Optional Project Location
-  form_projects_image_upload: Upload a banner image
-  form_projects_image_crop_hint: Image will be cropped vertically into a banner shape, from the center
-  form_projects_image_reuse: Reuse an existing image
+  form_projects_image_crop_hint: Image will be cropped from the center to a wide banner shape, regardless of original shape
   form_projects_accept_any_dates: Accept any dates
   form_projects_enforce_date_range: Enforce date range
 

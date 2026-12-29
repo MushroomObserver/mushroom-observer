@@ -195,21 +195,6 @@ module ObservationsController::EditAndUpdate
     flash_warning(:edit_observation_turn_off_specimen_with_records_present.t)
   end
 
-  # As of 2024-06-01, users can remove images right on the edit obs form.
-  def detach_removed_images
-    new_ids = params.dig(:observation, :good_image_ids)&.split || []
-
-    # If it didn't make the cut, remove it.
-    @observation.images.each do |img|
-      next if new_ids.include?(img.id.to_s)
-
-      @observation.remove_image(img)
-      img.current_user = @user
-      img.log_remove_from(@observation)
-      flash_notice(:runtime_image_remove_success.t(id: img.id))
-    end
-  end
-
   # Fix for issue #3995: update_permitted_observation_attributes runs before
   # detach_removed_images, so the form's blank thumb_image_id overwrites the
   # real value before remove_image can detect it needs reassignment.
@@ -252,7 +237,8 @@ module ObservationsController::EditAndUpdate
 
   def try_to_upload_images
     update_good_images
-    create_image_objects_and_update_bad_images
+    @bad_images = []
+    @observation.thumb_image_id = nil if @observation.thumb_image_id&.<= 0
     attach_good_images
     @any_errors = true if @bad_images.any?
   end

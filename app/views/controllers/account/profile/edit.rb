@@ -1,56 +1,37 @@
 # frozen_string_literal: true
 
 # Action template for `Account::ProfileController#edit` — the user's
-# profile edit page. Two columns: name/location/notes/mailing address
-# plus the Danger Zone on the left, the current profile image plus
-# the image-related fields (upload, reuse, copyright/license) on the
-# right. Both columns submit together as one request -- see Form and
-# ImageFieldsForm.
-#
+# profile edit page: Form (name/location/notes/mailing address plus
+# the image slot, in two columns) and the Danger Zone below it.
 module Views::Controllers::Account::Profile
   class Edit < Views::FullPageBase
     prop :user, ::User
-    prop :copyright_holder, _Nilable(String)
-    prop :copyright_year, Integer
-    prop :licenses, _Array(Array)
-    prop :upload_license_id, _Nilable(Integer)
     prop :purge, _Nilable(::ContentPurge), default: nil
+    # Set when this load came from a reuse pick (Images::ReuseController
+    # #update redirects here with image_id=) and the user already has
+    # an attached image to fall back to -- the form offers a Reset
+    # link back to this page with no image_id, so the picked image
+    # doesn't become the only way to see the current one again. A
+    # user with no image yet has nothing to reset to, so this is
+    # always false then.
+    prop :show_reset_link, _Boolean, default: false
 
     def view_template
       container_class(:full)
       add_page_title(:profile_title.t)
       add_context_nav(Tab::Account::ProfileEditActions.new)
 
-      Row do
-        Column(xs: 12, sm: 6) do
-          render_form
-          render(Edit::DangerZone.new(user: @user, purge: @purge))
-        end
-        Column(xs: 12, sm: 6) { render_image_column }
-      end
+      render_form
+      render(Edit::DangerZone.new(user: @user, purge: @purge))
     end
 
     private
 
     def render_form
-      render(Form.new(@user))
-    end
-
-    def render_image_column
-      Panel() do |panel|
-        panel.with_body do
-          div(data: { controller: "image-attachment" }) do
-            render(CurrentImage.new(target: @user))
-            render(ImageFieldsForm.new(
-                     @user,
-                     copyright_holder: @copyright_holder,
-                     copyright_year: @copyright_year,
-                     licenses: @licenses,
-                     upload_license_id: @upload_license_id
-                   ))
-          end
-        end
-      end
+      render(Form.new(
+               @user,
+               show_reset_link: @show_reset_link
+             ))
     end
   end
 end

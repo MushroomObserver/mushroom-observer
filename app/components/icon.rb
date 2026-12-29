@@ -39,8 +39,8 @@ class Components::Icon < Components::Base
     :manage_lists, :observations, :print, :globe, :map, :place,
     :find_on_map, :apply, :chevron_down, :chevron_up, :chevron_left,
     :chevron_right, :qrcode, :mobile, :project, :download, :attach,
-    :new_window, :search, :prev, :next, :goto, :grid, :menu, :info,
-    :fullscreen, :matrix, :info_circle, :user, :spinner, :reload,
+    :upload, :new_window, :search, :prev, :next, :goto, :grid, :menu,
+    :info, :fullscreen, :matrix, :info_circle, :user, :spinner, :reload,
     :rotate_left, :rotate_right, :flip, :is_primary, :read_only,
     :reflection
   ].freeze

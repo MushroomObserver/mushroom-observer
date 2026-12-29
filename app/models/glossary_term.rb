@@ -65,6 +65,7 @@ class GlossaryTerm < AbstractModel
       { images: [:copyright_changes,
                  :glossary_terms,
                  :image_votes,
+                 :license,
                  :observations,
                  :profile_users,
                  :project_images,
@@ -119,6 +120,19 @@ class GlossaryTerm < AbstractModel
 
   def other_images
     images.where.not(id: thumb_image_id)
+  end
+
+  # List of attached images, thumbnail first, the rest in #show's
+  # other_images order (vote_cache descending) -- feeds the edit
+  # form's good_image_ids with the term's current images alongside
+  # any pending uploads. Sorts the already-loaded `images` in memory,
+  # not `other_images.order(...)` -- that scoped query would issue a
+  # fresh, non-eager-loaded fetch, losing show_includes' preloaded
+  # :license and tripping strict_loading in the edit form.
+  def images_sorted
+    images.sort_by do |img|
+      [img.id == thumb_image_id ? 0 : 1, -(img.vote_cache || 0)]
+    end
   end
 
   ##############################################################################

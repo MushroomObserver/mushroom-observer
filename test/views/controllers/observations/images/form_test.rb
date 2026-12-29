@@ -7,7 +7,6 @@ module Views::Controllers::Observations::Images
     def setup
       super
       @user = users(:rolf)
-      @licenses = [["CC-BY", 1], ["CC-BY-SA", 2]]
     end
 
     def test_form_action_and_method
@@ -135,12 +134,11 @@ module Views::Controllers::Observations::Images
 
     private
 
-    def render_form(image:, user: @user, licenses: @licenses, projects: [],
+    def render_form(image:, user: @user, projects: [],
                     submitted_project_ids: nil)
       render(Form.new(
                image,
                user: user,
-               licenses: licenses,
                projects: projects,
                submitted_project_ids: submitted_project_ids
              ))

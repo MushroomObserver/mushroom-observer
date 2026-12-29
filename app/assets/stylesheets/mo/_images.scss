@@ -192,25 +192,26 @@ svg.placeholder {
 //
 
 .banner-image-wrap {
-  height: 300px;
   width: 100%;
+
+  &:has(img:not(.d-none)) {
+    height: 300px;
+  }
+
+  // The form is much narrower than the page layout this banner
+  // renders on, so it uses a shorter crop height.
+  &.banner-image-wrap-form:has(img:not(.d-none)) {
+    height: 200px;
+  }
 }
 
-// image-attachment_controller.js's upload preview. Default: small
-// thumbnails. Inside .banner-image-wrap (Project's current-image
-// crop): aspect-ratio instead of the banner's fixed height, so it
-// scales down in the narrower container-text column.
-
-[data-image-attachment-target="preview"]:not(.banner-image-wrap) img {
-  max-width: 160px;
-  max-height: 160px;
-}
-
-.banner-image-wrap[data-image-attachment-target="preview"] {
+.profile-image-wrap {
+  width: 300px;
   height: auto;
-  aspect-ratio: 10 / 3;
 }
 
-.banner-image-wrap[data-image-attachment-target="preview"] img {
-  @extend .object-fit-cover;
+#account_profile_form .image-add-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }

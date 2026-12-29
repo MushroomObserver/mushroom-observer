@@ -4,10 +4,6 @@ require("test_helper")
 
 module Views::Controllers::Account::Profile
   class FormTest < ComponentTestCase
-    # The text half of the profile edit page: name, location, notes,
-    # mailing address. Image/upload fields are covered by
-    # ImageFieldsFormTest -- they submit under this form's id via
-    # `form:`, but render from a separate component.
     def test_user_fields
       user = users(:mary)
       html = render_form(user)
@@ -33,6 +29,66 @@ module Views::Controllers::Account::Profile
 
       assert_html(html, "input[name='user[place_name]']" \
                         "[value='#{user.location.display_name}']")
+    end
+
+    # User without a profile image: upload button reads "Upload
+    # photo...", and the image slot (select/preview/remove, reuse)
+    # submits as part of this same form -- not a separate request.
+    def test_user_without_image
+      user = users(:mary)
+      html = render_form(user)
+
+      assert_html(html, "form#account_profile_form " \
+                        "input[type='file'][name='user[image][file]']")
+      assert_html(html, "input[name='user[image][copyright_holder]']")
+      assert_html(html, "input[name='user[image][when(1i)]']")
+      assert_html(html, "select[name='user[image][license_id]']")
+      assert_html(html, "input[type='hidden'][name='user[image_id]']")
+      assert_html(html, "img[data-image-attachment-target='previewImg']" \
+                        ".d-none")
+      assert_html(html,
+                  "[data-image-attachment-target='removeWrapper'].d-none")
+
+      assert_html(html, ".file-field", text: "#{:upload_photo.l}...")
+      assert_not_includes(html, :upload_new_photo.l)
+
+      assert_html(
+        html,
+        "a[href='#{routes.images_reuse_path(target_type: "User",
+                                            target_id: user.id)}']"
+      )
+      assert_html(html, ".drop-paste-hint")
+      # No image yet -- reuse/select are visible from the start.
+      assert_no_html(html,
+                     "[data-image-attachment-target='addControls'].d-none")
+    end
+
+    # User with a profile image: upload button reads "Upload new
+    # photo...", copyright fields prefill from the image, the slot
+    # shows it, and Remove is visible.
+    def test_user_with_image
+      user = users(:rolf)
+      image = user.image
+      html = render_form(user)
+
+      assert_html(html, ".file-field", text: "#{:upload_new_photo.l}...")
+      assert_not_includes(html, "#{:upload_photo.l}...")
+
+      assert_html(html, "input[name='user[image][copyright_holder]']" \
+                        "[value='#{image.copyright_holder}']")
+      assert_html(html,
+                  "input[name='user[image][when(1i)]']" \
+                  "[value='#{image.when.year}']")
+      assert_html(html,
+                  "input[type='hidden'][name='user[image_id]']" \
+                  "[value='#{image.id}']")
+      assert_no_html(html,
+                     "[data-image-attachment-target='removeWrapper']" \
+                     ".d-none")
+      # An image is already showing -- reuse/select stay hidden until
+      # Remove is clicked (image-attachment_controller.js#remove).
+      assert_html(html,
+                  "[data-image-attachment-target='addControls'].d-none")
     end
 
     private

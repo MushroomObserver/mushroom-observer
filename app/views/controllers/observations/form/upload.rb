@@ -17,25 +17,15 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
   # symmetric.
   def view_template
     div(class: "d-flex flex-wrap align-items-center") do
-      render_drop_hint
       render_file_select_button
       render_take_photo_button
     end
+    DropPasteHint(wrap_class: "d-block mt-1")
     render_good_image_ids_field
     render_thumb_image_id_field
   end
 
   private
-
-  # Says out loud what the form already does: the whole form is the
-  # drop target (see form-images/observation_controller.js), and paste
-  # works anywhere too. Hidden on touch devices -- there's no drag
-  # source there, and the buttons speak for themselves.
-  def render_drop_hint
-    span(class: "drop-paste-hint font-weight-bold mr-3") do
-      plain(:drop_or_paste_images.l)
-    end
-  end
 
   def render_file_select_button
     field_proxy = Components::ApplicationForm::FieldProxy.new(
@@ -47,10 +37,11 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
         multiple: true,
         # The visible button text isn't a <label> for the input, so
         # without this a screen reader announces just "file upload".
-        aria_label: :select_photos.l,
+        aria_label: :image_attachment_upload.l,
         controller: "form-images--observation",
         action: "change->form-images--observation#addSelectedFiles",
-        wrapper_options: { label: false, button_text: :select_photos.l,
+        wrapper_options: { label: false,
+                           button_text: :image_attachment_upload.l,
                            wrap_class: "mb-0" }
       )
     )

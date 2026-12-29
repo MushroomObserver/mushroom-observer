@@ -2,6 +2,8 @@
 
 # create and edit Glossary terms
 class GlossaryTermsController < ApplicationController
+  include Images::GoodImagesUpdatable
+
   self.create_button_in_rubric = true
 
   before_action :login_required, except: [:index, :show]
@@ -64,6 +66,7 @@ class GlossaryTermsController < ApplicationController
       return
     end
 
+    @good_images = @glossary_term.images_sorted
     render_edit_view
   end
 
@@ -87,6 +90,7 @@ class GlossaryTermsController < ApplicationController
     return unless find_glossary_term!
 
     update_good_images
+    detach_removed_images
     assign_glossary_term_attributes
     return reload_form("edit") unless @glossary_term.save
 
@@ -184,15 +188,17 @@ class GlossaryTermsController < ApplicationController
     end || @good_images.first
   end
 
-  # List of images already uploaded (via Images::UploadsController)
-  # but not yet attached -- tracked across requests by
-  # params[:glossary_term][:good_image_ids], a hidden field the
-  # form-images--glossary-term Stimulus controller fills in as each
-  # upload succeeds. Mirrors ObservationsController::SharedFormMethods
-  # #update_good_images.
-  def update_good_images
-    ids = params.dig(:glossary_term, :good_image_ids) || ""
-    @good_images = ids.split.filter_map { |id| Image.safe_find(id.to_i) }
+  # Images::GoodImagesUpdatable's hooks onto this record/params shape.
+  # update_good_images/detach_removed_images come from there -- the
+  # term's current images are pre-filled into good_images on edit (see
+  # #edit above), so removing one in the carousel and saving detaches
+  # it, the same as Observation's form.
+  def good_images_target
+    @glossary_term
+  end
+
+  def good_images_param_key
+    :glossary_term
   end
 
   # Pushes onto `images` directly, not via `add_image` -- thumb

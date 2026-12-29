@@ -31,22 +31,40 @@ module Views::Controllers::GlossaryTerms
 
     # A new term has no id yet to attach against, so uploaded images
     # stay pending (good_image_ids) until the form itself submits --
-    # no persisted-record gallery, no reuse link yet.
-    def test_new_record_has_upload_carousel_no_persisted_gallery
+    # no reuse link yet (reuse needs a persisted term to redirect
+    # back to).
+    def test_new_record_has_upload_carousel_no_reuse_link
       assert_html(@html, "input[type='file']")
       assert_html(@html,
                   "input[type='hidden'][name='glossary_term[good_image_ids]']")
-      assert_no_html(@html, "#glossary_term_images_gallery")
-      assert_no_html(@html, "a", text: :image_reuse_images.l)
+      assert_no_html(@html, "a", text: :image_attachment_reuse.l)
+      assert_html(@html, ".panel-heading", text: :images.ti)
+      assert_html(@html, ".drop-paste-hint")
     end
 
-    def test_existing_record_has_image_gallery_and_add_controls
+    # A persisted term's images render in the same carousel as any
+    # newly selected ones (GlossaryTermsController#edit pre-fills
+    # good_images with them), each with a thumb radio and a remove
+    # button that defers to Save, converged with Observation's form.
+    def test_existing_record_has_images_in_carousel_and_add_controls
       @glossary_term = glossary_terms(:plane_glossary_term)
-      html = render_form
+      images = @glossary_term.images_sorted
+      html = render_form(good_images: images)
 
-      assert_html(html, "#glossary_term_images_gallery")
-      assert_includes(html, :glossary_term_images_heading.l)
-      assert_html(html, "a", text: :image_reuse_images.l)
+      assert_html(html, ".carousel-item", count: images.size)
+      images.each do |image|
+        assert_html(
+          html,
+          "input[type='radio'][name='glossary_term[thumb_image_id]']" \
+          "[value='#{image.id}']"
+        )
+        assert_html(
+          html,
+          "[data-action='form-images--glossary-term#removeAttachedItem" \
+          ":prevent']"
+        )
+      end
+      assert_html(html, "a", text: :image_attachment_reuse.l)
       assert_html(html, "input[type='file']")
     end
 

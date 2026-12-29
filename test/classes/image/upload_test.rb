@@ -16,7 +16,7 @@ class Image::UploadTest < UnitTestCase
 
     result = File.stub(:rename, false) do
       Image::Upload.create(
-        { image: file, user: @user, when: Time.zone.now,
+        { file: file, user: @user, when: Time.zone.now,
           copyright_holder: @user.legal_name, license: @user.license }
       )
     end
@@ -95,5 +95,34 @@ class Image::UploadTest < UnitTestCase
     end
 
     assert_not(success)
+  end
+
+  def test_attributes_from_copyright_params
+    license = licenses(:ccnc25)
+    args = {
+      file: "file-stand-in",
+      copyright_holder: "Jane Doe",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
+      license_id: license.id,
+      notes: "Some notes"
+    }
+
+    attrs = Image::Upload.attributes_from_copyright_params(args, user: @user)
+
+    assert_equal(
+      { user: @user, file: "file-stand-in", copyright_holder: "Jane Doe",
+        when: Date.new(2020, 1, 1), license: license, notes: "Some notes" },
+      attrs
+    )
+  end
+
+  def test_date_from_params
+    args = { "when(1i)" => "2021", "when(2i)" => "3", "when(3i)" => "14" }
+
+    assert_equal(Date.new(2021, 3, 14), Image::Upload.date_from_params(args))
+  end
+
+  def test_date_from_params_missing_when_key
+    assert_raises(ArgumentError) { Image::Upload.date_from_params({}) }
   end
 end

@@ -34,6 +34,19 @@ module CupriteHelpers
     JS
   end
 
+  # Shared retry loop for every wait_for_* helper: re-checks the
+  # block every 0.1s until it returns true or `wait` seconds elapse.
+  def poll_until(wait: 10)
+    Timeout.timeout(wait) do
+      loop do
+        break if yield
+
+        # pacing; the block above is the state check on each pass.
+        sleep(0.1)
+      end
+    end
+  end
+
   # Drop #pause anywhere in a test to stop the execution.
   # Useful when you want to checkout the contents of a web page in the middle
   # of a test running in a headful mode.

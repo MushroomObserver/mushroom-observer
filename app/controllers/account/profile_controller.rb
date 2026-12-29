@@ -2,16 +2,25 @@
 
 module Account
   class ProfileController < ApplicationController
+    include Images::Uploadable
+
     before_action :login_required
 
     def edit
       @user.place_name ||= @user.location&.display_name(@user)
-      set_image_upload_ivars
+      # A reuse-pick redirects back here with the chosen image's id --
+      # stage it in memory the same way a freshly uploaded file would
+      # be, without saving (Images::ReuseController#update). The
+      # form's Reset link drops back to this action with no image_id,
+      # undoing the stage.
+      @image_id_staged = params[:image_id].present?
+      @show_reset_link = @image_id_staged && @user.image.present?
+      @user.image = Image.safe_find(params[:image_id]) if @image_id_staged
       render_edit_view
     end
 
     def update
-      set_image_upload_ivars
+      @user.image = new_attached_image(:user)
 
       [:name, :notes, :mailing_address].each do |arg|
         val = params[:user][arg].to_s
@@ -24,31 +33,11 @@ module Account
 
     private
 
-    # Backfills `@licenses` plus the image-upload-field defaults
-    # (`@copyright_holder`, `@copyright_year`, `@upload_license_id`).
-    # Both `edit` and `update` need them so the Phlex Edit view
-    # renders on the failure path too.
-    def set_image_upload_ivars
-      @licenses = License.available_names_and_ids(@user.license)
-      if @user.image
-        @copyright_holder  = @user.image.copyright_holder
-        @copyright_year    = @user.image.when.year
-        @upload_license_id = @user.image.license.id
-      else
-        @copyright_holder  = @user.legal_name
-        @copyright_year    = Time.zone.now.year
-        @upload_license_id = @user&.license&.id
-      end
-    end
-
     def render_edit_view(status: :ok, **render_opts)
       render(Views::Controllers::Account::Profile::Edit.new(
                user: @user,
-               copyright_holder: @copyright_holder,
-               copyright_year: @copyright_year,
-               licenses: @licenses,
-               upload_license_id: @upload_license_id,
-               purge: ContentPurge.in_progress_for(target_user: @user)
+               purge: ContentPurge.in_progress_for(target_user: @user),
+               show_reset_link: @show_reset_link || false
              ), status: status, **render_opts)
     end
 

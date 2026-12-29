@@ -5,9 +5,9 @@ import BaseImageUploadController from "controllers/form-images/base_controller"
 // uploading and attaching both happen when the page's own Save/Create
 // button is clicked, same job-style flow as Observation
 // (base_controller.js's uploadAll/uploadBatch/runUploads), not a
-// separate "Upload" button. No EXIF wiring and no drag/drop/paste --
-// those stay specific to Observation's own form
-// (observation_controller.js).
+// separate "Upload" button. Drag/drop/paste come from the shared
+// form-images machinery (base_controller.js). No EXIF wiring, which
+// stays specific to Observation's own form (observation_controller.js).
 //
 // Connects to data-controller="form-images--glossary-term"
 export default class extends BaseImageUploadController {

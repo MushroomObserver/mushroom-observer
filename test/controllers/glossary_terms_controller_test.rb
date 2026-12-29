@@ -326,7 +326,7 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     )
     result = File.stub(:rename, false) do
       Image::Upload.create(
-        { image: file, user: user, when: Date.new(2020, 1, 1),
+        { file: file, user: user, when: Date.new(2020, 1, 1),
           copyright_holder: "Someone Else", license: user.license }
       )
     end
@@ -409,8 +409,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     login
     make_admin
     post(:update,
-         params: { id: glossary_terms(:conic_glossary_term).id,
-                   glossary_term: { locked: true } })
+         params: { id: term.id,
+                   glossary_term: {
+                     locked: true,
+                     good_image_ids: term.images.map(&:id).join(" ")
+                   } })
 
     assert_equal(true, term.reload.locked)
   end
@@ -421,8 +424,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
 
     login
     post(:update,
-         params: { id: glossary_terms(:conic_glossary_term).id,
-                   glossary_term: { locked: true } })
+         params: { id: term.id,
+                   glossary_term: {
+                     locked: true,
+                     good_image_ids: term.images.map(&:id).join(" ")
+                   } })
 
     assert_equal(false, term.reload.locked)
   end
@@ -433,8 +439,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     login
     make_admin
     post(:update,
-         params: { id: glossary_terms(:locked_glossary_term).id,
-                   glossary_term: { locked: false } })
+         params: { id: term.id,
+                   glossary_term: {
+                     locked: false,
+                     good_image_ids: term.images.map(&:id).join(" ")
+                   } })
 
     assert_equal(false, term.reload.locked)
   end
@@ -447,9 +456,12 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     login
     post(:update,
          params: { id: term.id,
-                   glossary_term: { name: term.name,
-                                    description: term.description,
-                                    thumb_image_id: other_image.id } })
+                   glossary_term: {
+                     name: term.name,
+                     description: term.description,
+                     good_image_ids: term.images.map(&:id).join(" "),
+                     thumb_image_id: other_image.id
+                   } })
 
     assert_equal(other_image.id, term.reload.thumb_image_id)
   end
@@ -463,9 +475,12 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     login
     post(:update,
          params: { id: term.id,
-                   glossary_term: { name: term.name,
-                                    description: term.description,
-                                    thumb_image_id: foreign_image.id } })
+                   glossary_term: {
+                     name: term.name,
+                     description: term.description,
+                     good_image_ids: term.images.map(&:id).join(" "),
+                     thumb_image_id: foreign_image.id
+                   } })
 
     assert_equal(original_thumb_id, term.reload.thumb_image_id)
   end
@@ -480,10 +495,13 @@ class GlossaryTermsControllerTest < FunctionalTestCase
 
     post(:update,
          params: { id: term.id,
-                   glossary_term: { name: term.name,
-                                    description: term.description,
-                                    good_image_ids: image.id.to_s,
-                                    thumb_image_id: image.id.to_s } })
+                   glossary_term: {
+                     name: term.name,
+                     description: term.description,
+                     good_image_ids:
+                       "#{term.images.map(&:id).join(" ")} #{image.id}",
+                     thumb_image_id: image.id.to_s
+                   } })
 
     term.reload
     assert(term.images.member?(image))
@@ -493,6 +511,9 @@ class GlossaryTermsControllerTest < FunctionalTestCase
   def test_update_glossary_term_no_name
     params = changes_to_conic.merge
     params[:glossary_term][:name] = ""
+    # This posts to :create, building a brand new term -- conic's
+    # images have nothing to do with it.
+    params[:glossary_term].delete(:good_image_ids)
     login
 
     post(:create, params: params)
@@ -502,6 +523,9 @@ class GlossaryTermsControllerTest < FunctionalTestCase
   def test_update_glossary_term_no_description_or_image
     params = changes_to_conic.merge
     params[:glossary_term][:description] = ""
+    # This posts to :create, building a brand new term -- conic's
+    # images have nothing to do with it.
+    params[:glossary_term].delete(:good_image_ids)
     login
 
     post(:create, params: params)
@@ -597,12 +621,19 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     }.freeze
   end
 
+  # good_image_ids carries the term's current images forward -- the
+  # form always submits it pre-filled this way (see
+  # GlossaryTermsController#edit); omitting it here would detach every
+  # attached image, as GlossaryTermsController#detach_removed_images
+  # treats a missing id as "no longer wanted."
   def changes_to_conic
+    term = glossary_terms(:conic_glossary_term)
     {
-      id: glossary_terms(:conic_glossary_term).id,
+      id: term.id,
       glossary_term: {
         name: "Xevnoc",
-        description: "Convex spelled backward"
+        description: "Convex spelled backward",
+        good_image_ids: term.images.map(&:id).join(" ")
       }
     }.freeze
   end

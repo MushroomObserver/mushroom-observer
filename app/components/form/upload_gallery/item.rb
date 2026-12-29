@@ -29,6 +29,7 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
   prop :record_param, ::String, default: "observation"
   prop :upload_controller, ::String, default: "form-images--observation"
   prop :exif_controller, _Nilable(::String), default: "form-images--exif"
+  prop :year_only, _Boolean, default: false
 
   def initialize(upload: false, obs_thumb_id: nil, camera_info: {}, **props)
     props[:size] ||= :large
@@ -94,7 +95,8 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
                    image: @img_instance,
                    img_id: @img_id,
                    upload: @upload,
-                   record_param: @record_param
+                   record_param: @record_param,
+                   year_only: @year_only
                  ))
         end
 

@@ -43,7 +43,7 @@ module Tab::GlossaryTerm
     def test_reuse_images
       tab = Tab::GlossaryTerm::ReuseImages.new(term: @term)
 
-      assert_equal(:image_reuse_images.t, tab.title)
+      assert_equal(:image_attachment_reuse.t, tab.title)
       assert_equal(
         routes.images_reuse_path(target_type: "GlossaryTerm",
                                  target_id: @term.id),

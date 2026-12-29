@@ -6,7 +6,6 @@
 module Views::Controllers::Projects
   class Form < ::Components::ApplicationForm
     prop :dates_any, _Boolean
-    prop :upload_params, _Nilable(Hash), default: nil
     prop :dirty_form, _Boolean, default: false
     prop :dubious_where_reasons, _Nilable(_Array(_Tuple(Symbol, Hash))),
          default: nil
@@ -16,24 +15,28 @@ module Views::Controllers::Projects
     # through explicitly instead. See ProjectsController::Creation#
     # cleanup_failed_project_creation.
     prop :raw_place_name, _Nilable(String), default: nil
-    # Set on the Admin tab, where an admin can say whether to be
-    # emailed this project's alerts. Absent on the new-project form,
-    # which has no project to subscribe to yet.
-    prop :user, _Nilable(::User), default: nil
-    # Echoes back a deferred upload (see deferred_upload_fields) from
-    # an earlier failed submission, so resubmitting the new-project
-    # form doesn't silently lose or re-upload it.
-    prop :new_image_id, _Nilable(String), default: nil
+    prop :user, ::User
+    # Set when this load came from a reuse pick (Images::ReuseController
+    # #update redirects here with image_id=) and the project already
+    # has an attached image to fall back to -- the form offers a
+    # Reset link back to this page with no image_id, so the picked
+    # image doesn't become the only way to see the current one again.
+    # A new project, or one with no image yet, has nothing to reset
+    # to, so this is always false for both.
+    prop :show_reset_link, _Boolean, default: false
 
     # Adds the dirty-form Stimulus controller to the rendered <form>
-    # tag when the caller opts in. Used on the Admin/Details tab to
-    # warn the user before navigating away from unsaved changes.
+    # tag when the caller opts in (warns before navigating away from
+    # unsaved changes, on the Admin/Details tab). Also puts
+    # image-attachment on the <form> tag itself, not just the image
+    # section, when there's an image to upload -- so drag/drop/paste
+    # work on the whole form, the same scope as Observation's and
+    # GlossaryTerm's upload controllers.
     def around_template
+      @attributes[:data] ||= {}
+      add_form_controller("image-attachment")
       if @dirty_form
-        @attributes[:data] ||= {}
-        existing = @attributes[:data][:controller]
-        @attributes[:data][:controller] =
-          [existing, "dirty-form"].compact.join(" ").strip
+        add_form_controller("dirty-form")
         @attributes[:data][:action] =
           [@attributes[:data][:action],
            "submit->dirty-form#allowSubmit"].compact.join(" ").strip
@@ -54,7 +57,7 @@ module Views::Controllers::Projects
                ))
         render_approved_where_hidden
         render_dates_section
-        render_image_management if @upload_params
+        render_image_management
         render_alert_subscriptions
         render_add_automatically
         submit(submit_text, center: true)
@@ -62,6 +65,11 @@ module Views::Controllers::Projects
     end
 
     private
+
+    def add_form_controller(identifier)
+      @attributes[:data][:controller] =
+        [@attributes[:data][:controller], identifier].compact.join(" ").strip
+    end
 
     # Each admin says whether to be one of the people alerted, for the
     # project rather than per source (#5721). The checkbox saves with
@@ -97,7 +105,7 @@ module Views::Controllers::Projects
     # A project with no target taxa in no particular place has nothing
     # to alert about, so it is not offered.
     def offer_alerts?
-      return false if @user.nil? || model.nil? || !model.persisted?
+      return false if model.nil? || !model.persisted?
 
       model.alertable?
     end
@@ -159,9 +167,9 @@ module Views::Controllers::Projects
     end
 
     def render_dates_section
-      div(class: "form-group") do
-        p { "*#{:form_projects_date_range.t}*".t }
-        p { :form_projects_dates_explain.t }
+      div(class: "form-group pb-2 border-bottom") do
+        p { strong { :form_projects_date_range.l } }
+        p { :form_projects_dates_explain.l }
         div(data: { controller: "collapse-switch" }) do
           render_dates_any_radios
           render_dates_fields
@@ -205,26 +213,33 @@ module Views::Controllers::Projects
       end
     end
 
-    # A new project has no id yet for the reuse-an-existing-image
-    # link or the turbo-upload flow to point at, so its selected file
-    # submits as a plain part of this create form instead (see
-    # new_record_upload_fields).
+    # One image slot for both new and persisted projects -- the file
+    # (or a reuse pick) stages in the same slot either way and
+    # attaches when this form submits. Reuse works for a new project
+    # too: Tab::Project::ReuseImage omits target_id when the project
+    # has no id yet, which Images::Attachable#find_target! and
+    # ReuseController#update's redirect both treat as "picking for a
+    # project not created yet."
     def render_image_management
-      div(class: "mb-3", data: { controller: "image-attachment" }) do
-        if model.persisted?
-          render_persisted_image_management
-        else
-          render_new_project_upload_fields
-        end
+      div(class: "form-group pb-3 border-bottom") do
+        p { strong { :banner.ti } }
+        render_image_attachment
+        hidden_field("project[image_id]", value: model.image_id,
+                                          data: { image_attachment_target:
+                                                  "imageId" })
       end
     end
 
-    def render_persisted_image_management
-      render(CurrentImage.new(target: model))
-      div(class: "mb-2") do
-        render_reuse_image_button
-        whitespace
-        render_project_turbo_upload_fields
+    def render_image_attachment
+      render(Components::Form::ImageAttachment.new(
+               image: model.image, user: @user, record_param: :project,
+               file_field_label: :image_attachment_upload.l,
+               preview_class: "banner-image-wrap banner-image-wrap-form mb-2",
+               crop_hint: :form_projects_image_crop_hint.l
+             )) do |ui|
+        ui.with_reuse_button { render_reuse_image_button }
+        ui.with_reset_button { render_reset_staged_image_link } if
+          @show_reset_link
       end
     end
 
@@ -234,30 +249,18 @@ module Views::Controllers::Projects
              icon: tab.html_options[:icon], show_label: :always)
     end
 
-    def render_project_turbo_upload_fields
-      turbo_upload_fields(
-        target_type: "Project", target_id: model.id,
-        file_field_label: :form_projects_image_upload.l,
-        copyright_holder: @upload_params[:copyright_holder],
-        copyright_year: @upload_params[:copyright_year],
-        licenses: @upload_params[:licenses],
-        upload_license_id: @upload_params[:upload_license_id],
-        preview_class: "banner-image-wrap mb-2"
-      )
-    end
-
-    def render_new_project_upload_fields
-      new_record_upload_fields(
-        field_namespace: "project[image]",
-        file_field_label: :form_projects_image_upload.l,
-        image_id_field_name: "project[new_image_id]",
-        image_id_value: @new_image_id,
-        copyright_holder: @upload_params[:copyright_holder],
-        copyright_year: @upload_params[:copyright_year],
-        licenses: @upload_params[:licenses],
-        upload_license_id: @upload_params[:upload_license_id],
-        preview_class: "banner-image-wrap mb-2"
-      )
+    # Undoes a reuse pick that hasn't been saved -- drops back to this
+    # page with no image_id, so the slot shows the project's current
+    # image (or, for a new project, a blank slot) again instead of the
+    # picked one staying stuck until Save.
+    def render_reset_staged_image_link
+      path = if model.persisted?
+               project_admin_path(project_id: model.id)
+             else
+               new_project_path
+             end
+      Button(type: :get, name: :image_reset_pick.l, target: path,
+             size: :sm, show_label: :always)
     end
 
     def submit_text

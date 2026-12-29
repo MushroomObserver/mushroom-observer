@@ -335,16 +335,20 @@ module Images
     ##########################################################################
     # User (profile) target
 
-    def test_reuse_user_profile_image_as_itself
+    # Doesn't attach -- Profile's image slot stages the pick the same
+    # way it stages an upload, so the picker just redirects back to
+    # the edit form carrying the id; only Save writes it to the db.
+    def test_reuse_user_profile_image_stages_without_attaching
       user = users(:rolf)
-      assert(img = user.image, "Test needs User fixture with profile image")
+      image = images(:commercial_inquiry_image)
+      assert_not_equal(image, user.image)
 
       login(user.login)
-      params = { id: img.id, target_id: rolf.id, target_type: "User" }
-      post(:update, params: params)
+      post(:update, params: { id: image.id, target_id: user.id,
+                              target_type: "User" })
 
-      assert_equal(img, user.image)
-      assert_flash(:runtime_no_changes)
+      assert_redirected_to(edit_account_profile_path(image_id: image.id))
+      assert_not_equal(image, user.reload.image)
     end
 
     def test_attach_image_to_another_users_profile_redirects
@@ -391,9 +395,9 @@ module Images
       params = { id: image.id.to_s, target_id: rolf.id,
                  target_type: "User" }
       post_requires_login(:update, params)
-      assert_redirected_to(user_path(rolf.id))
+      assert_redirected_to(edit_account_profile_path(image_id: image.id))
       assert_equal(rolf.id, session[:user_id])
-      assert_equal(image.id, rolf.reload.image_id)
+      assert_not_equal(image.id, rolf.reload.image_id)
     end
 
     def test_attach_invalid_img_id_renders_reuse_with_flash
@@ -424,7 +428,11 @@ module Images
                          target_type: "Project", target_id: project.id)
     end
 
-    def test_reuse_image_for_project
+    # Doesn't attach -- Project's image slot stages the pick the same
+    # way it stages an upload, so the picker just redirects back to
+    # the Admin/Details page carrying the id; only Save writes it to
+    # the db.
+    def test_reuse_image_for_project_stages_without_attaching
       project = projects(:empty_project)
       image = images(:commercial_inquiry_image)
       assert_nil(project.image)
@@ -433,20 +441,10 @@ module Images
       post(:update, params: { id: image.id, target_id: project.id,
                               target_type: "Project" })
 
-      assert_redirected_to(project_path(project.id))
-      assert_objs_equal(image, project.reload.image)
-      assert_flash(:runtime_image_reuse_success, id: image.id)
-    end
-
-    def test_reuse_same_image_for_project_is_a_no_change
-      project = projects(:eol_project)
-
-      login("rolf")
-      post(:update, params: { id: project.image.id, target_id: project.id,
-                              target_type: "Project" })
-
-      assert_redirected_to(project_path(project.id))
-      assert_flash(:runtime_no_changes)
+      assert_redirected_to(
+        project_admin_path(project_id: project.id, image_id: image.id)
+      )
+      assert_nil(project.reload.image)
     end
 
     def test_reuse_image_for_project_by_non_admin_redirects
@@ -472,112 +470,28 @@ module Images
       assert_flash_error(:runtime_image_reuse_invalid_id, id: "99999999")
     end
 
-    ##########################################################################
-    # Detach (all target types)
-
-    def test_detach_image_from_observation
-      obs = observations(:detailed_unknown_obs)
-      image = obs.images.first
-      assert_not_nil(image)
-
-      login(obs.user.login)
-      delete(:destroy, params: { id: image.id, target_id: obs.id,
-                                 target_type: "Observation" })
-
-      assert_redirected_to(permanent_observation_path(obs.id))
-      assert_not(obs.reload.images.member?(image))
-    end
-
-    def test_detach_image_from_glossary_term
-      glossary_term = glossary_terms(:plane_glossary_term)
-      image = glossary_term.images.first
-      assert_not_nil(image)
-      gallery_id =
-        Views::Controllers::GlossaryTerms::Images::Gallery::GALLERY_ID
-
+    # No target_id -- picking for a project that isn't created yet
+    # (Tab::Project::ReuseImage#path omits it when model.id is nil).
+    # Any logged-in user may browse the picker; there's no project
+    # yet to check edit permission against.
+    def test_reuse_image_page_access_for_new_project
       login("rolf")
-      delete(:destroy, params: { id: image.id, target_id: glossary_term.id,
-                                 target_type: "GlossaryTerm" })
-
-      assert_select("turbo-stream[action='replace'][target='#{gallery_id}']")
-      assert_not(glossary_term.reload.images.member?(image))
-      assert_flash(:runtime_image_remove_success, id: image.id)
-    end
-
-    def test_detach_reassigns_glossary_term_thumb_when_thumb_removed
-      glossary_term = glossary_terms(:plane_glossary_term)
-      thumb = glossary_term.thumb_image
-
-      login("rolf")
-      delete(:destroy, params: { id: thumb.id, target_id: glossary_term.id,
-                                 target_type: "GlossaryTerm" })
-
-      glossary_term.reload
-      assert_not_equal(thumb.id, glossary_term.thumb_image_id)
-    end
-
-    def test_detach_ignores_unattached_glossary_term_image
-      glossary_term = glossary_terms(:plane_glossary_term)
-      image = images(:conic_image)
-      assert_not(glossary_term.images.member?(image))
-
-      login("rolf")
-      delete(:destroy, params: { id: image.id, target_id: glossary_term.id,
-                                 target_type: "GlossaryTerm" })
+      get(:index, params: { target_type: "Project" })
 
       assert_response(:success)
-      assert_no_flash
+      assert_form_action(action: :update, id: PLACEHOLDER_ID,
+                         target_type: "Project", target_id: nil)
     end
 
-    def test_detach_image_from_profile
-      user = users(:rolf)
-      image = user.image
-      assert_not_nil(image)
-      target_id =
-        Views::Controllers::Account::Profile::CurrentImage::TARGET_ID
+    # Doesn't attach -- redirects back to the create form carrying
+    # the picked id, same staging as the persisted case.
+    def test_reuse_image_for_new_project_stages_without_attaching
+      image = images(:commercial_inquiry_image)
 
-      login(user.login)
-      delete(:destroy, params: { id: image.id, target_id: user.id,
-                                 target_type: "User" })
+      login("mary")
+      post(:update, params: { id: image.id, target_type: "Project" })
 
-      assert_select("turbo-stream[action='replace'][target='#{target_id}']")
-      assert_nil(user.reload.image)
-    end
-
-    def test_detach_image_from_project
-      project = projects(:eol_project)
-      image = project.image
-      assert_not_nil(image)
-      target_id = Views::Controllers::Projects::CurrentImage::TARGET_ID
-
-      login("rolf")
-      delete(:destroy, params: { id: image.id, target_id: project.id,
-                                 target_type: "Project" })
-
-      assert_select("turbo-stream[action='replace'][target='#{target_id}']")
-      assert_nil(project.reload.image)
-    end
-
-    def test_detach_requires_login
-      project = projects(:eol_project)
-      image = project.image
-
-      delete(:destroy, params: { id: image.id, target_id: project.id,
-                                 target_type: "Project" })
-
-      assert_response(:redirect)
-      assert_objs_equal(image, project.reload.image)
-    end
-
-    def test_detach_bad_image_id
-      project = projects(:eol_project)
-
-      login("rolf")
-      delete(:destroy, params: { id: "99999999", target_id: project.id,
-                                 target_type: "Project" })
-
-      assert_unprocessable
-      assert_flash_error(:runtime_image_reuse_invalid_id, id: "99999999")
+      assert_redirected_to(new_project_path(image_id: image.id))
     end
 
     private

@@ -8,6 +8,9 @@ module Account
     def test_edit
       # First make sure it can serve the form to start with.
       requires_login("edit")
+      # Drag/drop/paste work on the whole page, not just the image
+      # column -- the controller sits on the row wrapping both.
+      assert_select("[data-controller~='image-attachment']")
 
       # Now change everything. (Note this user owns no images, so this tests
       # the bulk copyright_holder updater in the boundary case of no images.)
@@ -27,6 +30,37 @@ module Account
       assert_equal("new_name", user.name)
       assert_equal("new_notes", user.notes)
       assert_equal(locations(:burbank), user.location)
+    end
+
+    # A profile with no attached image has nothing to reset a staged
+    # reuse pick back to, so Reset stays hidden even with a pick
+    # staged.
+    def test_edit_hides_reset_when_no_image_and_pick_staged
+      mary = users(:mary)
+      assert_nil(mary.image_id, "Test needs a user with no image")
+      other_image = images(:commercial_inquiry_image)
+      login("mary")
+
+      get(:edit, params: { image_id: other_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("a", text: :image_reset_pick.l, count: 0)
+    end
+
+    # A profile that already has an image offers Reset once a reuse
+    # pick is staged over it, so the pick can be dropped without
+    # saving.
+    def test_edit_offers_reset_when_image_and_pick_staged
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      other_image = images(:commercial_inquiry_image)
+      login("rolf")
+
+      get(:edit, params: { image_id: other_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("a[href=?]", edit_account_profile_path,
+                    { text: :image_reset_pick.l },
+                    "Reset link should be offered")
     end
 
     # Without a linked iNat account, the Danger Zone offers to link one.
@@ -68,12 +102,16 @@ module Account
 
       # rolf has nil notes and nil mailing_address in fixtures —
       # the exact case the bug was: nil != "" tripped @user.changed?.
+      # image_id echoes rolf's current image back, as the edit form's
+      # hidden field would -- omitting it reads as "remove the image"
+      # and would trip @user.changed? too.
       patch(:update, params: {
               user: {
                 name: rolf.name,
                 notes: "",
                 mailing_address: "",
-                place_name: ""
+                place_name: "",
+                image_id: rolf.image_id.to_s
               }
             })
 

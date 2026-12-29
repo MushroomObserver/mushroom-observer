@@ -102,7 +102,8 @@ module ObservationsController::Create
     @vote = Vote.construct(naming_params_dig(:vote), @naming)
     update_good_images
     @exif_data = get_exif_data(@good_images) # in case of form reload
-    create_image_objects_and_update_bad_images
+    @bad_images = []
+    @observation.thumb_image_id = nil if @observation.thumb_image_id&.<= 0
   end
 
   def try_to_save_new_observation

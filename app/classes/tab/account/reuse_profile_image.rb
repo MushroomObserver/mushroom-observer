@@ -9,7 +9,11 @@ class Tab::Account::ReuseProfileImage < Tab::Base
   end
 
   def title
-    :reuse_photo.l
+    :image_attachment_reuse.l
+  end
+
+  def alt_title
+    "reuse_profile_image"
   end
 
   def path

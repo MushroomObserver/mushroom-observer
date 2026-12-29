@@ -31,9 +31,23 @@ class Components::ApplicationForm < Superform::Rails::Form
       wrapper_options[:inline] || false
     end
 
+    # `grow:` makes the form-group a flex row (plus `flex-grow-1` on
+    # the form-group itself, since MO's `.form-inline` is a flex row
+    # too) so a field carrying `flex-grow-1` stretches to fill the row
+    # beside its label, instead of `.form-inline`'s native inline-block
+    # sizing. Only meaningful alongside `inline: true`. Revisit under
+    # the BS4 cutover -- `.form-group`/`.form-control` may already
+    # carry `d-flex`/flex-grow classes there.
+    def grow?
+      wrapper_options[:grow] || false
+    end
+
     def wrapper_class
       wrap_class = inline? ? nil : wrapper_options[:wrap_class]
-      form_group_class("form-group", wrap_class)
+      classes = form_group_class("form-group", wrap_class)
+      return classes unless grow?
+
+      class_names(classes, "d-flex align-items-center flex-grow-1")
     end
 
     def form_group_class(base, wrap_class)

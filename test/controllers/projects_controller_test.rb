@@ -386,7 +386,9 @@ class ProjectsControllerTest < FunctionalTestCase
 
   # A reuse pick (Images::ReuseController#update) redirects here with
   # image_id= -- the new form stages it in memory, same as a deferred
-  # upload, so Create attaches it without a second pick.
+  # upload, so Create attaches it without a second pick. A new
+  # project has no attached image to fall back to, so Reset stays
+  # hidden even with a pick staged.
   def test_new_stages_reuse_picked_image
     image = images(:disconnected_coprinus_comatus_image)
 
@@ -396,6 +398,7 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_response(:success)
     assert_select("input[type='hidden'][name='project[image_id]']" \
                   "[value='#{image.id}']")
+    assert_select("a", text: :image_reset_pick.l, count: 0)
   end
 
   def test_create_project_attaches_deferred_image

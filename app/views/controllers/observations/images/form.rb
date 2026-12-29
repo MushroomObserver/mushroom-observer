@@ -14,7 +14,6 @@
 module Views::Controllers::Observations::Images
   class Form < ::Components::ApplicationForm
     prop :user, ::User
-    prop :licenses, _Array(Array)
     prop :projects, _Array(::Project), default: -> { [] }
     prop :submitted_project_ids, _Nilable(_Array(Integer)),
          default: nil, &TO_ID_ARRAY
@@ -36,24 +35,12 @@ module Views::Controllers::Observations::Images
     private
 
     def render_image_fields
-      text_field(:copyright_holder,
-                 label: :form_images_copyright_holder)
-      text_field(:original_name,
-                 label: :form_images_original_name)
-      date_field(:when, inline: true,
-                        label: :form_images_when_taken,
-                        help: :form_images_when_help.t,
-                        help_collapse: true)
-      select_field(:license_id, @licenses,
-                   label: :license.ti,
-                   help: :form_images_license_help.t,
-                   help_collapse: true)
-      # Two-paragraph help: notes-specific + textile-syntax help.
-      textarea_field(:notes,
-                     label: :notes.ti,
-                     help: textile_help,
-                     help_collapse: true,
-                     data: { autofocus: true })
+      render(Components::Form::ImageFields.new(
+               image: model, user: @user,
+               field_for: ->(key) { field(key) },
+               show_original_name: true,
+               notes_help: textile_help
+             ))
     end
 
     def textile_help

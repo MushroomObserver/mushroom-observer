@@ -8,7 +8,11 @@ class Tab::Project::ReuseImage < Tab::Base
   end
 
   def title
-    :form_projects_image_reuse.t
+    :image_attachment_reuse.t
+  end
+
+  def alt_title
+    "reuse_image"
   end
 
   def path

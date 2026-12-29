@@ -8,7 +8,11 @@ class Tab::GlossaryTerm::ReuseImages < Tab::Base
   end
 
   def title
-    :image_reuse_images.t
+    :image_attachment_reuse.t
+  end
+
+  def alt_title
+    "reuse_images"
   end
 
   def path

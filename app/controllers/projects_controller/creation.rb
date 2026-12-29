@@ -59,8 +59,12 @@ module ProjectsController::Creation
 
   def save_new_project(user_group, admin_group, location, where)
     @project = build_new_project(user_group, admin_group, location)
+    # Set before @project.save so a validation failure elsewhere still
+    # keeps the image (the file input can't be repopulated on reload;
+    # cleanup_failed_project_creation carries its id forward instead).
+    @project.image = new_attached_image(:project)
     if @project.save
-      attach_uploaded_project_image
+      log_new_project_image
       return finalize_saved_project(where)
     end
 
@@ -68,16 +72,15 @@ module ProjectsController::Creation
     cleanup_failed_project_creation(user_group, admin_group, where)
   end
 
-  # Built before @project.save so a validation failure elsewhere still
-  # keeps the image (the file input can't be repopulated on reload;
-  # cleanup_failed_project_creation carries its id forward instead).
-  def attach_uploaded_project_image
-    image = new_attached_image(:project)
-    return unless image
+  # A new project's picked image can only be a freshly uploaded file
+  # -- reuse-picking isn't wired up for an unpersisted project (no id
+  # yet for the picker to attach against) -- so this is always
+  # log_create_for, not log_reuse_for.
+  def log_new_project_image
+    return unless @project.image
 
-    @project.update(image: image)
-    image.current_user = @user
-    image.log_create_for(@project)
+    @project.image.current_user = @user
+    @project.image.log_create_for(@project)
   end
 
   def build_new_project(user_group, admin_group, location)
@@ -124,10 +127,9 @@ module ProjectsController::Creation
     admin_group&.destroy
     user_group&.destroy
     @project = Project.new(project_params)
+    @project.image = new_attached_image(:project)
     @project_dates_any = true
     @raw_place_name = where
-    @new_image_id = new_attached_image(:project)&.id
-    image_ivars
     render_new_view_invalid
   end
 end

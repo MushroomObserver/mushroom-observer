@@ -83,9 +83,6 @@ module Views::Controllers::Projects
       assert_html(html, "[data-collapse-switch-type='false'].collapse")
       assert_no_html(html,
                      "[data-collapse-switch-type='false'].collapse.#{EXPANDED}")
-
-      # No upload fields without upload_params
-      assert_no_html(html, "input[type='file']")
     end
 
     def test_existing_record_form
@@ -132,57 +129,71 @@ module Views::Controllers::Projects
     # A new project has no id yet to attach against, so the image
     # submits as a plain part of this create form instead -- the
     # field is namespaced under `project[image]`, not bare `image`.
-    def test_with_upload_params
-      license = @user.license
-      html = render_form(model: Project.new, upload_params: {
-                           copyright_holder: @user.legal_name,
-                           copyright_year: 2026,
-                           licenses: License.available_names_and_ids(license),
-                           upload_license_id: license.id
-                         })
+    # The reuse link still shows: Tab::Project::ReuseImage omits
+    # target_id when the project has no id, and the picker/controller
+    # treat that as "picking for a project not created yet" (see
+    # Images::Attachable#find_target!).
+    def test_image_management_new_record
+      html = render_form(model: Project.new)
 
       assert_html(html,
-                  "input[type='file'][name='project[image][upload]']")
-      assert_html(html, "input[type='hidden'][name='project[new_image_id]']")
+                  "input[type='file'][name='project[image][file]']")
+      assert_html(html, "input[type='hidden'][name='project[image_id]']")
+      assert_html(
+        html,
+        "a[href='#{routes.images_reuse_path(target_type: "Project")}']"
+      )
+      assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
+      assert_html(html, ".image-crop-hint",
+                  text: :form_projects_image_crop_hint.l)
+      assert_html(html, "form[data-controller~='image-attachment']")
+      # No image yet -- reuse/select are visible from the start.
+      assert_no_html(html,
+                     "[data-image-attachment-target='addControls'].d-none")
+      assert_html(html, "[data-image-attachment-target='emptyMessage']",
+                  text: :project_current_image_none.l)
     end
 
-    # A persisted project gets the full reuse + staged (confirm-
-    # button) async upload flow, plus its current-image display.
-    def test_with_upload_params_existing_record
+    # A persisted project also gets the reuse link, and its current
+    # image is staged into the same slot -- both the upload and the
+    # reuse pick defer attaching until this form is saved.
+    def test_image_management_existing_record
       project = projects(:eol_project)
-      license = @user.license
-      html = render_form(model: project, upload_params: {
-                           copyright_holder: @user.legal_name,
-                           copyright_year: 2026,
-                           licenses: License.available_names_and_ids(license),
-                           upload_license_id: license.id
-                         })
+      html = render_form(model: project)
 
-      assert_html(html, "input[type='file'][name='image[upload]']")
-      assert_html(html, "##{Views::Controllers::Projects::CurrentImage::
-                        TARGET_ID}")
+      assert_html(html,
+                  "input[type='file'][name='project[image][file]']")
+      assert_html(html,
+                  "input[type='hidden'][name='project[image_id]']" \
+                  "[value='#{project.image_id}']")
+      assert_html(html, "img[data-image-attachment-target='previewImg']")
+      assert_html(html,
+                  "[data-action='image-attachment#remove']")
       assert_html(
         html,
         "a[href='#{routes.images_reuse_path(target_type: "Project",
                                             target_id: project.id)}']"
       )
-      assert_html(
-        html,
-        "[data-action='image-attachment#confirmUpload']" \
-        "[data-image-attachment-url-param=" \
-        "'#{routes.upload_image_path(target_type: "Project",
-                                     target_id: project.id)}']"
-      )
+      assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
+      assert_html(html, ".image-crop-hint",
+                  text: :form_projects_image_crop_hint.l)
+      assert_html(html, "form[data-controller~='image-attachment']")
+      # An image is already showing -- reuse/select stay hidden until
+      # Remove is clicked (image-attachment_controller.js#remove).
+      assert_html(html,
+                  "[data-image-attachment-target='addControls'].d-none")
+      assert_html(html,
+                  "[data-image-attachment-target='emptyMessage'].d-none")
     end
 
     private
 
-    def render_form(model:, dates_any: true, upload_params: nil)
+    def render_form(model:, dates_any: true)
       render(Form.new(
                model,
                enctype: "multipart/form-data",
                dates_any: dates_any,
-               upload_params: upload_params
+               user: @user
              ))
     end
   end

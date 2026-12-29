@@ -11,7 +11,7 @@ class Tab::Project::ReuseImageTest < UnitTestCase
     project = projects(:eol_project)
     tab = Tab::Project::ReuseImage.new(project: project)
 
-    assert_equal(:form_projects_image_reuse.t, tab.title)
+    assert_equal(:image_attachment_reuse.t, tab.title)
     assert_equal(
       routes.images_reuse_path(target_type: "Project",
                                target_id: project.id),
@@ -19,8 +19,8 @@ class Tab::Project::ReuseImageTest < UnitTestCase
     )
     assert_equal(
       { icon: :reuse,
-        class: "reuse_an_existing_image_project_link " \
-               "reuse_an_existing_image_project_link_#{project.id}" },
+        class: "reuse_image_project_link " \
+               "reuse_image_project_link_#{project.id}" },
       tab.html_options
     )
     assert_equal(project, tab.model)

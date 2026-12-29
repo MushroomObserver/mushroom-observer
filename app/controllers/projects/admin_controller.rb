@@ -12,11 +12,20 @@ module Projects
       return must_be_project_admin!(@project.id) unless
         @project.is_admin?(@user)
 
+      # A reuse-pick redirects back here with the chosen image's id --
+      # stage it in memory the same way a freshly uploaded file would
+      # be, without saving (Images::ReuseController#update). The
+      # form's Reset link drops back to this action with no image_id,
+      # undoing the stage.
+      @image_id_staged = params[:image_id].present?
+      @show_reset_link = @image_id_staged && @project.image.present?
+      @project.image = Image.safe_find(params[:image_id]) if
+        @image_id_staged
       compute_form_ivars
       render(Views::Controllers::Projects::Admin::Show.new(
                project: @project, user: @user,
                dates_any: @project_dates_any,
-               upload_params: upload_params_hash
+               show_reset_link: @show_reset_link
              ))
     end
 
@@ -35,35 +44,9 @@ module Projects
     # Mirror the ivars and helpers ProjectsController#edit sets up so
     # the embedded ProjectForm has everything it expects.
     def compute_form_ivars
-      compute_image_ivars
       @start_date_fixed = @project.start_date.present?
       @end_date_fixed = @project.end_date.present?
       @project_dates_any = !@start_date_fixed && !@end_date_fixed
-    end
-
-    def compute_image_ivars
-      @licenses = License.available_names_and_ids(@user.license)
-      defaults = @project.image ? image_defaults : user_defaults
-      (@copyright_holder, @copyright_year, @upload_license_id) = defaults
-    end
-
-    def image_defaults
-      [@project.image.copyright_holder,
-       @project.image.when.year,
-       @project.image.license.id]
-    end
-
-    def user_defaults
-      [@user.legal_name, Time.zone.now.year, @user.license&.id]
-    end
-
-    def upload_params_hash
-      {
-        copyright_holder: @copyright_holder,
-        copyright_year: @copyright_year,
-        licenses: @licenses,
-        upload_license_id: @upload_license_id
-      }
     end
   end
 end

@@ -36,6 +36,9 @@ class Components::Form::UploadGallery < Components::Base
   # wiring, unlike Observation.
   prop :upload_controller, ::String, default: "form-images--observation"
   prop :exif_controller, _Nilable(::String), default: "form-images--exif"
+  # GlossaryTerm's date is a copyright year, not a capture date --
+  # see Components::Form::ImageFields's `year_only:`.
+  prop :year_only, _Boolean, default: false
 
   def view_template
     Carousel(
@@ -93,7 +96,8 @@ class Components::Form::UploadGallery < Components::Base
                camera_info: @exif_data[image&.id] || {},
                record_param: @record_param,
                upload_controller: @upload_controller,
-               exif_controller: @exif_controller
+               exif_controller: @exif_controller,
+               year_only: @year_only
              ))
     end
   end
@@ -145,7 +149,8 @@ class Components::Form::UploadGallery < Components::Base
                sibling: true,
                record_param: @record_param,
                upload_controller: @upload_controller,
-               exif_controller: @exif_controller
+               exif_controller: @exif_controller,
+               year_only: @year_only
              ))
     end
   end
