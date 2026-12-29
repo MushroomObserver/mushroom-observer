@@ -134,7 +134,6 @@
 #   # blanket params.permit sweep is NOT warranted).
 #
 # Field helper methods are defined in FieldHelpers (field_helpers.rb).
-# Upload helpers are in UploadHelpers (upload_helpers.rb).
 class Components::ApplicationForm < Superform::Rails::Form
   include Phlex::Slotable
   include Phlex::Rails::Helpers::TurboFrameTag
@@ -148,7 +147,6 @@ class Components::ApplicationForm < Superform::Rails::Form
   # `content_for?` for `title_bar_submit` (`FieldHelpers`).
   include Phlex::Rails::Helpers::ContentFor
   include FieldHelpers
-  include UploadHelpers
 
   # `model` stays duck-typed rather than a concrete class: it backs
   # forms across ~69 subclasses spanning ActiveRecord models,
