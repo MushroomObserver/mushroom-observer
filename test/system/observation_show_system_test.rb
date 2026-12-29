@@ -103,7 +103,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     # Modal should close after successful submission
     assert_no_selector("#modal_collection_number", wait: 5)
 
-    c_n = CollectionNumber.last
+    c_n = CollectionNumber.find_by(name: unique_name, number: unique_number)
+    assert_not_nil(c_n, "Cannot find CollectionNumber")
 
     within("#observation_collection_numbers") do
       assert_link(text: /#{unique_number}/)
@@ -250,7 +251,8 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     assert_no_selector("#modal_sequence", wait: 5)
 
     # edit sequence
-    seq = Sequence.last
+    seq = Sequence.find_by(accession: "323232", bases: bfs.bases)
+    assert_not_nil(seq, "Cannot find Sequence")
     within("#observation_sequences") do
       assert_link(text: /LSU/)
       assert_link(:edit.ti)
@@ -309,8 +311,9 @@ class ObservationShowSystemTest < ApplicationSystemTestCase
     end
     assert_no_selector("#modal_external_link", wait: 5)
 
-    mcp_link = ExternalLink.last
-    assert_equal("12212326", mcp_link.external_id)
+    mcp_link = ExternalLink.find_by(external_id: "12212326",
+                                    external_site: site)
+    assert_not_nil(mcp_link, "Cannot find ExternalLink")
 
     # A second site's link, created directly (not via the UI) so the
     # accordion has two badges to switch between.

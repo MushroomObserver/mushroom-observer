@@ -71,7 +71,8 @@ class ObservationCommentSystemTest < ApplicationSystemTestCase
     end
 
     # Define `com` outside session context so it can be used in any session
-    com = Comment.last
+    com = Comment.find_by(summary: "A load of bollocks", target: obs)
+    assert_not_nil(com, "Cannot find Comment")
 
     using_session("katrina_session") do
       scroll_to(find_by_id("comments_for_object"), align: :center)

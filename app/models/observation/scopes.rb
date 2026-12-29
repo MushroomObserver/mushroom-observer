@@ -384,7 +384,7 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
     # used for preloading values in the create obs form. call with `.last`
     scope :recent_by_user, lambda { |user|
       includes(:location, :projects, :species_lists).
-        where(user_id: user.id).reorder(:created_at)
+        where(user_id: user.id).reorder(:created_at, :id)
     }
 
     scope :is_collection_location,

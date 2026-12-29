@@ -290,7 +290,7 @@ class AutocompleterSystemTest < ApplicationSystemTestCase
     rolf = users("rolf")
     login!(rolf)
 
-    obs = Observation.last
+    obs = observations(:coprinus_comatus_obs)
     visit(observation_path(obs.id))
 
     scroll_to(find_by_id("observation_namings"), align: :center)
