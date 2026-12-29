@@ -13,12 +13,14 @@ class Components::Form::ImageAttachment::Fields < Components::Base
   prop :show_notes, _Boolean, default: true
 
   def view_template
-    div(class: "d-none mt-2",
+    div(class: "d-none mt-3",
         data: { image_attachment_target: "uploadFields",
                 default_copyright_holder: @user.legal_name,
                 default_license_id: @user.license&.id }) do
-      div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
-      render_copyright_warning
+      div(class: "mb-3") do
+        strong { plain(:image_copyright_holder.l) }
+        render_copyright_warning
+      end
       render(Components::Form::ImageFields.new(
                image: @image, user: @user,
                field_for: ->(key) { upload_field_proxy(key) },
