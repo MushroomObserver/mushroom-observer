@@ -384,17 +384,96 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_flash_success([:add_project_success, :add_members_with_editing])
   end
 
+  # A reuse pick (Images::ReuseController#update) redirects here with
+  # image_id= -- the new form stages it in memory, same as a deferred
+  # upload, so Create attaches it without a second pick.
+  def test_new_stages_reuse_picked_image
+    image = images(:disconnected_coprinus_comatus_image)
+
+    login("rolf")
+    get(:new, params: { image_id: image.id.to_s })
+
+    assert_response(:success)
+    assert_select("input[type='hidden'][name='project[image_id]']" \
+                  "[value='#{image.id}']")
+  end
+
   def test_create_project_attaches_deferred_image
     title = "Project With A Deferred Image"
     image = images(:disconnected_coprinus_comatus_image)
     params = build_params(title, "summary")
-    params[:project][:new_image_id] = image.id.to_s
+    params[:project][:image_id] = image.id.to_s
 
     post_requires_login(:create, params)
 
     project = Project.find_by(title: title)
     assert_not_nil(project, "Cannot find Project")
     assert_equal(image, project.image)
+  end
+
+  # Images::Uploadable#find_existing_new_attached_image applies edited
+  # copyright/license/notes to the deferred image's record, confirming
+  # it's not a no-op when there's no new file.
+  def test_create_project_edits_deferred_image_copyright_metadata
+    title = "Project Editing A Deferred Image"
+    image = images(:disconnected_coprinus_comatus_image)
+    assert_equal(rolf, image.user)
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+    params[:project][:image] = {
+      copyright_holder: "Edited Holder",
+      "when(1i)" => "2020", "when(2i)" => "3", "when(3i)" => "4",
+      license_id: licenses(:ccnc25).id.to_s,
+      notes: "Edited notes"
+    }
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_equal(image, project.image)
+    image.reload
+    assert_equal("Edited Holder", image.copyright_holder)
+    assert_equal(Date.new(2020, 3, 4), image.when)
+    assert_equal(licenses(:ccnc25), image.license)
+    assert_equal("Edited notes", image.notes)
+    assert_flash_success([:add_project_success, :add_members_with_editing])
+  end
+
+  # Reusing someone else's image must not rewrite their copyright/
+  # license/notes -- the Project still attaches it, but the edit is
+  # dropped and the user is warned instead of it happening silently.
+  def test_create_project_cannot_edit_foreign_image_metadata
+    title = "Project Reusing A Foreign Image"
+    image = images(:amateur_image)
+    assert_not_equal(rolf, image.user)
+    original_holder = image.copyright_holder
+    original_when = image.when
+    original_license = image.license
+    original_notes = image.notes
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+    params[:project][:image] = {
+      copyright_holder: "Edited Holder",
+      "when(1i)" => "2020", "when(2i)" => "3", "when(3i)" => "4",
+      license_id: licenses(:ccnc25).id.to_s,
+      notes: "Edited notes"
+    }
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_equal(image, project.image)
+    image.reload
+    assert_equal(original_holder, image.copyright_holder)
+    assert_equal(original_when, image.when)
+    assert_equal(original_license, image.license)
+    assert_equal(original_notes, image.notes)
+    assert_flash_warning(
+      [:runtime_image_reuse_metadata_not_editable,
+       :add_project_success, :add_members_with_editing]
+    )
   end
 
   # The file rides along with the create request itself, rather than
@@ -408,9 +487,9 @@ class ProjectsControllerTest < FunctionalTestCase
     )
     params = build_params(title, "summary")
     params[:project][:image] = {
-      upload: file,
+      file: file,
       copyright_holder: "Someone Else",
-      copyright_year: "2020",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
       license_id: rolf.license.id.to_s
     }
 
@@ -435,8 +514,9 @@ class ProjectsControllerTest < FunctionalTestCase
     )
     params = build_params(title, "summary")
     params[:project][:image] = {
-      upload: file, copyright_holder: "Someone Else",
-      copyright_year: "2020", license_id: rolf.license.id.to_s
+      file: file, copyright_holder: "Someone Else",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
+      license_id: rolf.license.id.to_s
     }
     bad_image = images(:peltigera_image)
 

@@ -709,6 +709,7 @@
   select_photos: Select Photos
   take_photo: Take Photo
   drop_or_paste_images: "Drop or paste images anywhere, or"
+  drop_or_paste_image: "Or drop or paste an image anywhere"
   no_file_selected: No file selected.
   see_message_below: See message below.
   "yes": "yes"
@@ -1650,6 +1651,7 @@
 
   # observations/images/remove
   image_remove_remove: Remove
+  image_reset_pick: Reset
 
   # images/reuse
   image_reuse_all_users: All images
@@ -3470,6 +3472,7 @@
   form_projects_open_membership: Enable users to add themselves and disable shared editing
   form_projects_where: Optional Project Location
   form_projects_image_upload: Upload a banner image
+  form_projects_image_crop_hint: Image will be cropped vertically into a banner shape, from the center
   form_projects_image_reuse: Reuse an existing image
   form_projects_accept_any_dates: Accept any dates
   form_projects_enforce_date_range: Enforce date range
@@ -4264,7 +4267,6 @@
   runtime_updated_at: Successfully updated [type].
   runtime_updated_id: "Successfully updated [type] #[value]."
   runtime_updated_name: Successfully updated [type] '[value]'.
-  runtime_uploaded_name: Successfully uploaded [type] '[value]'.
 
   # One-time-use messages.
   runtime_bad_qr_code: "Bad QR code: [code]."
@@ -4285,7 +4287,6 @@
   runtime_destroy_description_not_admin: Only a description's admins can delete that description.
   runtime_duplicate_rank: "Rank appears twice: '[rank]'"
   runtime_image_updated_notes: "Updated notes on image #[id]."
-  runtime_image_uploaded: Uploaded image '[name]'.
   runtime_invalid_for_rank: "Name is invalid for the rank [rank]: '[name]'"
   runtime_invalid_rank: "Ranks are out of order: '[line_rank]' is the same as or below '[rank]'"
   runtime_location_merge_failed: Failed to merge observation [name].
@@ -4343,11 +4344,10 @@
   runtime_form_comments_edit_success: "[:runtime_updated_id(type=:comment,value=id)]"
   runtime_image_destroy_success: "[:runtime_destroyed_id(type=:image,value=id)]"
   runtime_image_edit_success: "[:runtime_updated_id(type=:image,value=id)]"
-  runtime_image_invalid_image: "[:runtime_invalid(type=:image,value=name)]"
   runtime_image_remove_success: "[:runtime_removed_id(type=:image,value=id)]"
   runtime_image_reuse_invalid_id: "[:runtime_no_match_id(type=:image,value=id)]"
+  runtime_image_reuse_metadata_not_editable: Your other changes were saved, but you can't edit the copyright, license, or notes on an image you don't own.
   runtime_image_reuse_success: "[:runtime_added_id(type=:image,value=id)]"
-  runtime_image_uploaded_image: "[:runtime_uploaded_name(type=:image,value=name)]"
   runtime_invalid_classification: "[:runtime_no_parse(value=text)]"
   runtime_invalid_sort_order: "Can't figure out how to sort [types] by :[order_by]."
   runtime_invalid_source_type: "[:runtime_invalid(type=:source)]"
