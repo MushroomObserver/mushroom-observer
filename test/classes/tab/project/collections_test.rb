@@ -167,6 +167,26 @@ module Tab::Project
       )
     end
 
+    # Slip Review is for the admins of a Project with field slips.
+    def test_observation_subtabs_slip_review_for_admins
+      bolete = projects(:bolete_project) # field_slip_prefix: "BLT"
+      tabs = lambda do |user|
+        Tab::Project::ObservationSubtabs.new(
+          project: bolete, query: nil, controller: stub_controller, user: user
+        ).to_a.map(&:class)
+      end
+
+      assert_equal(Tab::Project::ObservationSlipReview,
+                   tabs.call(users(:dick)).last)
+      assert_not_includes(tabs.call(users(:mary)),
+                          Tab::Project::ObservationSlipReview)
+      tab = Tab::Project::ObservationSlipReview.new(project: bolete)
+      assert_equal(:field_slip_review_tab.l, tab.title)
+      assert_equal(routes.project_field_slip_review_items_path(bolete.id),
+                   tab.path)
+      assert_equal("slip_review", tab.nav_key)
+    end
+
     def test_observation_subtabs_without_field_slip_prefix
       empty = projects(:empty_project) # no field_slip_prefix
       tabs = Tab::Project::ObservationSubtabs.new(

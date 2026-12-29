@@ -9,8 +9,7 @@
 # `each` — no orchestration logic in the view, just iteration.
 class Tab::Name::ObsLink::All < Tab::Collection
   # Each standard obs-link tab is `[Tab class, count method on
-  # `Name::Observations`]`. The count comes from the PORO that
-  # was already loaded for the page so it isn't re-queried here.
+  # `Name::Observations`]`.
   SPECS = [
     [Tab::Name::ObsLink::ThisName, :of_taxon_this_name],
     [Tab::Name::ObsLink::OtherNames, :of_taxon_other_names],

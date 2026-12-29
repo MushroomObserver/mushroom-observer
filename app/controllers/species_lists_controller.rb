@@ -95,7 +95,8 @@ class SpeciesListsController < ApplicationController # rubocop:disable Metrics/C
   ##############################################################################
 
   def show
-    return unless (@species_list = find_species_list!)
+    return unless (@species_list =
+                     find_species_list!(SpeciesList.page_includes))
 
     set_project_ivar
     if %w[next prev].include?(params[:flow])

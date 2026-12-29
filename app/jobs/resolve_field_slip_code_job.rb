@@ -17,7 +17,7 @@ class ResolveFieldSlipCodeJob < ApplicationJob
     user = User.find_by(id: user_id)
     return unless observation && image && user
     return unless observation.occurrence_id.nil?
-    return if FieldSlipExtract.exists?(image_id: image.id)
+    return if read_in_hand?(image)
 
     resolve(observation, image, user)
   rescue StandardError => e
@@ -27,6 +27,12 @@ class ResolveFieldSlipCodeJob < ApplicationJob
   end
 
   private
+
+  # A failed read is no reason to skip: nothing came of it.
+  def read_in_hand?(image)
+    FieldSlipExtract.where(image_id: image.id).where.not(status: "failed").
+      exists?
+  end
 
   def log_failure(image_id, error)
     Rails.logger.error(
@@ -49,6 +55,8 @@ class ResolveFieldSlipCodeJob < ApplicationJob
       "ResolveFieldSlipCodeJob: read code #{code} -> #{result} " \
       "(observation #{observation.id}, image #{image.id})"
     )
+    FieldSlipReviewItem.record_scan!(observation: observation, image: image,
+                                     code: code, result: result)
     return unless result == :attached
 
     ExtractFieldSlipJob.request(image: image, user: user)

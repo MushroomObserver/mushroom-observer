@@ -28,11 +28,30 @@ class FieldSlip
         @inat_code = inat_code
       end
 
+      # Keeps a Location that fits the slip's Project when the place
+      # name read is one MO does not know. The review save asks for
+      # this; ReadScore does not, so such a read still shows as a
+      # difference for a reviewer.
+      def keeping_location
+        @keep_location = true
+        self
+      end
+
+      # The place name read that MO did not know, when a Location was
+      # kept in its stead.
+      attr_reader :unrecognized_place
+
       def apply
+        assign
+        @observation.save!
+        @observation
+      end
+
+      # The values `apply` would save, left unsaved (see ReadScore).
+      def assign
         assign_columns
         assign_notes
         enforce_coordinate_pair
-        @observation.save!
         @observation
       end
 
@@ -171,13 +190,44 @@ class FieldSlip
       # observation form does with a place name it can't resolve.
       def assign_place_name(value)
         location = alias_location(value) || Location.find_by(name: value)
-        if location
-          @observation.location = location
-          @observation.where = location.name
-        else
-          @observation.location = nil
-          @observation.where = value
+        unless location
+          location = kept_location
+          @unrecognized_place = value if location
         end
+        @observation.location = location
+        @observation.where = location&.name || value
+      end
+
+      # A place name MO does not know would otherwise drop the
+      # Observation out of its slip's Project. The Observation's
+      # Location stays when it fits the Project's area; failing that,
+      # the first fitting one in its Occurrence is taken.
+      def kept_location
+        project = @observation.field_slip&.event_project
+        return nil unless @keep_location && project
+
+        candidates = [@observation.location,
+                      *occurrence_locations].compact
+        candidates.find { |location| inside?(project, location) }
+      end
+
+      def occurrence_locations
+        occurrence = @observation.occurrence
+        return [] unless occurrence
+
+        primary = occurrence.primary_observation
+        others = occurrence.observations.where.not(id: @observation.id).
+                 includes(:location)
+        [primary, *others].reject { |obs| obs.id == @observation.id }.
+          map(&:location)
+      end
+
+      def inside?(project, location)
+        area = project.location
+        return true unless area
+
+        area.contains?(location.north, location.west) &&
+          area.contains?(location.south, location.east)
       end
 
       def alias_location(value)

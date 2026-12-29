@@ -84,6 +84,21 @@ class FieldSlipExtractTest < UnitTestCase
     assert(completed.complete?)
   end
 
+  # A fresh read is a new thing to look at, so it starts unreviewed.
+  def test_a_new_read_clears_the_reviewed_mark
+    read = record(fields: { "Collector" => "A" })
+    read.mark_reviewed!(mary)
+    assert(read.reviewed?)
+    assert_equal(mary, read.reviewed_by)
+
+    FieldSlipExtract.start!(image: @image, user: rolf)
+    assert_not(read.reload.reviewed?)
+
+    read.mark_reviewed!(mary)
+    record(fields: { "Collector" => "B" })
+    assert_nil(read.reload.reviewed_by)
+  end
+
   def test_fail_keeps_the_error_for_the_reviewer
     extract = FieldSlipExtract.fail!(image: @image, user: rolf,
                                      error: "429 quota exceeded")

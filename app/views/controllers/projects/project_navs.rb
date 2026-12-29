@@ -33,7 +33,8 @@ module Views::Controllers::Projects
       "observations/maps" => "map",
       "images" => "images",
       "observations/downloads" => "download",
-      "projects/violations" => "violations"
+      "projects/violations" => "violations",
+      "projects/field_slip_review_items" => "slip_review"
     }.freeze
 
     FIELD_SLIPS_CONTROLLERS = ["field_slips", "projects/field_slips"].freeze
@@ -87,7 +88,7 @@ module Views::Controllers::Projects
                ))
       elsif show_observation_subtabs?
         render(ObservationSubtabs.new(
-                 project: @project,
+                 project: @project, user: @user,
                  current_subtab: current_observation_subtab
                ))
       end

@@ -137,6 +137,21 @@ class UsersControllerTest < FunctionalTestCase
     assert_select("body.users__show")
   end
 
+  def test_show_user_shows_at_most_six_favorite_photos
+    user = users(:rolf)
+    7.times do
+      image = Image.create!(user: user, when: Time.zone.today)
+      ImageVote.create!(image: image, user: user, value: 3)
+      obs = Observation.create!(user: user, thumb_image: image)
+      obs.images << image
+    end
+
+    login
+    get(:show, params: { id: user.id })
+
+    assert_equal(6, @controller.instance_variable_get(:@best_images).size)
+  end
+
   def test_show_user_no_query
     user = users(:rolf)
 

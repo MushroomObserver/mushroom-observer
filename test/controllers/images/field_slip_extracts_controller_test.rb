@@ -29,6 +29,29 @@ module Images
       make_admin
     end
 
+    # A project bounded by Albion, the observation's user a member, and
+    # the observation on a slip of the project.
+    def located_slip_project(code)
+      project = projects(:open_membership_project)
+      project.update!(location: locations(:albion))
+      project.join(@obs.user)
+      @obs.update!(occurrence: nil)
+      slip = FieldSlip.find_or_create_by_code(code, @obs.user)
+      @obs.field_slip = slip
+      @obs.save!
+      [project, slip]
+    end
+
+    def another_unreviewed_read
+      obs = observations(:detailed_unknown_obs)
+      @project.observations << obs
+      image = Image.create!(user: rolf, when: Time.zone.today)
+      obs.images << image
+      FieldSlipExtract.create!(image: image, user: rolf, provider: "gemini",
+                               model: "test", status: "complete")
+      [obs, image]
+    end
+
     def join_project_as_admin(user)
       @project.observations << @obs unless @project.observations.include?(@obs)
       login(user.login)
@@ -101,6 +124,40 @@ module Images
       extract = FieldSlipExtract.find_by(image_id: @image.id)
 
       assert(extract.pending?, "the review page needs a status to show")
+    end
+
+    def test_create_from_the_list_stays_on_the_list
+      join_project_as_admin(rolf)
+
+      post(:create,
+           params: { image_id: @image.id, review: @project.id, page: 2 })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(
+                             @image.id, review: @project.id, page: 2
+                           ))
+    end
+
+    def test_a_failed_read_from_the_list_keeps_the_way_back
+      FieldSlipExtract.fail!(image: @image, user: rolf, error: "quota")
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id, review: @project.id, page: 2 })
+
+      assert_select("a[href=?]",
+                    project_field_slip_review_items_path(@project.id, page: 2),
+                    text: :field_slip_review_back.l)
+      assert_select("form[action=?]",
+                    image_field_slip_extract_path(@image.id,
+                                                  review: @project.id, page: 2))
+    end
+
+    def test_a_photo_on_no_observation_reads_without_a_list
+      image = Image.create!(user: rolf, when: Time.zone.today)
+      login_as_site_admin
+
+      post(:create, params: { image_id: image.id, review: @project.id })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(image.id))
     end
 
     def test_create_with_an_unknown_image_redirects
@@ -218,6 +275,115 @@ module Images
 
     # ---------- update ----------
 
+    # ---------- opened from the Slip Review list ----------
+
+    def test_edit_from_the_list_claims_the_read
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id, review: @project.id, page: 2 })
+
+      assert_equal(rolf, FieldSlipClaim.holder(@obs.id).user)
+      assert_select("a[href=?]",
+                    project_field_slip_review_items_path(@project.id, page: 2),
+                    text: :field_slip_review_back.l)
+      assert_select("input[name='review'][value=?]", @project.id.to_s)
+      assert_select("button[name='next']",
+                    text: :field_slip_review_save_and_next.l)
+      claim = FieldSlipClaim.holder(@obs.id)
+      assert_select("form[action=?] input[name='_method'][value='delete']",
+                    project_field_slip_claim_path(@project.id, claim.id,
+                                                  page: 2))
+    end
+
+    # From the image page there is no list to go on to.
+    def test_edit_from_elsewhere_offers_no_next_and_claims_nothing
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+      assert_select("button[name='next']", count: 0)
+      assert_select("a", text: :field_slip_review_back.l, count: 0)
+    end
+
+    # A user's claim made on the list can be let go from the image page.
+    def test_edit_from_elsewhere_offers_release_of_the_users_claim
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      claim = FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_select("form[action=?]",
+                    project_field_slip_claim_path(@project.id, claim.id))
+    end
+
+    def test_edit_warns_about_someone_elses_claim
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      FieldSlipClaim.take(observation_id: @obs.id, user: dick)
+
+      get(:edit, params: { image_id: @image.id, review: @project.id })
+
+      assert_equal(dick, FieldSlipClaim.holder(@obs.id).user)
+      assert_select(".alert-warning", text: /\AClaimed by dick until/)
+      assert_select("button[name='next']")
+    end
+
+    def test_edit_ignores_a_list_the_user_cannot_admin
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      get(:edit, params: { image_id: @image.id,
+                           review: projects(:bolete_project).id })
+
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+      assert_select("button[name='next']", count: 0)
+    end
+
+    def test_update_lets_go_of_the_users_claim
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
+
+      put(:update, params: { image_id: @image.id,
+                             use: { "Collector" => "1" },
+                             value: { "Collector" => "A" } })
+
+      assert_nil(FieldSlipClaim.holder(@obs.id))
+      assert_redirected_to(permanent_observation_path(@obs.id))
+    end
+
+    def test_save_and_next_opens_the_next_unclaimed_read
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      next_obs, next_image = another_unreviewed_read
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             page: 2, next: "1",
+                             use: { "Collector" => "1" },
+                             value: { "Collector" => "A" } })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(
+                             next_image.id, review: @project.id, page: 2
+                           ))
+      assert_equal(rolf, FieldSlipClaim.holder(next_obs.id).user)
+    end
+
+    def test_save_and_next_with_nothing_left_returns_to_the_list
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             next: "1", use: { "Collector" => "1" },
+                             value: { "Collector" => "A" } })
+
+      assert_redirected_to(project_field_slip_review_items_path(@project.id))
+      assert_flash_success
+    end
+
     def test_update_applies_only_ticked_fields
       record_extract(fields: { "Collector" => "Scott Shapiro",
                                "Substrate" => "wood" })
@@ -257,6 +423,9 @@ module Images
 
       assert_equal_even_if_nil(was, @obs.reload.collector)
       assert_redirected_to(permanent_observation_path(@obs.id))
+      extract = FieldSlipExtract.find_by(image_id: @image.id)
+      assert(extract.reviewed?)
+      assert_not_nil(extract.reviewed_by)
     end
 
     # The flag rides along as a top-level param, the same shape the
@@ -354,6 +523,7 @@ module Images
 
       assert_unprocessable
       assert_equal(names_before, Name.count)
+      assert_not(FieldSlipExtract.find_by(image_id: @image.id).reviewed?)
       assert_flash_warning
       assert_select("form[data-turbo='true']")
     end
@@ -590,16 +760,15 @@ module Images
                              value: { "Collector" => "A. W. Wilson" } })
 
       assert_not_includes(project.observations.reload, @obs.reload)
-      assert_nil(slip.reload.project,
-                 "the slip goes spare along with its observation")
+      assert_equal(project, slip.reload.project,
+                   "the slip keeps its project")
       assert_flash_warning
     end
 
-    # The other reconcile direction: an observation that joined the
-    # project on pre-review data and violates it once the real values
-    # land leaves the project -- and the slip leaves with it (#4932
-    # invariant 2).
-    def test_update_removes_obs_and_slip_when_review_data_violates
+    # An observation that joined the project on pre-review data and
+    # violates it once the reviewed values land stays in it, with its
+    # slip: the warning asks for its location or date to be fixed.
+    def test_update_keeps_obs_and_slip_when_review_data_violates
       project = projects(:open_membership_project)
       project.join(@obs.user)
       @obs.update!(occurrence: nil)
@@ -620,8 +789,8 @@ module Images
 
       assert_equal(Date.parse("2026-07-01"), @obs.when,
                    "the reviewed values still apply")
-      assert_not_includes(project.observations.reload, @obs)
-      assert_nil(slip.reload.project)
+      assert_includes(project.observations.reload, @obs)
+      assert_equal(project, slip.reload.project)
       assert_equal(slip, @obs.field_slip, "the slip stays attached")
       assert_flash_warning
     end
@@ -652,11 +821,9 @@ module Images
                    "the slip re-claims the prefix's project")
     end
 
-    # A violation against an occurrence with siblings is a data
-    # conflict only a person can sort: the values stay, but this
-    # observation leaves the occurrence and the project -- the slip is
-    # legitimately claimed by the sibling.
-    def test_update_detaches_from_a_shared_occurrence_on_violation
+    # A violation in an occurrence with siblings leaves the
+    # observation in the occurrence and the project.
+    def test_update_keeps_a_shared_occurrence_on_violation
       project = projects(:open_membership_project)
       project.join(@obs.user)
       other = observations(:coprinus_comatus_obs)
@@ -683,12 +850,58 @@ module Images
 
       assert_equal(Date.parse("2026-07-01"), @obs.when,
                    "the reviewed values still apply")
-      assert_nil(@obs.occurrence, "detached from the shared occurrence")
-      assert_not_includes(project.observations.reload, @obs)
-      assert_equal(other.id, occurrence.reload.primary_observation_id,
-                   "primary handed to the sibling")
-      assert_equal(slip, other.reload.field_slip,
-                   "the sibling keeps the slip")
+      assert_equal(occurrence, @obs.occurrence)
+      assert_includes(project.observations.reload, @obs)
+      assert_equal(@obs.id, occurrence.reload.primary_observation_id)
+      assert_equal(slip, @obs.field_slip)
+      assert_flash_warning
+    end
+
+    # A slip locality MO does not know keeps a Location that fits the
+    # slip's project, rather than leaving the observation outside it.
+    def test_update_keeps_a_fitting_location_for_an_unknown_place
+      project, slip = located_slip_project("OPEN-0955")
+      @obs.update!(location: locations(:albion),
+                   where: locations(:albion).name)
+      project.add_observation(@obs)
+      record_extract(fields: { "Location" => "Old Forge Rd." })
+      login_as_site_admin
+
+      put(:update, params: { image_id: @image.id,
+                             use: { "Location" => "1" },
+                             value: { "Location" => "Old Forge Rd." } })
+
+      @obs.reload
+
+      assert_equal(locations(:albion), @obs.location)
+      assert_equal(locations(:albion).name, @obs.where)
+      assert_includes(project.observations.reload, @obs)
+      assert_equal(slip, @obs.field_slip)
+      assert_flash_warning
+    end
+
+    # With no fitting Location of its own, the observation takes one
+    # from its occurrence.
+    def test_update_takes_the_occurrence_location_for_an_unknown_place
+      _, slip = located_slip_project("OPEN-0956")
+      other = observations(:coprinus_comatus_obs)
+      other.update!(occurrence: nil, location: locations(:albion),
+                    where: locations(:albion).name)
+      other.field_slip = slip
+      other.save!
+      @obs.update!(occurrence: nil, location: locations(:burbank),
+                   where: locations(:burbank).name)
+      @obs.field_slip = slip
+      @obs.save!
+      record_extract(fields: { "Location" => "Old Forge Rd." })
+      login_as_site_admin
+
+      put(:update, params: { image_id: @image.id,
+                             use: { "Location" => "1" },
+                             value: { "Location" => "Old Forge Rd." } })
+
+      assert_equal(locations(:albion), @obs.reload.location)
+      assert_equal(slip.reload.occurrence, @obs.occurrence)
       assert_flash_warning
     end
 

@@ -70,6 +70,19 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert_not(row.savable)
   end
 
+  def test_code_row_shows_the_attached_slip
+    code = @obs.field_slip&.code
+    assert_not_nil(code, "premise: fixture has a slip")
+
+    same = row_for(build(fields: { "Field Slip Code" => code }),
+                   "Field Slip Code")
+    other = row_for(build(fields: { "Field Slip Code" => "NEMF-10222" }),
+                    "Field Slip Code")
+
+    assert_equal(code, same.current)
+    assert_not(other.conflict?, "an attached slip is not replaced")
+  end
+
   # A slip-less observation's code row becomes the attach control: the
   # background job usually attached already, so reaching review without
   # a slip means a case needing human judgment.
