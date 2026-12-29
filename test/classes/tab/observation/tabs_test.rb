@@ -113,17 +113,6 @@ module Tab::Observation
                    tab.path)
     end
 
-    def test_reuse_images
-      tab = Tab::Observation::ReuseImages.new(observation: @obs)
-
-      assert_equal(:image_attachment_reuse.t, tab.title)
-      assert_equal(
-        routes.images_reuse_path(target_type: "Observation",
-                                 target_id: @obs.id),
-        tab.path
-      )
-    end
-
     def test_define_location
       tab = Tab::Observation::DefineLocation.new(where: "Foo")
 

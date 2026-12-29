@@ -133,9 +133,7 @@ module Views::Controllers::Observations
 
       capture do
         Link(type: :get,
-             tab: ::Tab::Observation::ReuseImages.new(
-               observation: @observation
-             ))
+             tab: ::Tab::Image::Reuse.new(target: @observation))
       end
     end
 

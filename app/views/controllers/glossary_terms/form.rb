@@ -200,7 +200,7 @@ module Views::Controllers::GlossaryTerms
       Button(
         type: :get,
         name: :image_attachment_reuse.l,
-        target: ::Tab::GlossaryTerm::ReuseImages.new(term: model).path,
+        target: ::Tab::Image::Reuse.new(target: model).path,
         icon: :reuse,
         icon_position: :after,
         show_label: :always

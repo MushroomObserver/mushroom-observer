@@ -30,7 +30,7 @@ class Views::Controllers::Observations::Show::ImagesPanel < Views::Base
     return unless permission?(@obs)
 
     Link(type: :get,
-         tab: ::Tab::Observation::ReuseImages.new(observation: @obs))
+         tab: ::Tab::Image::Reuse.new(target: @obs))
   end
 
   def render_body

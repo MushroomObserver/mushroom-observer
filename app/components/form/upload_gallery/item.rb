@@ -165,16 +165,10 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
              action: "#{@upload_controller}##{action}:prevent" }
     data[:image_id] = image_id if image_id
 
-    Button(
-      size: :sm,
-      name: :image_remove_remove.l,
-      icon: :remove,
-      icon_class: "text-danger",
-      icon_position: :after,
-      show_label: :always,
-      class: class_names("remove_image_button fade",
-                         Components::Collapsible::EXPANDED_CLASS),
-      data: data
-    )
+    render(Components::Form::ImageRemoveButton.new(
+             class: class_names("remove_image_button fade",
+                                Components::Collapsible::EXPANDED_CLASS),
+             data: data
+           ))
   end
 end

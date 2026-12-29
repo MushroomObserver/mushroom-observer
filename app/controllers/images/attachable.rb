@@ -28,8 +28,8 @@ module Images
 
     # A new project has no id yet -- the reuse picker reaches here
     # with target_type: "Project" and no target_id (see
-    # Tab::Project::ReuseImage#path), picking for a project that
-    # doesn't exist yet rather than an existing one.
+    # Tab::Image::Reuse#path), picking for a project that doesn't
+    # exist yet rather than an existing one.
     def find_target!(type, id)
       return @user if type == "User"
       return ::Project.new if type == "Project" && id.blank?

@@ -63,14 +63,8 @@ class Components::Form::ImageAttachment::Image < Components::Base
   end
 
   def render_remove_button
-    Button(
-      size: :sm,
-      name: :image_remove_remove.l,
-      icon: :remove,
-      icon_class: "text-danger",
-      icon_position: :after,
-      show_label: :always,
-      data: { action: "image-attachment#remove" }
-    )
+    render(Components::Form::ImageRemoveButton.new(
+             data: { action: "image-attachment#remove" }
+           ))
   end
 end

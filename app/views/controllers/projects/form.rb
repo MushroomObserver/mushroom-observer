@@ -216,8 +216,8 @@ module Views::Controllers::Projects
     # One image slot for both new and persisted projects -- the file
     # (or a reuse pick) stages in the same slot either way and
     # attaches when this form submits. Reuse works for a new project
-    # too: Tab::Project::ReuseImage omits target_id when the project
-    # has no id yet, which Images::Attachable#find_target! and
+    # too: Tab::Image::Reuse omits target_id when the project has no
+    # id yet, which Images::Attachable#find_target! and
     # ReuseController#update's redirect both treat as "picking for a
     # project not created yet."
     def render_image_management
@@ -244,7 +244,7 @@ module Views::Controllers::Projects
     end
 
     def render_reuse_image_button
-      tab = ::Tab::Project::ReuseImage.new(project: model)
+      tab = ::Tab::Image::Reuse.new(target: model)
       Button(type: :get, name: tab.title, target: tab.path,
              icon: tab.html_options[:icon], show_label: :always)
     end

@@ -105,7 +105,7 @@ module Views::Controllers::Account::Profile
     end
 
     def render_reuse_image_button
-      tab = ::Tab::Account::ReuseProfileImage.new(user: model)
+      tab = ::Tab::Image::Reuse.new(target: model)
       Button(type: :get, name: tab.title, target: tab.path,
              icon: tab.html_options[:icon], show_label: :always)
     end

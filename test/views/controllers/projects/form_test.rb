@@ -129,7 +129,7 @@ module Views::Controllers::Projects
     # A new project has no id yet to attach against, so the image
     # submits as a plain part of this create form instead -- the
     # field is namespaced under `project[image]`, not bare `image`.
-    # The reuse link still shows: Tab::Project::ReuseImage omits
+    # The reuse link still shows: Tab::Image::Reuse omits
     # target_id when the project has no id, and the picker/controller
     # treat that as "picking for a project not created yet" (see
     # Images::Attachable#find_target!).

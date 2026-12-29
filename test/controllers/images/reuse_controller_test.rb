@@ -471,7 +471,7 @@ module Images
     end
 
     # No target_id -- picking for a project that isn't created yet
-    # (Tab::Project::ReuseImage#path omits it when model.id is nil).
+    # (Tab::Image::Reuse#path omits it when model.id is nil).
     # Any logged-in user may browse the picker; there's no project
     # yet to check edit permission against.
     def test_reuse_image_page_access_for_new_project
