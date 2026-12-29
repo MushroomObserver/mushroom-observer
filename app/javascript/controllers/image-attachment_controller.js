@@ -1,84 +1,116 @@
 import { Controller } from "@hotwired/stimulus"
-import { post, destroy } from "@rails/request.js"
+import { bindDragDropPaste } from "controllers/form-images/drag_drop_paste"
 
-// Lives on the wrapper around a target's (User/Project) current-image
-// display. That display is replaced via turbo-stream on every
-// upload/remove -- this element is not, so it stays the stable
-// ancestor both actions bind against. On a page where the wrapper sits
-// inside another <form> (e.g. a term's own Name/Description form), a
-// literal nested <form> would break that form's submission, so both
-// actions go through a manual fetch instead.
+// Lives on the wrapper around a target's (User/Project) single-image
+// slot. Picking, pasting or dropping a file only stages it client-side
+// -- the file submits as a plain part of the record's own form, and
+// Remove just clears the slot -- so nothing here writes to the db
+// until the page's main Save button is clicked.
 //
-// A new record's create form (no id yet to upload against) uses
-// `select`/`renderPreviews` only -- its file submits as a plain part
-// of that form's own create request (see new_record_upload_fields);
-// the controller builds and attaches the Image server-side.
-//
-// GlossaryTerm's multi-image upload moved onto the
+// GlossaryTerm's multi-image upload lives on the
 // form-images--glossary-term controller instead -- see
 // app/javascript/controllers/form-images/glossary_term_controller.js.
-// This controller still serves User/Project's single-image,
-// shared-field-set flow unchanged.
 //
 // Connects to data-controller="image-attachment"
 export default class extends Controller {
   static targets = [
-    "upload", "uploadFields", "preview",
-    "copyrightHolder", "copyrightYear", "license"
+    "upload", "uploadFields", "previewImg", "removeWrapper", "imageId",
+    "addControls", "emptyMessage"
   ]
 
-  // Picking a file doesn't upload it immediately -- it stages the
-  // selection, previews it, and reveals the copyright/license fields
-  // (plus the Upload button, for the staged flow) so those can be set
-  // first.
+  // The element this controller is scoped to is already the wrapper
+  // around the image slot and the select button, so it doubles as the
+  // drop zone -- same shared drag/drop/paste wiring as the form-images
+  // controllers (controllers/form-images/drag_drop_paste.js), just
+  // scoped to this element instead of a whole <form>. Only one image
+  // is ever staged here, unlike form-images' multi-file carousel, so a
+  // multi-file drop or paste still only stages the first.
+  connect() {
+    this.unbindDragDropPaste = bindDragDropPaste(
+      this.element, (files) => this.addFiles([files[0]])
+    );
+  }
+
+  disconnect() {
+    this.unbindDragDropPaste();
+  }
+
+  // Picking a file doesn't upload it -- it stages the selection,
+  // previews it in the slot, and reveals the copyright/license fields
+  // so those can be set before the form is submitted.
   select({ target }) {
-    this.pendingFiles = target.files.length > 0 ? target.files : null
+    this.addFiles(target.files)
+  }
+
+  addFiles(files) {
+    this.pendingFiles = files.length > 0 ? files : null
     this.uploadFieldsTarget.classList.toggle("d-none", !this.pendingFiles)
-    this.renderPreviews()
+    this.renderPreview()
   }
 
-  // Same FileReader-to-base64-src approach as form-images-- observation's
-  // setImgSrc -- the file isn't uploaded yet, so there's no URL to
-  // point an <img> at. Max-size is CSS's job
-  // ([data-image-attachment-target="preview"] img, mo/_images.scss);
-  // mr-2/mb-2 spacing is skipped for a banner-shaped preview (a
-  // single full-width image, not a row of thumbnails) so the
-  // right-margin doesn't push it past 100% width.
-  renderPreviews() {
-    this.previewTarget.innerHTML = ""
+  // Same FileReader-to-base64-src approach as form-images'
+  // setImgSrc (form-images/base_controller.js) -- the file isn't
+  // uploaded yet, so there's no URL to point the slot's <img> at.
+  renderPreview() {
     if (!this.pendingFiles) return
 
-    const banner = this.previewTarget.classList.contains("banner-image-wrap")
-    for (const file of this.pendingFiles) {
-      const img = document.createElement("img")
-      if (!banner) img.className = "mr-2 mb-2"
-      const reader = new FileReader()
-      reader.onload = (event) => { img.src = event.target.result }
-      reader.readAsDataURL(file)
-      this.previewTarget.appendChild(img)
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      this.previewImgTarget.src = event.target.result
+      this.previewImgTarget.classList.remove("d-none")
+      this.removeWrapperTarget.classList.remove("d-none")
+      if (this.hasEmptyMessageTarget) {
+        this.emptyMessageTarget.classList.add("d-none")
+      }
     }
+    reader.readAsDataURL(this.pendingFiles[0])
   }
 
-  async confirmUpload({ params }) {
-    if (!this.pendingFiles) return
-
-    for (const file of this.pendingFiles) {
-      const formData = new FormData()
-      formData.append("image[upload]", file, file.name)
-      formData.append("image[copyright_holder]",
-        this.copyrightHolderTarget.value)
-      formData.append("image[copyright_year]",
-        this.copyrightYearTarget.value)
-      formData.append("image[license_id]", this.licenseTarget.value)
-      await post(params.url, { body: formData, responseKind: "turbo-stream" })
-    }
+  // Clears the slot -- whatever it was showing, the current image or
+  // a staged selection -- client-side only, no request. Blanking
+  // imageId is what tells the controller, on Save, to detach rather
+  // than keep the record's current image. Reveals the reuse/select
+  // controls, hidden up to now so Remove is the only thing offered
+  // alongside an image that's already there.
+  remove() {
     this.uploadTarget.value = ""
     this.pendingFiles = null
     this.uploadFieldsTarget.classList.add("d-none")
-    this.previewTarget.innerHTML = ""
+    this.previewImgTarget.src = ""
+    this.previewImgTarget.classList.add("d-none")
+    this.removeWrapperTarget.classList.add("d-none")
+    this.imageIdTarget.value = ""
+    this.addControlsTarget.classList.remove("d-none")
+    if (this.hasEmptyMessageTarget) {
+      this.emptyMessageTarget.classList.remove("d-none")
+    }
+    this.resetUploadFields()
   }
 
-  async remove({ params }) {
-    await destroy(params.url, { responseKind: "turbo-stream" })
+  // The copyright/year/license/notes/original_name fields are
+  // server-rendered once from whatever image was attached at page
+  // load and never update on their own -- without this, removing an
+  // image and attaching a new one silently carries the old image's
+  // metadata onto the new file.
+  resetUploadFields() {
+    const fields = this.uploadFieldsTarget
+    const { defaultCopyrightHolder, defaultLicenseId } = fields.dataset
+
+    const holder = fields.querySelector('input[name$="[copyright_holder]"]')
+    if (holder) holder.value = defaultCopyrightHolder || ""
+
+    const year = fields.querySelector('input[name$="(1i)]"]')
+    if (year) year.value = new Date().getFullYear()
+
+    const license = fields.querySelector('select[name$="[license_id]"]')
+    if (license && defaultLicenseId) license.value = defaultLicenseId
+
+    const notes = fields.querySelector('textarea[name$="[notes]"]')
+    if (notes) notes.value = ""
+
+    const originalName = fields.querySelector(
+      'input[name$="[original_name]"]'
+    )
+    if (originalName) originalName.value = ""
   }
 }
