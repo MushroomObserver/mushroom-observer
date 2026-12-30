@@ -111,6 +111,10 @@ class Project::ParticipantRosterTest < UnitTestCase
                  ))
     assert_equal(%w[Beth Andrew],
                  Project::ParticipantSuggestions.names_in("Beth & Andrew"))
+    assert_equal(%w[Hidalgo Korejia],
+                 Project::ParticipantSuggestions.names_in("Hidalgo / Korejia"))
+    assert_equal(["w/ Catie Shiah"],
+                 Project::ParticipantSuggestions.names_in("w/ Catie Shiah"))
   end
 
   def test_confirmation_attaches_and_rewrites_collector_text

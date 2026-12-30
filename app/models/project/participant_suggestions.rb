@@ -11,7 +11,8 @@ class Project::ParticipantSuggestions
   REASONS = [:alias, :inat, :name, :similar].freeze
   NAME = Participant::NameMatch
   # "Beth and Andrew Karwowski", "Smith, Jones"
-  SEVERAL_PEOPLE = /\s(?:and|&)\s|[,;+]/i
+  # "/" separates people, except in "w/".
+  SEVERAL_PEOPLE = %r{\s(?:and|&)\s|[,;+]|(?<!\bw)/}i
 
   Group = Struct.new(:candidate, :reason, :texts) do
     def observation_count = texts.sum(&:last)

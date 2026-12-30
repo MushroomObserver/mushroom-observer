@@ -44,6 +44,8 @@ class ParticipantTest < UnitTestCase
     assert_equal(tricky, Participant.matching("w/ tricky-dick"))
     assert_equal(tricky, Participant.matching("trickydick"))
     assert_nil(Participant.matching("T Dick"), "Too few letters to match")
+    assert_nil(Participant.matching("trickydick680"),
+               "A login with digits is not the name without them")
   end
 
   def test_matching_by_letters_skips_placeholders

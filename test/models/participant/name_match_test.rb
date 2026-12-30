@@ -19,6 +19,11 @@ class Participant::NameMatchTest < UnitTestCase
     assert_not(name.givens_compatible?("A. Karwowski", "Beth Karwowski"))
   end
 
+  def test_key_keeps_digits
+    assert_equal("eileen680", Participant::NameMatch.key("@eileen_680"))
+    assert_equal("the3foragers", Participant::NameMatch.key("THE 3 FORAGERS"))
+  end
+
   def test_clean_and_key
     assert_equal("Keara Giannotti",
                  match.clean("@ Keara_Giannotti (iNat)"))

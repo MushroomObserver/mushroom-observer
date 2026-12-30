@@ -24,9 +24,10 @@ module Participant::NameMatch
   end
 
   # "@Keara-Giannotti (iNat)", "keara_giannotti" and "Keara Giannotti"
-  # all => "kearagiannotti"
+  # all => "kearagiannotti". Digits stay: "eileen680" is a login, not
+  # someone named "Eileen".
   def key(text)
-    I18n.transliterate(clean(text)).downcase.gsub(/[^a-z]/, "")
+    I18n.transliterate(clean(text)).downcase.gsub(/[^a-z0-9]/, "")
   end
 
   def surname(text) = words(without_handle(text)).last.to_s
