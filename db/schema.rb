@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_30_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_30_130000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -786,6 +786,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_30_120000) do
     t.integer "image_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "participant_distinctions", charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
+    t.string "text_a", null: false
+    t.string "text_b", null: false
+    t.integer "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["text_a", "text_b"], name: "index_participant_distinctions_pair", unique: true
   end
 
   create_table "participant_spellings", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

@@ -24,6 +24,7 @@ module Tab::Project
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
          Tab::Project::Locations,
+         Tab::Project::Participants,
          Tab::Project::Analytics,
          Tab::Project::Admin],
         tabs.map(&:class)

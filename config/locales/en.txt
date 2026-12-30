@@ -2514,6 +2514,31 @@
   participant_split_observations_help: Observation numbers, separated by spaces, commas or new lines.
   participant_log_moved: "Observations moved: [observations]; spellings moved: [spellings]"
   participant_log_conflicts: Not moved back
+  participant_collected: Collected
+  participant_identified: Identified
+  participant_suggestions: Collectors to Confirm
+  participant_suggestions_none: Every collector on this Project's Observations is linked to a Participant.
+  participant_suggestions_help: The collector text below names no Participant yet. Each group is a guess at one person. Attaching records the text as a spelling of that Participant and rewrites the collector on the Observations listed to the standard form.
+  participant_suggestion_heading: "Suggested: [name] ([reason])"
+  participant_suggestion_unmatched: No match on this Project
+  participant_reason_alias: a Project alias
+  participant_reason_inat: iNat handle
+  participant_reason_name: same name
+  participant_reason_similar: similar surname
+  participant_suggestion_texts: Collector text
+  participant_observation_count: "Observations: [count]"
+  participant_new_name: Name for a new Participant
+  participant_attach_to: "Attach to [name] ([count] Observations)"
+  participant_create_and_attach: "Create Participant and Attach ([count] Observations)"
+  participant_not_same: "[one] is not [two]"
+  participant_split_text: "People named in \"[text]\""
+  participant_split_text_help: One name a line. Each becomes a collector of these Observations.
+  participant_attach_nothing: Choose at least one collector text.
+  participant_attach_no_one: Choose a Participant or give a name for a new one.
+  participant_split_names_needed: Give at least two names to split into.
+  participant_attached: "[count] Observations now name [name]."
+  participant_spellings_kept: "These spellings belong to another Participant and were left with it: [texts]"
+  participant_distinguished: "[one] and [two] won't be suggested as the same person."
   glossary_term_index_title: Glossary of Mycology Terms
   glossary_term_index_documentation: Documentation and Guidelines
 

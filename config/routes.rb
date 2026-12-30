@@ -728,6 +728,16 @@ MushroomObserver::Application.routes.draw do
                           controller: "projects/locations"
     resources :analytics, only: [:index],
                           controller: "projects/analytics"
+    # Everyone attached to the Project, and the collector text waiting
+    # to be confirmed as one of them.
+    resources :participants, only: [:index],
+                             controller: "projects/participants" do
+      collection do
+        post :attach
+        post :distinguish
+        post :split
+      end
+    end
     resources :members, only: [:new, :create, :edit, :update, :index],
                         controller: "projects/members",
                         param: :candidate do
