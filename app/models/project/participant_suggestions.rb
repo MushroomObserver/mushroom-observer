@@ -16,6 +16,11 @@ class Project::ParticipantSuggestions
   Group = Struct.new(:candidate, :reason, :texts) do
     def observation_count = texts.sum(&:last)
 
+    # One string naming several people, to split rather than confirm.
+    def several_people?
+      texts.one? && texts.first.first.match?(SEVERAL_PEOPLE)
+    end
+
     # The commonest spelling naming one person, without the marks iNat
     # and slips add, for the name of a new Participant.
     def default_name
@@ -32,10 +37,30 @@ class Project::ParticipantSuggestions
     @distinct = ParticipantDistinction.pairs_among(all_names)
   end
 
+  # "Beth and Andrew Karwowski" => ["Beth Karwowski", "Andrew Karwowski"]
+  def self.names_in(text)
+    parts = text.split(SEVERAL_PEOPLE).map(&:squish).compact_blank
+    surname = parts.last.split.last if parts.last.to_s.split.size > 1
+    parts.map do |part|
+      part.include?(" ") || !surname ? part : "#{part} #{surname}"
+    end
+  end
+
+  # Strings naming several people come last, one to a group.
   def groups
+    several, single = @roster.unresolved.sort.partition do |text, _count|
+      text.match?(SEVERAL_PEOPLE)
+    end
+    group_single(single) +
+      several.map { |text_count| Group.new(nil, nil, [text_count]) }
+  end
+
+  private
+
+  def group_single(texts)
     matched = {}
     unmatched = []
-    @roster.unresolved.sort.each do |text, count|
+    texts.each do |text, count|
       candidate, reason = candidate_for(text)
       next unmatched << [text, count] unless candidate
 
@@ -44,8 +69,6 @@ class Project::ParticipantSuggestions
     end
     matched.values + group_unmatched(unmatched)
   end
-
-  private
 
   def all_names
     @roster.unresolved.keys + @roster.rows.flat_map { |row| names_of(row) }
@@ -88,12 +111,16 @@ class Project::ParticipantSuggestions
     when :alias then alias_match?(text, row)
     when :inat then inat_match?(text, row)
     when :name then names_of(row).any? { |n| same?(text, n) }
-    else names_of(row).any? { |n| Participant::NameMatch.similar?(text, n) }
+    else names_of(row).any? { |n| similar?(text, n) }
     end
   end
 
   def same?(text, name)
     text.casecmp?(name) || Participant::NameMatch.same_person?(text, name)
+  end
+
+  def similar?(text, name)
+    NAME.similar?(text, name) && NAME.givens_compatible?(text, name)
   end
 
   def alias_match?(text, row)
@@ -121,7 +148,7 @@ class Project::ParticipantSuggestions
   def joins?(group, text)
     group.texts.all? do |other, _count|
       !distinct?(text, other) &&
-        (same?(text, other) || Participant::NameMatch.similar?(text, other))
+        (same?(text, other) || similar?(text, other))
     end
   end
 end

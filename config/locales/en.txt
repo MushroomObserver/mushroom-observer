@@ -2533,7 +2533,7 @@
   collector_review_slips: Slips read
   collector_review_slip: "Observation [id]"
   collector_review_more_slips: "and [count] more"
-  collector_review_several: (several people, split below)
+  collector_review_split_help: This name lists several people. Check the slips, correct the names below, one a line, and press Split. Each name is matched to a known person or becomes a new Participant, and all of them become collectors of these Observations.
   collector_review_new_name: Or a new Participant named
   collector_review_create: Create a Participant from the checked names
   collector_review_attach: "Add the checked names to [name]"

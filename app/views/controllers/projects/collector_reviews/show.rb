@@ -29,13 +29,30 @@ module Views::Controllers::Projects::CollectorReviews
     def render_cluster
       render(Pager.new(position: @position, total: @total,
                        path: method(:review_path).to_proc))
+      return render_split if @group.several_people?
+
       render(Candidate.new(group: @group))
       p(class: "help-note") { plain(:collector_review_help.l) }
       render(ReviewForm.new(form_model, project: @project, group: @group,
                                         entries: @entries,
                                         position: @position,
                                         id: "collector_review_form"))
-      render_splits
+    end
+
+    # A string naming several people: each line of the split becomes a
+    # collector of its Observations.
+    def render_split
+      p(class: "help-note") { plain(:collector_review_split_help.l) }
+      render(EntryTable.new(entries: @entries))
+      render(SplitForm.new(split_model, project: @project,
+                                        position: @position,
+                                        id: "collector_split"))
+    end
+
+    def split_model
+      text = @entries.first.text
+      names = ::Project::ParticipantSuggestions.names_in(text)
+      FormObject::ParticipantSplitText.new(text:, names: names.join("\n"))
     end
 
     def render_back
@@ -56,25 +73,6 @@ module Views::Controllers::Projects::CollectorReviews
     def form_model
       FormObject::ParticipantAttach.new(name: @group.default_name,
                                         texts: @group.texts.map(&:first))
-    end
-
-    def render_splits
-      @entries.select(&:several_people?).each_with_index do |entry, idx|
-        form = FormObject::ParticipantSplitText.new(
-          text: entry.text, names: names_in(entry.text)
-        )
-        div(class: "mt-3") do
-          render(SplitForm.new(form, project: @project, position: @position,
-                                     id: "collector_split_#{idx}"))
-        end
-      end
-    end
-
-    # "Beth and Andrew Karwowski" => "Beth\nAndrew Karwowski", for the
-    # admin to correct.
-    def names_in(text)
-      text.split(::Project::ParticipantSuggestions::SEVERAL_PEOPLE).
-        map(&:strip).compact_blank.join("\n")
     end
   end
 end

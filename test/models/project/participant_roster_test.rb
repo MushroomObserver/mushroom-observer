@@ -88,6 +88,31 @@ class Project::ParticipantRosterTest < UnitTestCase
                  group_for(suggestions, "B. Plischke").texts.map(&:first))
   end
 
+  # Different first names keep two people apart; a string naming
+  # several people comes last, alone.
+  def test_strings_naming_other_people_stay_apart
+    set_collector(@obs[0], "Beth Plischke")
+    set_collector(@obs[1], "Anne Plischke")
+    set_collector(@obs[2], "Beth and Anne Plischke")
+
+    groups = suggestions
+    assert_equal(["Beth Plischke"],
+                 group_for(groups, "Beth Plischke").texts.map(&:first))
+    several = groups.last
+    assert(several.several_people?)
+    assert_equal([["Beth and Anne Plischke", 1]], several.texts)
+    assert_not(group_for(groups, "Beth Plischke").several_people?)
+  end
+
+  def test_names_in
+    assert_equal(["Beth Karwowski", "Andrew Karwowski"],
+                 Project::ParticipantSuggestions.names_in(
+                   "Beth and Andrew Karwowski"
+                 ))
+    assert_equal(%w[Beth Andrew],
+                 Project::ParticipantSuggestions.names_in("Beth & Andrew"))
+  end
+
   def test_confirmation_attaches_and_rewrites_collector_text
     set_collector(@obs[0], "Andy Karwowsky")
     set_collector(@obs[1], "Andy Karwowsky")

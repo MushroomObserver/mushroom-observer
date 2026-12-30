@@ -51,6 +51,16 @@ module Participant::NameMatch
     givens_agree?(one[...-1], two[...-1])
   end
 
+  # "A. Karwowski" and "Andrew Karwowsk" may be one person; "A.
+  # Karwowski" and "Beth Karwowski" are not. A name with no given name
+  # rules nothing out.
+  def givens_compatible?(one, two)
+    one, two = [one, two].map { |text| words(without_handle(text)) }
+    return true if one.size < 2 || two.size < 2
+
+    givens_agree?(one[...-1], two[...-1])
+  end
+
   def givens_agree?(one, two)
     fewer, more = [one, two].sort_by(&:size)
     fewer.zip(more).all? { |a, b| a.start_with?(b) || b.start_with?(a) }

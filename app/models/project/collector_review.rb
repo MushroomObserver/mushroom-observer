@@ -10,11 +10,7 @@ class Project::CollectorReview
   # several photos of a slip may each have been read.
   Slip = Data.define(:image_id, :observation_id, :code)
 
-  Entry = Data.define(:text, :observation_ids, :slips) do
-    def several_people?
-      text.match?(Project::ParticipantSuggestions::SEVERAL_PEOPLE)
-    end
-  end
+  Entry = Data.define(:text, :observation_ids, :slips)
 
   def initialize(project)
     @project = project

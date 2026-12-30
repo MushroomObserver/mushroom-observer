@@ -39,8 +39,27 @@ module Projects
       assert_select("button[name='attach[use]']",
                     text: :collector_review_attach.l(name: @andrew.name))
       assert_select("input[name='attach[name]'][value='Andy Karwowsky']")
-      assert_select("textarea[name='split_text[names]']",
-                    text: "Beth\nAndrew Karwowski")
+      assert_select("#collector_review_entries td",
+                    text: "Beth and Andrew Karwowski", count: 0)
+      assert_select("textarea[name='split_text[names]']", count: 0)
+    end
+
+    # A string naming several people comes last, alone, to be split.
+    def test_show_a_string_naming_several_people
+      last = Project::CollectorReview.new(@project).size - 1
+      login("dick")
+      get(:show, params: { project_id: @project.id, n: last })
+
+      assert_select("#collector_review_entries td",
+                    text: "Beth and Andrew Karwowski")
+      assert_select("#collector_review_entries input[type='checkbox']",
+                    count: 0)
+      assert_select("#collector_review_candidate", count: 0)
+      assert_select("form[action='" \
+                    "#{split_project_collector_review_path(
+                      project_id: @project.id
+                    )}'] textarea[name='split_text[names]']",
+                    text: "Beth Karwowski\nAndrew Karwowski")
     end
 
     # A slip read is named by its slip's code, or by its Observation
@@ -56,7 +75,8 @@ module Projects
       get(:show, params: { project_id: @project.id })
 
       assert_select("#collector_review_entries a[href='" \
-                    "#{edit_image_field_slip_extract_path(unslipped.id)}']",
+                    "#{edit_image_field_slip_extract_path(unslipped.id)}']" \
+                    "[target='_blank']",
                     text: :collector_review_slip.l(id: @obs[0].id))
       assert_select("#collector_review_entries a[href='" \
                     "#{edit_image_field_slip_extract_path(slipped.id)}']",
