@@ -5,7 +5,7 @@ module Views::Controllers::Projects::CollectorReviews
   # reads, and one choice: the checked strings mean the suggested
   # person, or a new Participant by the name given.
   class ReviewForm < ::Components::ApplicationForm
-    SLIPS_SHOWN = 3
+    SLIPS_SHOWN = 10
 
     prop :project, ::Project
     prop :group, ::Project::ParticipantSuggestions::Group
@@ -57,14 +57,26 @@ module Views::Controllers::Projects::CollectorReviews
            target: observations_path(id_in_set: ids))
     end
 
+    # Each slip read by its slip code.
     def render_slips(entry)
-      ids = entry.slip_image_ids
-      plain(ids.size.to_s)
-      ids.first(SLIPS_SHOWN).each_with_index do |image_id, idx|
-        plain(idx.zero? ? ": " : ", ")
-        Link(type: :get, name: :collector_review_slip.l(n: idx + 1),
-             target: edit_image_field_slip_extract_path(image_id))
+      slips = entry.slips
+      slips.first(SLIPS_SHOWN).each_with_index do |slip, idx|
+        plain(", ") if idx.positive?
+        Link(type: :get, name: slip_name(slip),
+             target: edit_image_field_slip_extract_path(slip.image_id))
       end
+      render_more_slips(slips.size - SLIPS_SHOWN)
+    end
+
+    def slip_name(slip)
+      slip.code || :collector_review_slip.l(id: slip.observation_id)
+    end
+
+    def render_more_slips(count)
+      return unless count.positive?
+
+      whitespace
+      plain(:collector_review_more_slips.l(count:))
     end
 
     def render_candidate

@@ -43,16 +43,24 @@ module Projects
                     text: "Beth\nAndrew Karwowski")
     end
 
+    # A slip read is named by its slip's code, or by its Observation
+    # when there is no Field Slip.
     def test_show_links_slip_reads
-      image = images(:turned_over_image)
-      @obs[0].images << image unless @obs[0].images.include?(image)
-      FieldSlipExtract.create!(image:, user: dick, status: "complete",
-                               provider: "gemini", model: "test")
+      unslipped = add_slip_read(@obs[0], images(:turned_over_image))
+      slipped = add_slip_read(@obs[1], images(:in_situ_image))
+      set_collector(@obs[1], "Andy Karwowsky")
+      slip = FieldSlip.create!(project: @project, code: "TEST-0042",
+                               user: dick)
+      @obs[1].update!(field_slip: slip)
       login("dick")
       get(:show, params: { project_id: @project.id })
 
       assert_select("#collector_review_entries a[href='" \
-                    "#{edit_image_field_slip_extract_path(image.id)}']")
+                    "#{edit_image_field_slip_extract_path(unslipped.id)}']",
+                    text: :collector_review_slip.l(id: @obs[0].id))
+      assert_select("#collector_review_entries a[href='" \
+                    "#{edit_image_field_slip_extract_path(slipped.id)}']",
+                    text: "TEST-0042")
     end
 
     def test_show_with_nothing_to_review
@@ -143,6 +151,13 @@ module Projects
     end
 
     private
+
+    def add_slip_read(obs, image)
+      obs.images << image unless obs.images.include?(image)
+      FieldSlipExtract.create!(image:, user: dick, status: "complete",
+                               provider: "gemini", model: "test")
+      image
+    end
 
     def set_collector(obs, text)
       obs.update_columns(collector: text, collector_user_id: nil)

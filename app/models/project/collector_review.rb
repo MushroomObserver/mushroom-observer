@@ -5,7 +5,12 @@
 # cluster: the Observations showing it and the slip images read for
 # them, so a reviewer can look before deciding.
 class Project::CollectorReview
-  Entry = Data.define(:text, :observation_ids, :slip_image_ids) do
+  # A slip read: the image read, and the code of the slip, or nil
+  # when the Observation has no Field Slip. One per slip, though
+  # several photos of a slip may each have been read.
+  Slip = Data.define(:image_id, :observation_id, :code)
+
+  Entry = Data.define(:text, :observation_ids, :slips) do
     def several_people?
       text.match?(Project::ParticipantSuggestions::SEVERAL_PEOPLE)
     end
@@ -31,15 +36,19 @@ class Project::CollectorReview
   def entries(group)
     texts = group.texts.map(&:first)
     obs = observation_ids(texts)
-    slips = slip_images(obs.values.flatten)
+    slips = slips_by_observation(obs.values.flatten)
     texts.map do |text|
       ids = obs[fold(text)] || []
-      Entry.new(text:, observation_ids: ids,
-                slip_image_ids: ids.flat_map { |id| slips[id] || [] }.uniq)
+      Entry.new(text:, observation_ids: ids, slips: slips_for(ids, slips))
     end
   end
 
   private
+
+  def slips_for(obs_ids, slips)
+    obs_ids.flat_map { |id| slips[id] || [] }.
+      uniq { |slip| slip.code || slip.observation_id }
+  end
 
   def observation_ids(texts)
     @project.observations.where(collector: texts).
@@ -52,11 +61,18 @@ class Project::CollectorReview
   # The database compares collector text ignoring case and accents.
   def fold(text) = I18n.transliterate(text).downcase
 
-  # Observation id => the ids of its images that have a slip read.
-  def slip_images(obs_ids)
+  # Observation id => its images that have a slip read.
+  def slips_by_observation(obs_ids)
+    codes = slip_codes(obs_ids)
     ObservationImage.where(observation_id: obs_ids).
       where(image_id: FieldSlipExtract.select(:image_id)).
       order(:image_id).pluck(:observation_id, :image_id).
-      group_by(&:first).transform_values { |rows| rows.map(&:last) }
+      map { |obs_id, image_id| Slip.new(image_id, obs_id, codes[obs_id]) }.
+      group_by(&:observation_id)
+  end
+
+  def slip_codes(obs_ids)
+    Observation.where(id: obs_ids).joins(occurrence: :field_slip).
+      pluck(:id, FieldSlip[:code]).to_h
   end
 end

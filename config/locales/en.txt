@@ -2530,8 +2530,9 @@
   collector_review_inat: "iNat username: [handle]"
   collector_review_participant_page: Participant page
   collector_review_text: Name as written
-  collector_review_slips: Slip reads
-  collector_review_slip: "slip [n]"
+  collector_review_slips: Slips read
+  collector_review_slip: "Observation [id]"
+  collector_review_more_slips: "and [count] more"
   collector_review_several: (several people, split below)
   collector_review_new_name: Or a new Participant named
   collector_review_create: Create a Participant from the checked names
