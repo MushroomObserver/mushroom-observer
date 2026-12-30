@@ -8,7 +8,9 @@ GIT
 GEM
   remote: https://rubygems.org/
   specs:
-    RedCloth (4.3.4)
+    RedCloth (4.4.0)
+    RedCloth (4.4.0-arm64-darwin)
+    RedCloth (4.4.0-x86_64-linux-gnu)
     actioncable (7.2.4)
       actionpack (= 7.2.4)
       activesupport (= 7.2.4)
@@ -246,7 +248,7 @@ GEM
       domain_name (~> 0.5)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (2.3.1)
+    image_processing (2.3.3)
     importmap-rails (2.2.3)
       actionpack (>= 6.0.0)
       activesupport (>= 6.0.0)
@@ -260,7 +262,7 @@ GEM
     jbuilder (2.15.1)
       actionview (>= 7.0.0)
       activesupport (>= 7.0.0)
-    json (3.2.0)
+    json (3.3.2)
     jwt (3.4.0)
       base64
     language_server-protocol (3.17.0.6)
@@ -335,7 +337,7 @@ GEM
     net-smtp (0.5.2)
       net-protocol
     netrc (0.11.0)
-    nio4r (2.7.5)
+    nio4r (2.8.1)
     nokogiri (1.19.7)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
@@ -401,7 +403,7 @@ GEM
     prism (1.9.0)
     pstore (0.3.0)
     public_suffix (7.1.0)
-    puma (8.1.4)
+    puma (8.2.1)
       nio4r (~> 2.0)
     raabro (1.5.0)
     racc (1.8.1)
@@ -578,7 +580,7 @@ GEM
     superform (0.7.0)
       phlex-rails (~> 2.0)
       zeitwerk (~> 2.6)
-    terser (1.2.8)
+    terser (1.2.9)
       execjs (>= 0.3.0, < 3)
     thor (1.5.0)
     tilt (2.9.0)
