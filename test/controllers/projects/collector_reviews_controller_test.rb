@@ -52,7 +52,7 @@ module Projects
       get(:show, params: { project_id: @project.id })
 
       assert_select("#collector_review_entries a[href='" \
-                    "#{image_field_slip_extract_path(image.id)}']")
+                    "#{edit_image_field_slip_extract_path(image.id)}']")
     end
 
     def test_show_with_nothing_to_review

@@ -63,7 +63,7 @@ module Views::Controllers::Projects::CollectorReviews
       ids.first(SLIPS_SHOWN).each_with_index do |image_id, idx|
         plain(idx.zero? ? ": " : ", ")
         Link(type: :get, name: :collector_review_slip.l(n: idx + 1),
-             target: image_field_slip_extract_path(image_id))
+             target: edit_image_field_slip_extract_path(image_id))
       end
     end
 
