@@ -109,7 +109,7 @@ class Participant::MergeTest < UnitTestCase
   end
 
   def test_split_moves_chosen_spellings_and_observations
-    spelling = @dup.spellings.first
+    spelling = @dup.spellings.find_by(spelling: "Andy Karwowsky")
     created = Participant::Split.new(
       participant: @dup, name: "Andrea Karwowsky", note: "Two people",
       spelling_ids: [spelling.id], observation_ids: [@obs.id]

@@ -12,6 +12,15 @@ class Participant::NameMatchTest < UnitTestCase
     assert_not(match.same_person?("Smullen", "Dorothy Smullen"))
   end
 
+  def test_clean_and_key
+    assert_equal("Keara Giannotti",
+                 match.clean("@ Keara_Giannotti (iNat)"))
+    assert_equal("Karen Giannotti", match.clean("w/ Karen Giannotti"))
+    assert_equal("kearagiannotti", match.key("@Keara-Giannotti (iNat)"))
+    assert_equal("kearagiannotti", match.key("keara_giannotti"))
+    assert_equal("zoe", match.key("Zoë"))
+  end
+
   def test_similar_surnames
     assert(match.similar?("A Karwowski", "Andrew Karwowsk"))
     assert_not(match.similar?("A Karwowski", "A Kowalski"))

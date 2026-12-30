@@ -72,7 +72,7 @@ class ParticipantsControllerTest < FunctionalTestCase
 
     assert_select(".participant-log-moved",
                   text: :participant_log_moved.l(observations: 1,
-                                                 spellings: 0))
+                                                 spellings: 1))
     assert_select(".participant-log-conflicts a[href='" \
                   "#{permanent_observation_path(id: obs.id)}']")
   end

@@ -1,7 +1,9 @@
 karwowski_initial:
   participant: karwowski_participant
   spelling: A. Karwowski
+  match_key: akarwowski
 
 karwowski_typo:
   participant: karwowski_participant
   spelling: Andrew Karwowsk
+  match_key: andrewkarwowsk

@@ -61,6 +61,33 @@ class BackfillParticipantsTest < UnitTestCase
     assert_not_includes(run_script("--apply"), "ID By notes to link")
   end
 
+  def test_apply_records_how_each_user_is_written
+    ProjectAlias.create!(project: projects(:bolete_project), name: "TDK",
+                         target: dick)
+    run_script("--apply")
+
+    spellings = Participant.find_by(user_id: dick.id).spellings.map(&:spelling)
+    assert_includes(spellings, "dick")
+    assert_includes(spellings, "Tricky Dick (dick)")
+    assert_includes(spellings, "TDK")
+  end
+
+  def test_apply_links_text_that_names_a_user_by_its_letters
+    by_handle = observations(:coprinus_comatus_obs)
+    by_handle.update_columns(collector: "@Tricky_Dick (iNat)",
+                             collector_user_id: nil)
+    several = observations(:agaricus_campestris_obs)
+    several.update_columns(collector: "Tricky Dick and Rolf Singer",
+                           collector_user_id: nil)
+    ObservationParticipant.where(observation: [by_handle, several]).delete_all
+
+    assert_includes(run_script, "\"@Tricky_Dick (iNat)\" => User #{dick.id}")
+    run_script("--apply")
+
+    assert_users_equal(dick, by_handle.reload.collector_user)
+    assert_nil(several.reload.collector_user_id)
+  end
+
   def test_progress_and_unknown_args
     with_progress_every(1) do
       _out, err = capture_io { ParticipantBackfill.new(apply: false).run }

@@ -5,10 +5,29 @@
 module Participant::NameMatch
   NEAR_SURNAME = 0.8
   MIN_SURNAME = 4
+  # Shorter keys ("njw", "dhw") are initials, which only match as typed.
+  MIN_KEY = 6
+  # Placeholders for a missing name, never a person.
+  STOP_KEYS = %w[unknown anonymous none unidentified].freeze
+  # A bare given name ("Ellen") names no one in particular.
+  GIVEN_NAME = /\A[[:upper:]][[:lower:]]+\z/
+  # Marks copied into collector text from iNat and field slips.
+  DECORATION = %r{\(\s*inat\s*\)|\A\s*(?:w/|with)\s+|@}i
 
   module_function
 
   def words(text) = text.to_s.downcase.scan(/[[:alpha:]]+/)
+
+  # "@ Keara_Giannotti (iNat)" => "Keara Giannotti"
+  def clean(text)
+    text.to_s.gsub(DECORATION, " ").tr("_", " ").squish
+  end
+
+  # "@Keara-Giannotti (iNat)", "keara_giannotti" and "Keara Giannotti"
+  # all => "kearagiannotti"
+  def key(text)
+    I18n.transliterate(clean(text)).downcase.gsub(/[^a-z]/, "")
+  end
 
   def surname(text) = words(without_handle(text)).last.to_s
 

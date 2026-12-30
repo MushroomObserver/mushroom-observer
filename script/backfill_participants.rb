@@ -4,8 +4,13 @@
 # Gives every User named as an Observation's collector a Participant,
 # and links those Observations to it in the collected role. Then does
 # the same for an ID By note linking a User, in the identified role.
-# Text with no linked User is left as text until someone confirms who
-# it is. Safe to re-run: existing Participants and links are kept.
+# Then records how each of those people is written: their login and
+# name, the collector text already linked to them, and Project aliases
+# that all name the same User. Last, collector text with no link whose
+# letters match one User's spelling ("keara_giannotti",
+# "@Keara-Giannotti (iNat)") is linked to that User. Other text is
+# left as text until someone confirms who it is. Safe to re-run:
+# existing Participants, spellings and links are kept.
 #
 # A link's source is "owner default" where the collector is the
 # Observation's owner, since the record can't tell a default from a
@@ -42,6 +47,128 @@ class ParticipantBackfill
     end
   end
 
+  # How each User with a Participant (or about to get one) is written:
+  # login, name, "Name (login)", the collector text already linked to
+  # them, and Project aliases that all name the same User.
+  class UserSpellings
+    SEVERAL = Project::ParticipantSuggestions::SEVERAL_PEOPLE
+    KEY = Participant::NameMatch
+
+    def users
+      @users ||= User.where(id: user_ids).index_by(&:id)
+    end
+
+    # [user, spellings no Participant holds yet], each spelling wanted
+    # by one User only.
+    def wanted
+      taken = ParticipantSpelling.pluck(:spelling).to_set { |t| fold(t) }
+      texts_by_user.filter_map do |id, texts|
+        fresh = texts.reject do |text|
+          taken.include?(fold(text)) || by_fold[fold(text)].size > 1
+        end
+        [users[id], fresh] if fresh.any?
+      end
+    end
+
+    # The one User a collector text names, by its letters, or as typed
+    # when it is too short for that (initials).
+    def user_for(text)
+      key = KEY.key(text)
+      return if KEY::STOP_KEYS.include?(key)
+
+      ids = key.size >= KEY::MIN_KEY ? by_key[key] : by_fold[fold(text)]
+      users[ids.first] if ids.size == 1
+    end
+
+    private
+
+    def user_ids
+      (Participant.where.not(user_id: nil).pluck(:user_id) +
+       Observation.where.not(collector_user_id: nil).distinct.
+         pluck(:collector_user_id) +
+       unanimous_aliases.values).uniq
+    end
+
+    def texts_by_user
+      @texts_by_user ||= raw_texts.transform_values { |list| tidy(list) }
+    end
+
+    def raw_texts
+      texts = users.transform_values do |user|
+        [user.login, user.name, user.unique_text_name]
+      end
+      linked_texts.each do |id, text|
+        texts[id] << text unless text.strip.match?(KEY::GIVEN_NAME)
+      end
+      unanimous_aliases.each { |name, id| texts[id] << name }
+      texts
+    end
+
+    def tidy(list)
+      list.compact_blank.map { |text| ParticipantSpelling.normalize(text) }.
+        grep_v(SEVERAL).uniq { |text| fold(text) }
+    end
+
+    def linked_texts
+      Observation.where(collector_user_id: users.keys).
+        where.not(collector: [nil, ""]).distinct.
+        pluck(:collector_user_id, :collector)
+    end
+
+    # Alias name => User, for names every alias of that name points at
+    # the same User.
+    def unanimous_aliases
+      @unanimous_aliases ||=
+        ProjectAlias.where(target_type: "User").pluck(:name, :target_id).
+        group_by { |name, _id| fold(name) }.
+        filter_map do |_folded, rows|
+          ids = rows.map(&:last).uniq
+          [rows.first.first, ids.first] if ids.size == 1
+        end.to_h
+    end
+
+    def by_fold = @by_fold ||= index_texts { |text| fold(text) }
+    def by_key = @by_key ||= index_texts { |text| KEY.key(text) }
+
+    def index_texts
+      index = Hash.new { |hash, k| hash[k] = [] }
+      texts_by_user.each do |id, texts|
+        texts.each { |text| index[yield(text)] |= [id] }
+      end
+      index
+    end
+
+    def fold(text) = I18n.transliterate(text.to_s).downcase.squish
+  end
+
+  # Collector text with no link that names one User by its letters:
+  # yields the text, the User and the Observations showing it.
+  class KeyLinks
+    def initialize(spellings)
+      @spellings = spellings
+    end
+
+    def each
+      unlinked.each do |text, obs_ids|
+        next if UserSpellings::SEVERAL.match?(text) ||
+                text.strip.match?(UserSpellings::KEY::GIVEN_NAME)
+
+        user = @spellings.user_for(text)
+        yield(text, user, obs_ids) if user
+      end
+    end
+
+    private
+
+    def unlinked
+      Observation.where(collector_user_id: nil).
+        where.not(collector: [nil, ""]).
+        where.not(id: ObservationParticipant.collected.select(:observation_id)).
+        order(:id).pluck(:collector, :id).
+        group_by(&:first).transform_values { |rows| rows.map(&:last) }
+    end
+  end
+
   USAGE = "Usage: bin/rails runner script/backfill_participants.rb [--apply]"
   BATCH = 1000
   PROGRESS_EVERY = 100
@@ -70,6 +197,9 @@ class ParticipantBackfill
       progress(index + 1, user_ids.size)
     end
     backfill_identifiers
+    @spellings = UserSpellings.new
+    backfill_spellings
+    backfill_key_links
     summarize
   end
 
@@ -159,6 +289,39 @@ class ParticipantBackfill
     rows.each_slice(BATCH) { |batch| ObservationParticipant.insert_all(batch) }
   end
 
+  def backfill_spellings
+    added = 0
+    @spellings.wanted.each do |user, texts|
+      added += texts.size
+      write_spellings(user, texts) if @apply
+    end
+    @spelled = added
+  end
+
+  def write_spellings(user, texts)
+    participant = Participant.for_user(user)
+    PaperTrail.request(enabled: false) do
+      texts.each { |text| participant.add_spelling_unless_taken(text) }
+    end
+  end
+
+  def backfill_key_links
+    @key_linked = 0
+    KeyLinks.new(@spellings).each do |text, user, obs_ids|
+      @key_linked += obs_ids.size
+      puts("#{text.inspect} => User #{user.id} (#{user.login}): " \
+           "#{obs_ids.size} Observations")
+      write_key_links(user, obs_ids) if @apply
+    end
+  end
+
+  def write_key_links(user, obs_ids)
+    participant = Participant.for_user(user)
+    Observation.where(id: obs_ids).find_each do |obs|
+      Observation::ParticipantSync.new(obs).assign!([participant])
+    end
+  end
+
   def progress(done, total)
     return unless (done % PROGRESS_EVERY).zero?
 
@@ -170,7 +333,10 @@ class ParticipantBackfill
     verb = @apply ? "Created" : "Would create"
     puts("#{verb} #{@new_users.size} Participants, " \
          "#{@apply ? "linked" : "link"} #{@linked} collectors and " \
-         "#{@identified} ID By notes.")
+         "#{@identified} ID By notes, " \
+         "#{@apply ? "added" : "add"} #{@spelled} spellings and " \
+         "#{@apply ? "linked" : "link"} #{@key_linked} Observations " \
+         "by spelling.")
     return if @apply
 
     puts("Dry run - nothing written. To apply: " \

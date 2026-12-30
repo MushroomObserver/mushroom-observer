@@ -18,6 +18,8 @@ class Participant < AbstractModel
   has_many :observations, through: :observation_participants
   has_many :participant_versions, dependent: nil
 
+  after_create :add_standard_spellings
+
   has_paper_trail(versions: { class_name: "ParticipantVersion" },
                   meta: { participant_id: :id, note: :log_note,
                           moved_links: :log_moved_links },
@@ -53,15 +55,26 @@ class Participant < AbstractModel
       create!(user: user, name: user.name.presence || user.login)
   end
 
-  # The Participant a spelling or a linked User's login, name or iNat
-  # handle names, following merges.
+  # The Participant a spelling, name or iNat handle names, following
+  # merges. Failing an exact match, a spelling with the same letters
+  # ("keara_giannotti" for "Keara Giannotti").
   def self.matching(text)
     text = ParticipantSpelling.normalize(text)
     return if text.blank?
 
     participant = ParticipantSpelling.find_by(spelling: text)&.participant
     participant ||= find_by(name: text) || find_by(inat_username: text)
-    participant&.current
+    (participant || matching_key(text))&.current
+  end
+
+  def self.matching_key(text)
+    key = NameMatch.key(text)
+    return if key.size < NameMatch::MIN_KEY ||
+              NameMatch::STOP_KEYS.include?(key)
+
+    owners = where(id: ParticipantSpelling.where(match_key: key).
+                       select(:participant_id)).to_a
+    owners.size > 1 ? most_observed(owners) : owners.first
   end
 
   # A new Participant for a name typed on the Observation form, holding
@@ -109,11 +122,26 @@ class Participant < AbstractModel
     user ? user.unique_text_name : name
   end
 
+  # Raises when another Participant holds the spelling.
   def add_spelling(text)
     text = ParticipantSpelling.normalize(text)
     return if text.blank? || spellings.any? { |s| s.spelling.casecmp?(text) }
 
     spellings.create!(spelling: text)
+  end
+
+  # Leaves a spelling another Participant holds with it.
+  def add_spelling_unless_taken(text)
+    text = ParticipantSpelling.normalize(text)
+    return if text.blank? || ParticipantSpelling.exists?(spelling: text)
+
+    spellings.create!(spelling: text)
+  end
+
+  # How the person's name, and their account's login and name, are
+  # written.
+  def standard_spellings
+    [name, user&.login, user&.name, user&.unique_text_name].compact_blank.uniq
   end
 
   # Anyone logged in may edit; the log is the safeguard.
@@ -146,6 +174,13 @@ class Participant < AbstractModel
   end
 
   private
+
+  # Part of creating the Participant, so not a change of its own.
+  def add_standard_spellings
+    PaperTrail.request(enabled: false) do
+      standard_spellings.each { |text| add_spelling_unless_taken(text) }
+    end
+  end
 
   def toggle_hidden!(hidden, event, note)
     self.hidden = hidden

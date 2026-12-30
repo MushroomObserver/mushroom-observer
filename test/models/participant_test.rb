@@ -27,6 +27,30 @@ class ParticipantTest < UnitTestCase
     assert_nil(Participant.matching(""))
   end
 
+  def test_a_new_participant_holds_its_account_spellings
+    tricky = Participant.for_user(dick)
+
+    assert_equal(["dick", "Tricky Dick", "Tricky Dick (dick)"],
+                 tricky.spellings.map(&:spelling).sort_by(&:downcase))
+    assert_empty(tricky.participant_versions.where(item_type:
+                                                     "ParticipantSpelling"))
+  end
+
+  # The same letters, however iNat or a slip decorates them.
+  def test_matching_by_letters
+    tricky = Participant.for_user(dick)
+
+    assert_equal(tricky, Participant.matching("@Tricky_Dick (iNat)"))
+    assert_equal(tricky, Participant.matching("w/ tricky-dick"))
+    assert_equal(tricky, Participant.matching("trickydick"))
+    assert_nil(Participant.matching("T Dick"), "Too few letters to match")
+  end
+
+  def test_matching_by_letters_skips_placeholders
+    Participant.create!(name: "Unknown")
+    assert_nil(Participant.matching("[unknown]"))
+  end
+
   def test_matching_follows_a_merge
     andrew = participants(:karwowski_participant)
     hidden = participants(:hidden_participant)

@@ -13,6 +13,8 @@ class ParticipantSpelling < ApplicationRecord
   validates :spelling, presence: true, length: { maximum: 255 },
                        uniqueness: { case_sensitive: false }
 
+  before_validation { self.match_key = Participant::NameMatch.key(spelling) }
+
   def self.normalize(text)
     text.to_s.squish[0, 255]
   end
