@@ -130,6 +130,10 @@ module Name::Format
   end
 
   module ClassMethods
+    def citation_url(citation)
+      citation.to_s[%r{https?://[^\s"<>]+}]&.sub(/[.,;:]+\z/, "")
+    end
+
     def display_to_real_text(name, user = nil)
       name.display_name(user).
         gsub(/(_\*?\*?)[^_*]*$/, '\1'). # Remove trailing author
