@@ -48,14 +48,18 @@ class Observation::ParticipantSync
       each(&:destroy!)
     participants.each do |participant|
       link = links.find { |l| l.participant_id == participant.id }
-      if link
-        link.update!(source:) if link.source != source.to_s
-      else
-        @observation.observation_participants.create!(
-          participant:, role: :collected, source:
-        )
-      end
+      link ? update_source(link, source) : add_link(participant, source)
     end
+  end
+
+  def update_source(link, source)
+    link.update!(source:) if link.source != source.to_s
+  end
+
+  def add_link(participant, source)
+    @observation.observation_participants.create!(
+      participant:, role: :collected, source:
+    )
   end
 
   def collected_links

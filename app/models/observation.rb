@@ -265,7 +265,6 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   before_save :reconcile_collector_user
   before_save :ensure_thumb_image_present
   before_create :default_collector_to_creator
-  after_save :sync_collected_participants
 
   # rubocop:enable Rails/ActiveRecordCallbacksOrder
   after_update :notify_users_after_change
@@ -282,6 +281,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   before_destroy :notify_species_lists
   after_destroy :destroy_dependents
   after_destroy :cleanup_occurrence
+  after_save :sync_collected_participants
   after_commit :flush_observation_change_emails, on: [:create, :update]
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
