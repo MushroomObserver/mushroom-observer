@@ -2711,7 +2711,8 @@
   field_slip_extract_apply: Save this to the observation
   field_slip_extract_inat: is an iNat ID
   field_slip_extract_inat_suggested: "Read from [field], possibly an iNaturalist number. Check it against the slip, then tick the box to keep it."
-  field_slip_extract_currently: "Currently: [value]"
+  field_slip_extract_currently_label: "Currently:"
+  field_slip_extract_no_proposed_names: No proposed names
   field_slip_extract_location_guess: "The slip reads [written]. This project already uses [suggestion], which is filled in below — check it before saving."
   field_slip_extract_name_proposed: "Proposed [name] as a name for this observation."
   field_slip_extract_name_needs_approval: The name needs confirming before it can be proposed. The other fields were saved.
