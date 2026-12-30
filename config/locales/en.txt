@@ -2450,6 +2450,7 @@
   hide_participant_help: A hidden Participant drops out of autocomplete and can't be newly attached as a collector. Observations already naming them keep the link. Say why in the note; it goes in the change log.
   unhide_participant_help: Unhiding brings the Participant back to autocomplete and the collector field. Say why in the note; it goes in the change log.
   participant_name: Name
+  account_participant_link: Your Collector Name
   participant_account: MO Account
   participant_account_help: The login of this person's MO account, if they have one.
   participant_inat_handle: iNat Handle

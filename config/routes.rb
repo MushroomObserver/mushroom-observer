@@ -281,6 +281,7 @@ MushroomObserver::Application.routes.draw do
                               controller: "password_resets"
 
     resource :preferences, only: [:edit, :update]
+    resource :participant, only: [:show]
     get("no_email/:id", to: "preferences#no_email", as: "no_email")
 
     resource :profile, only: [:edit, :update], controller: "profile"

@@ -36,6 +36,7 @@ class Tab::User::ProfileActions < Tab::Collection
       Tab::Account::ShowNotifications.new,
       Tab::Account::EditProfile.new,
       Tab::Account::EditPreferences.new,
+      Tab::Account::EditParticipant.new,
       Tab::User::LifeList.new(user: @show_user)
     ]
   end

@@ -129,6 +129,7 @@ module Tab::User
          Tab::Account::ShowNotifications,
          Tab::Account::EditProfile,
          Tab::Account::EditPreferences,
+         Tab::Account::EditParticipant,
          Tab::User::LifeList],
         tabs.map(&:class)
       )
