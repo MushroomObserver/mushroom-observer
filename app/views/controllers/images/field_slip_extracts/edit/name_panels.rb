@@ -53,6 +53,9 @@ module Views::Controllers::Images::FieldSlipExtracts
     end
 
     # The consensus first; the order of the rest is not meaningful.
+    # Each panel loads its Namings separately. That is left unbatched:
+    # a slip photo is on one Observation or Occurrence in every NEMF and
+    # NAMA 2026 read, so the page has one panel.
     def ordered_namings(primary)
       merged = ::Observation::NamingConsensus.new(primary).merged_namings
       merged.sort_by do |naming|

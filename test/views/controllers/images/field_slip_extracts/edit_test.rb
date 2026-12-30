@@ -460,6 +460,31 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert(links.all? { |link| link["target"] == "_blank" })
     end
 
+    # The Observations in an Occurrence can disagree on the consensus;
+    # the primary's comes first, though it isn't the lowest id and its
+    # Naming has the lower score.
+    def test_an_occurrences_primary_supplies_the_first_name
+      occurrence = @obs.occurrence
+      other = observations(:coprinus_comatus_obs)
+      other.update_column(:occurrence_id, occurrence.id)
+      first, primary = [@obs, other].sort_by(&:id)
+      occurrence.update_column(:primary_observation_id, primary.id)
+      [first, primary].each { |obs| obs.namings.destroy_all }
+      primary_name = names(:coprinus_comatus)
+      other_name = names(:agaricus_campestris)
+      propose(primary, primary_name, 1)
+      propose(first, other_name, 3)
+      primary.update_column(:name_id, primary_name.id)
+      first.update_column(:name_id, other_name.id)
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).
+              find { |node| node["id"].end_with?("_#{primary.id}") }
+
+      assert_not_nil(panel, "No panel for the Occurrence's primary")
+      assert_equal(routes.name_path(primary_name.id),
+                   panel.at_css("a[href^='/names/']")["href"])
+    end
+
     def test_an_observation_without_namings_says_so
       @obs.update_column(:occurrence_id, nil)
       @obs.namings.destroy_all
