@@ -64,6 +64,19 @@ class Participant < AbstractModel
     participant&.current
   end
 
+  # A new Participant for a name typed on the Observation form, holding
+  # it as a spelling. Text naming several people gets none: it stays
+  # text for a Project admin to split.
+  def self.create_for_name(text)
+    text = ParticipantSpelling.normalize(text)
+    return if text.blank?
+    return if Project::ParticipantSuggestions::SEVERAL_PEOPLE.match?(text)
+
+    participant = create!(name: text)
+    participant.add_spelling(text)
+    participant
+  end
+
   # Of several candidates, the one linked to the most Observations.
   def self.most_observed(candidates)
     counts = ObservationParticipant.where(participant: candidates).

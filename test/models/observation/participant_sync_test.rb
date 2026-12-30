@@ -120,7 +120,7 @@ class Observation::ParticipantSyncTest < UnitTestCase
 
   def test_the_form_creates_a_participant_for_a_new_name
     obs = observations(:minimal_unknown_obs)
-    obs.new_collector_participant = true
+    obs.form_creates_participants = true
     obs.update!(collector: "Zelda Newcomer")
 
     created = collected(obs).sole.participant
@@ -130,7 +130,7 @@ class Observation::ParticipantSyncTest < UnitTestCase
 
   def test_the_form_leaves_several_people_as_text
     obs = observations(:minimal_unknown_obs)
-    obs.new_collector_participant = true
+    obs.form_creates_participants = true
     obs.update!(collector: "Zelda Newcomer and Otto Other")
 
     assert_empty(collected(obs))

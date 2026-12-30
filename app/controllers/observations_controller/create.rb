@@ -92,7 +92,7 @@ module ObservationsController::Create
     # ordering if `place_name` and `current_user` were merged into one
     # hash together.
     obs.current_user = @user
-    obs.new_collector_participant = true
+    obs.form_creates_participants = true
     obs.assign_attributes(args) if args
     obs
   end

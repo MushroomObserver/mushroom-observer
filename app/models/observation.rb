@@ -173,9 +173,9 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   attr_accessor :collector_source
   # The Participant picked from the collector autocompleter.
   attr_accessor :collector_participant_id
-  # Set by the Observation form: a collector name no Participant claims
-  # gets a new Participant.
-  attr_accessor :new_collector_participant
+  # Set by the Observation form: a Collector or ID By name no
+  # Participant claims gets a new Participant.
+  attr_accessor :form_creates_participants
   # Set while ParticipantSync rebuilds the collector from the links.
   attr_accessor :syncing_participants
 
@@ -288,6 +288,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   after_destroy :cleanup_occurrence
   after_save :sync_collected_participants
   after_save :apply_occurrence_collector_rules
+  after_save :sync_identified_participants
   after_commit :flush_observation_change_emails, on: [:create, :update]
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
@@ -440,6 +441,11 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     else
       {}
     end
+  end
+
+  # The ID By value in a notes hash; old records hold notes as a String.
+  def self.id_by_note(notes)
+    notes.to_h[:Field_Slip_ID_By] unless notes.is_a?(String)
   end
 
   # The "ID By" note for a person: a textile user link for an account,
@@ -1893,6 +1899,15 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
 
     Observation::ParticipantSync.new(self).
       from_collector(collector_source || :entered)
+  end
+
+  def sync_identified_participants
+    return unless saved_change_to_notes?
+
+    before, after = saved_change_to_notes.map { |n| self.class.id_by_note(n) }
+    return if before == after
+
+    Observation::IdentifierSync.new(self).sync!
   end
 
   def apply_occurrence_collector_rules

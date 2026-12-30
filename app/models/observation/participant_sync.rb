@@ -56,16 +56,10 @@ class Observation::ParticipantSync
       new_participant].compact
   end
 
-  # Only for the Observation form, and only for text naming one person:
-  # text naming several stays text for a Project admin to split.
   def new_participant
-    text = ParticipantSpelling.normalize(@observation.collector)
-    return unless @observation.new_collector_participant && text.present?
-    return if Project::ParticipantSuggestions::SEVERAL_PEOPLE.match?(text)
+    return unless @observation.form_creates_participants
 
-    participant = Participant.create!(name: text)
-    participant.add_spelling(text)
-    participant
+    Participant.create_for_name(@observation.collector)
   end
 
   def replace_links(participants, source)

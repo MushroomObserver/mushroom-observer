@@ -319,7 +319,8 @@ class ObservationsControllerCreateTest < FunctionalTestCase
 
     obs = assigns(:observation)
     assert_equal("Andrew Karwowski", obs.collector)
-    assert_equal([andrew], obs.participants.to_a)
+    assert_equal([andrew], obs.observation_participants.collected.
+                             map(&:participant))
     assert_equal("Andrew Karwowski", obs.notes[:Field_Slip_ID_By])
   end
 

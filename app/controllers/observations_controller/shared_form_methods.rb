@@ -61,7 +61,7 @@ module ObservationsController::SharedFormMethods
     # HasPlaceName) reads `current_user` to decide postal vs
     # scientific parsing.
     @observation.current_user = @user
-    @observation.new_collector_participant = true
+    @observation.form_creates_participants = true
     @observation.attributes = permitted_observation_params || {}
   end
 
