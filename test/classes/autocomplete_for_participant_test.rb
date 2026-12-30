@@ -16,6 +16,16 @@ class AutocompleteForParticipantTest < UnitTestCase
     assert_includes(matches("R").pluck(:name), rolf.unique_text_name)
   end
 
+  # Their text names the User; saving it creates the User's Participant.
+  def test_includes_users_without_a_participant_with_no_id
+    assert_nil(Participant.find_by(user: dick), "premise")
+    match = matches(dick.login[0]).find do |m|
+      m[:name] == dick.unique_text_name
+    end
+
+    assert_equal(0, match&.dig(:id))
+  end
+
   def test_project_participants_come_first
     project = projects(:falmouth_2023_09_project)
     obs = project.observations.first

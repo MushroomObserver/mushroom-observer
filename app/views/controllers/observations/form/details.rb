@@ -46,14 +46,13 @@ class Views::Controllers::Observations::Form::Details < Views::Base
     @form.date_field(:when, label: :when.ti, wrap_class: "mb-3")
   end
 
-  # User autocompleter: selecting a suggestion fills the visible field
-  # with the user's unique_text_name and the hidden collector_user_id with
-  # their id (linking the collector). Free text is still accepted for a
-  # collector who is not an MO user; "_user <login>_" markup typed by hand
-  # is resolved on save. See #4211 / PR #4452.
+  # Participant autocompleter: a suggestion fills the visible field with
+  # the Participant's collector text and the hidden id with the
+  # Participant. Free text is still accepted; "_user <login>_" markup
+  # typed by hand is resolved on save.
   def render_collector_field
     render(@form.field(:collector).autocompleter(
-             type: :user,
+             type: :participant,
              wrapper_options: {
                label: :collector.ti,
                wrap_class: "mb-3",
@@ -61,8 +60,8 @@ class Views::Controllers::Observations::Form::Details < Views::Base
                help_collapse: true
              },
              value: @observation.collector,
-             hidden_name: :collector_user_id,
-             hidden_value: @observation.collector_user_id
+             hidden_name: :collector_participant_id,
+             hidden_value: @observation.sole_collector_participant_id
            ))
   end
 

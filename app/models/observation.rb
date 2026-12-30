@@ -171,6 +171,11 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Where a collector being saved came from, for the collected
   # Participant link (an ObservationParticipant source); :entered if unset.
   attr_accessor :collector_source
+  # The Participant picked from the collector autocompleter.
+  attr_accessor :collector_participant_id
+  # Set by the Observation form: a collector name no Participant claims
+  # gets a new Participant.
+  attr_accessor :new_collector_participant
   # Set while ParticipantSync rebuilds the collector from the links.
   attr_accessor :syncing_participants
 
@@ -404,6 +409,24 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Normalize a resolved collector (User, free-text String, or nil) into
   # the column attributes. A User sets both the display string and the FK;
   # a string sets the free-text column; nil leaves both blank.
+  # The autocompleter clears the chosen id when the text is edited, so a
+  # Participant still chosen is the one the text names.
+  def chosen_collector_participant
+    id = collector_participant_id.to_i
+    return if id <= 0
+
+    Participant.find_by(id:)&.current
+  end
+
+  # The collected Participant, when there is exactly one.
+  def sole_collector_participant_id
+    return unless id
+
+    ids = ObservationParticipant.collected.where(observation_id: id).
+          pluck(:participant_id)
+    ids.first if ids.one?
+  end
+
   def self.collector_attrs(collector)
     case collector
     when User
@@ -1850,10 +1873,16 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     return unless will_save_change_to_attribute?(:collector) ||
                   will_save_change_to_attribute?(:collector_user_id)
 
-    resolved = self.class.resolve_collector(collector, owner: user,
+    resolved = chosen_collector_attrs ||
+               self.class.resolve_collector(collector, owner: user,
                                                        existing: collector_user)
     self.collector = resolved[:collector]
     self.collector_user_id = resolved[:collector_user_id]
+  end
+
+  def chosen_collector_attrs
+    participant = chosen_collector_participant
+    self.class.collector_attrs(participant) if participant
   end
 
   def sync_collected_participants

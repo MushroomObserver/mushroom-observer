@@ -7,7 +7,8 @@
 #   collected links follow: a linked User means that User's
 #   Participant, a text matching a Participant's spelling, name or iNat
 #   handle means that Participant, and any other text stays text with
-#   no link until someone confirms who it is.
+#   no link until someone confirms who it is, unless it came from the
+#   Observation form, which creates a Participant for one new name.
 # * When the links are set directly (`assign!`), the collector text and
 #   linked User are rebuilt from them.
 class Observation::ParticipantSync
@@ -45,11 +46,26 @@ class Observation::ParticipantSync
   private
 
   def participants_for_collector
+    chosen = @observation.chosen_collector_participant
+    return [chosen] if chosen
     if @observation.collector_user
-      [Participant.for_user(@observation.collector_user)]
-    else
-      [Participant.matching(@observation.collector)].compact
+      return [Participant.for_user(@observation.collector_user)]
     end
+
+    [Participant.matching(@observation.collector) ||
+      new_participant].compact
+  end
+
+  # Only for the Observation form, and only for text naming one person:
+  # text naming several stays text for a Project admin to split.
+  def new_participant
+    text = ParticipantSpelling.normalize(@observation.collector)
+    return unless @observation.new_collector_participant && text.present?
+    return if Project::ParticipantSuggestions::SEVERAL_PEOPLE.match?(text)
+
+    participant = Participant.create!(name: text)
+    participant.add_spelling(text)
+    participant
   end
 
   def replace_links(participants, source)

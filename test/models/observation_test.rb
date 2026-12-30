@@ -3103,6 +3103,18 @@ class ObservationTest < UnitTestCase
     assert_nothing_raised { obs.with_lock { nil } }
   end
 
+  def test_sole_collector_participant_id
+    obs = observations(:minimal_unknown_obs)
+    andrew = participants(:karwowski_participant)
+    sync = Observation::ParticipantSync.new(obs)
+
+    sync.assign!([andrew])
+    assert_equal(andrew.id, obs.sole_collector_participant_id)
+    sync.assign!([andrew, participants(:rolf_participant)])
+    assert_nil(obs.sole_collector_participant_id)
+    assert_nil(Observation.new.sole_collector_participant_id)
+  end
+
   def test_collector_attrs_and_id_by_text_for_participants
     andrew = participants(:karwowski_participant)
     rolf_part = participants(:rolf_participant)

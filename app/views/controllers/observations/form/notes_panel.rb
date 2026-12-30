@@ -54,7 +54,7 @@ module Views::Controllers::Observations
 
         proc do |notes_ns|
           render(notes_ns.field(:Field_Slip_ID_By).autocompleter(
-                   type: :user, wrapper_options: { label: :id_by },
+                   type: :participant, wrapper_options: { label: :id_by },
                    value: id_by
                  ))
           render(notes_ns.field(:Other_Codes).text(

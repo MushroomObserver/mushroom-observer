@@ -108,6 +108,42 @@ class Observation::ParticipantSyncTest < UnitTestCase
     assert_equal([andrew], collected(obs).map(&:participant))
   end
 
+  def test_a_chosen_participant_sets_the_collector
+    obs = observations(:minimal_unknown_obs)
+    andrew = participants(:karwowski_participant)
+    obs.update!(collector: "anything typed",
+                collector_participant_id: andrew.id)
+
+    assert_equal("Andrew Karwowski", obs.reload.collector)
+    assert_equal([andrew], collected(obs).map(&:participant))
+  end
+
+  def test_the_form_creates_a_participant_for_a_new_name
+    obs = observations(:minimal_unknown_obs)
+    obs.new_collector_participant = true
+    obs.update!(collector: "Zelda Newcomer")
+
+    created = collected(obs).sole.participant
+    assert_equal("Zelda Newcomer", created.name)
+    assert_equal(["Zelda Newcomer"], created.spellings.map(&:spelling))
+  end
+
+  def test_the_form_leaves_several_people_as_text
+    obs = observations(:minimal_unknown_obs)
+    obs.new_collector_participant = true
+    obs.update!(collector: "Zelda Newcomer and Otto Other")
+
+    assert_empty(collected(obs))
+    assert_nil(Participant.find_by(name: "Zelda Newcomer and Otto Other"))
+  end
+
+  def test_a_new_name_outside_the_form_stays_text
+    obs = observations(:minimal_unknown_obs)
+    obs.update!(collector: "Zelda Newcomer")
+
+    assert_empty(collected(obs))
+  end
+
   private
 
   def collected(obs)

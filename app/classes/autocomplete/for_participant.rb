@@ -4,7 +4,9 @@
 # starting with the letter typed. Each shows the text it writes as a
 # collector: the User's name and login when there is an account.
 # Given params[:project_id], the Participants on that Project's
-# Observations come first.
+# Observations come first. Verified Users with no Participant yet follow,
+# with no id: their text names the User, and saving it creates the
+# User's Participant.
 class Autocomplete::ForParticipant < Autocomplete::ByString
   def initialize(params = {})
     super
@@ -13,7 +15,8 @@ class Autocomplete::ForParticipant < Autocomplete::ByString
 
   def rough_matches(letter)
     matches_array(Participant.visible.where(merged_into_id: nil).
-                  where(id: starting_with(letter)).includes(:user).to_a)
+                  where(id: starting_with(letter)).includes(:user).to_a) +
+      users_without_participant(letter)
   end
 
   def exact_match(string)
@@ -31,6 +34,14 @@ class Autocomplete::ForParticipant < Autocomplete::ByString
               where(word_start(ParticipantSpelling[:spelling], letter)).
               select(:participant_id)
     named.or(Participant.where(id: spelled)).select(:id)
+  end
+
+  def users_without_participant(letter)
+    User.verified.where.not(id: Participant.where.not(user_id: nil).
+                                select(:user_id)).
+      where(word_start(User[:login], letter).
+            or(word_start(User[:name], letter))).
+      order(:name, :login).map { |user| { name: user.unique_text_name, id: 0 } }
   end
 
   def word_start(column, letter)

@@ -308,32 +308,30 @@ module Views::Controllers::Observations
       )
     end
 
-    def test_collector_field_is_user_autocompleter
+    def test_collector_field_is_participant_autocompleter
       user = users(:rolf)
       obs = Observation.new(when: Time.zone.today)
 
       html = render_form(observation: obs, user: user, mode: :create)
 
-      # Collector is a user autocompleter: selecting a suggestion links a
-      # User; the hidden field carries the chosen collector_user_id.
       assert_html(
         html,
-        ".autocompleter[data-controller~='autocompleter--user'] " \
+        ".autocompleter[data-controller~='autocompleter--participant'] " \
         "input[name='observation[collector]']"
       )
       assert_html(
         html,
-        "input[type='hidden'][name='observation[collector_user_id]']"
+        "input[type='hidden'][name='observation[collector_participant_id]']"
       )
     end
 
     def test_edit_form_prefills_linked_collector
       user = users(:rolf)
       obs = observations(:minimal_unknown_obs)
-      obs.update_columns(collector: rolf.unique_text_name,
-                         collector_user_id: rolf.id)
+      Observation::ParticipantSync.new(obs).
+        assign!([participants(:rolf_participant)])
 
-      html = render_form(observation: obs, user: user, mode: :update)
+      html = render_form(observation: obs.reload, user: user, mode: :update)
 
       assert_html(
         html,
@@ -341,8 +339,8 @@ module Views::Controllers::Observations
       )
       assert_html(
         html,
-        "input[type='hidden'][name='observation[collector_user_id]']" \
-        "[value='#{rolf.id}']"
+        "input[type='hidden'][name='observation[collector_participant_id]']" \
+        "[value='#{participants(:rolf_participant).id}']"
       )
     end
 
