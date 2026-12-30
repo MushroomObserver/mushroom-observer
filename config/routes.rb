@@ -363,10 +363,14 @@ MushroomObserver::Application.routes.draw do
         to: "export#set_ml_status", via: [:put, :patch],
         id: /\d+/, as: "export_set_ml_status")
 
-  # ----- Participants: standard actions, plus hide/unhide with a note --------
+  # ----- Participants: standard actions, hide, merge, undo merge, split -----
   resources :participants, id: /\d+/ do
     resource :visibility, only: [:edit, :update],
                           controller: "participants/visibility"
+    resource :merge, only: [:new, :create], controller: "participants/merges"
+    resource :unmerge, only: [:new, :create],
+                       controller: "participants/unmerges"
+    resource :split, only: [:new, :create], controller: "participants/splits"
   end
 
   # ----- Glossary Terms: standard actions ------------------------------------

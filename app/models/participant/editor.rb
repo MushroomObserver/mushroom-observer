@@ -44,7 +44,7 @@ class Participant::Editor
       each(&:destroy!)
     wanted.each { |spelling| @participant.add_spelling(spelling) }
     true
-  rescue ActiveRecord::RecordInvalid => e
+  rescue ActiveRecord::RecordInvalid
     @participant.errors.add(:spellings, :taken)
     false
   end

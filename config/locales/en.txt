@@ -2482,6 +2482,38 @@
   participant_event_link_create: Observation linked
   participant_event_link_update: Observation link changed
   participant_event_link_destroy: Observation unlinked
+  participant_merge_same: A Participant can't be merged into itself.
+  participant_merge_already: This Participant has already been merged.
+  participant_merge_two_accounts: Both Participants have MO accounts. Two accounts can't be merged here.
+  participant_merge_into_account: Merge the other way, into the Participant with the MO account. This one stores an iNat handle, which the account would replace.
+  participant_unmerge_not_merged: This Participant hasn't been merged.
+  participant_unmerge_no_log: The change log has no record of this merge, so it can't be undone here.
+  participant_split_name_required: Please give a name for the new Participant.
+  participant_split_nothing_chosen: Choose at least one spelling or Observation to move.
+  participant_back_to: Back to [name]
+  participant_merge: Merge
+  participant_unmerge: Undo Merge
+  participant_split: Split
+  participant_split_submit: Split
+  participant_merge_title: Merge [name]
+  participant_unmerge_title: Undo the Merge of [name]
+  participant_split_title: Split [name]
+  participant_merge_help: Merge when two Participants are the same person. This one's spellings and Observations move to the other, and this one stays, hidden, pointing to it. A merge can be undone.
+  participant_unmerge_help: Undoing the merge moves back the spellings and Observations it moved. An Observation changed since the merge is listed for you to sort out instead.
+  participant_split_help: Split when this Participant is two people. A new Participant takes the spellings and Observations you choose. Merging back undoes a split.
+  participant_merge_into: Merge into
+  participant_merge_into_help: The other Participant's name, a spelling of it, or its number.
+  participant_merge_not_found: No Participant matches "[name]".
+  participant_merged: "[name] is merged into [into]."
+  participant_unmerged: The merge of [name] is undone.
+  participant_unmerge_conflicts: "These Observations changed since the merge and were not moved back: [ids]"
+  participant_split_done: "[name] is split off."
+  participant_split_name: Name of the new Participant
+  participant_split_spellings: Spellings to move
+  participant_split_observations: Observations to move
+  participant_split_observations_help: Observation numbers, separated by spaces, commas or new lines.
+  participant_log_moved: "Observations moved: [observations]; spellings moved: [spellings]"
+  participant_log_conflicts: Not moved back
   glossary_term_index_title: Glossary of Mycology Terms
   glossary_term_index_documentation: Documentation and Guidelines
 

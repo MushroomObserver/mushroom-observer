@@ -40,10 +40,29 @@ module Tab::Participant
     def test_show_nav
       assert_equal([Index],
                    nav(user: nil, admin: false).to_a.map(&:class))
-      assert_equal([Index, Edit, Visibility],
+      assert_equal([Index, Edit, Visibility, Merge, Split],
                    nav(user: users(:mary), admin: false).to_a.map(&:class))
-      assert_equal([Index, Edit, Visibility, Destroy],
+      assert_equal([Index, Edit, Visibility, Merge, Split, Destroy],
                    nav(user: users(:rolf), admin: true).to_a.map(&:class))
+    end
+
+    def test_show_nav_for_a_merged_participant
+      merged = Participant.create!(name: "Andy K", merged_into: @participant)
+      tabs = ShowNav.new(participant: merged, user: users(:mary),
+                         admin: false).to_a
+
+      assert_equal([Index, Unmerge], tabs.map(&:class))
+      assert_equal(routes.new_participant_unmerge_path(merged.id),
+                   tabs.last.path)
+    end
+
+    def test_event_tabs
+      assert_equal(routes.new_participant_merge_path(@participant.id),
+                   Merge.new(participant: @participant).path)
+      assert_equal(routes.new_participant_split_path(@participant.id),
+                   Split.new(participant: @participant).path)
+      assert_equal(routes.participant_path(@participant.id),
+                   Show.new(participant: @participant).path)
     end
 
     private

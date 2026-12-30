@@ -19,11 +19,13 @@ class Participant < AbstractModel
   has_many :participant_versions, dependent: nil
 
   has_paper_trail(versions: { class_name: "ParticipantVersion" },
-                  meta: { participant_id: :id, note: :log_note },
+                  meta: { participant_id: :id, note: :log_note,
+                          moved_links: :log_moved_links },
                   ignore: [:updated_at])
 
-  # The note a hide, unhide, merge or split writes to the log.
-  attr_accessor :log_note
+  # The note a hide, unhide, merge or split writes to the log, and the
+  # links a merge or split moved.
+  attr_accessor :log_note, :log_moved_links
 
   validates :name, presence: true, length: { maximum: 255 }
   validates :user_id, uniqueness: true, allow_nil: true
@@ -107,6 +109,20 @@ class Participant < AbstractModel
   end
 
   def set_user_and_autolog; end
+
+  # Saves with a log entry of this kind, even when no field changed.
+  # paper_trail dates a forced entry by updated_at, so that moves too.
+  def save_event!(event, note:, moved: nil)
+    validate!
+    self.updated_at = Time.current
+    self.log_note = note
+    self.log_moved_links = moved
+    self.paper_trail_event = event
+    paper_trail.save_with_version(in_after_callback: true)
+  ensure
+    self.paper_trail_event = nil
+    self.log_moved_links = nil
+  end
 
   def hide!(note:)
     toggle_hidden!(true, "hide", note)

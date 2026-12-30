@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# Action-nav for a Participant's page. Deleting outright is for site
-# admins in admin mode; everyone else hides.
+# Action-nav for a Participant's page. A merged Participant offers only
+# undoing the merge. Deleting outright is for site admins in admin mode;
+# everyone else hides.
 class Tab::Participant::ShowNav < Tab::Collection
   def initialize(participant:, user:, admin:)
     super()
@@ -18,9 +19,13 @@ class Tab::Participant::ShowNav < Tab::Collection
 
   def editor_tabs
     return [] unless @participant.can_edit?(@user)
+    if @participant.merged_into
+      return [Tab::Participant::Unmerge.new(participant: @participant)]
+    end
 
-    [Tab::Participant::Edit.new(participant: @participant),
-     Tab::Participant::Visibility.new(participant: @participant)]
+    [Tab::Participant::Edit, Tab::Participant::Visibility,
+     Tab::Participant::Merge, Tab::Participant::Split].
+      map { |tab| tab.new(participant: @participant) }
   end
 
   def admin_tab

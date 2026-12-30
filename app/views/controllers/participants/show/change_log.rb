@@ -45,10 +45,37 @@ module Views::Controllers::Participants
 
       def render_details(version)
         div { render_summary(version) }
+        render_moved(version.moved_links) if version.moved_links.present?
         return if version.note.blank?
 
         div(class: "participant-log-note") do
           plain(append_colon(:participant_log_note.l) + version.note)
+        end
+      end
+
+      # What a merge, split or undo moved, and the Observations an undo
+      # could not move back.
+      def render_moved(moved)
+        div(class: "participant-log-moved") do
+          plain(:participant_log_moved.l(
+                  observations: Array(moved["links"]).size +
+                                Array(moved["dropped"]).size,
+                  spellings: Array(moved["spellings"]).size
+                ))
+        end
+        render_conflicts(Array(moved["conflicts"]))
+      end
+
+      def render_conflicts(ids)
+        return if ids.empty?
+
+        div(class: "participant-log-conflicts") do
+          plain(append_colon(:participant_log_conflicts.l))
+          ids.each_with_index do |id, idx|
+            plain(", ") if idx.positive?
+            Link(type: :get, name: id.to_s,
+                 target: permanent_observation_path(id: id))
+          end
         end
       end
 

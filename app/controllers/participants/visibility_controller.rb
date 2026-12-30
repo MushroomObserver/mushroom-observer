@@ -4,6 +4,8 @@
 # the change log. A hidden Participant drops out of autocomplete and
 # can't be newly attached through the collector field.
 class Participants::VisibilityController < ApplicationController
+  include Participants::FindParticipant
+
   before_action :login_required
 
   def edit
@@ -15,23 +17,14 @@ class Participants::VisibilityController < ApplicationController
   def update
     return unless find_participant!
 
-    note = params.dig(:visibility, :note).to_s.strip
-    if note.blank?
-      flash_error(:participant_visibility_note_required.t)
-      return render_edit_view_invalid
-    end
+    note = note_param(:visibility)
+    return render_edit_view_invalid if note_missing?(note)
 
     @participant.hidden ? unhide(note) : hide(note)
     redirect_to(participant_path(@participant.id))
   end
 
   private
-
-  def find_participant!
-    @participant = Participant.safe_find(params[:participant_id]) ||
-                   flash_error_and_goto_index(Participant,
-                                              params[:participant_id])
-  end
 
   def hide(note)
     @participant.hide!(note:)

@@ -32,6 +32,16 @@ class Observation::ParticipantSync
     end
   end
 
+  # Rebuilds the collector text and linked User from the collected links
+  # as they stand, after links were moved between Participants.
+  def rebuild_collector!
+    participants = collected_links.map(&:participant)
+    @observation.syncing_participants = true
+    @observation.update!(collector_attributes(participants))
+  ensure
+    @observation.syncing_participants = false
+  end
+
   private
 
   def participants_for_collector
@@ -64,7 +74,7 @@ class Observation::ParticipantSync
 
   def collected_links
     ObservationParticipant.collected.includes(:participant).
-      where(observation_id: @observation.id).to_a
+      where(observation_id: @observation.id).order(:id).to_a
   end
 
   def collector_attributes(participants)

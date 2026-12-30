@@ -60,6 +60,23 @@ class ParticipantsControllerTest < FunctionalTestCase
     assert_select(".alert a[href='#{participant_path(andrew.id)}']")
   end
 
+  def test_show_logs_what_a_merge_moved_and_undo_could_not
+    obs = observations(:minimal_unknown_obs)
+    dup = Participant.create!(name: "Andy K")
+    obs.update!(collector: "Andy K")
+    Participant::Merge.new(merged: dup, survivor: andrew, note: "Same").
+      merge!
+    obs.reload.update!(collector: "Someone Else Entirely")
+    Participant::Unmerge.new(merged: dup.reload, note: "Undo").unmerge!
+    get(:show, params: { id: dup.id })
+
+    assert_select(".participant-log-moved",
+                  text: :participant_log_moved.l(observations: 1,
+                                                 spellings: 0))
+    assert_select(".participant-log-conflicts a[href='" \
+                  "#{permanent_observation_path(id: obs.id)}']")
+  end
+
   def test_show_for_a_missing_participant
     get(:show, params: { id: 0 })
     assert_redirected_to(participants_path)
