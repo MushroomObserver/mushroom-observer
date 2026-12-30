@@ -1,25 +1,29 @@
 # frozen_string_literal: true
 
 # Groups a Project's unresolved collector strings into suggested
-# matches for its Participants tab. A string joins the first person on
-# the roster it seems to name: through a Project alias, an iNat handle,
-# the same name written differently, or a surname spelled nearly alike.
+# matches for its collector review. A string joins the person a known
+# spelling names, or else the first person on the roster it seems to
+# name: through a Project alias, an iNat handle, the same name written
+# differently, or a surname spelled nearly alike.
 # Strings that name no one on the roster are grouped by surname. Pairs
 # an admin marked as different people are kept apart.
 class Project::ParticipantSuggestions
   REASONS = [:alias, :inat, :name, :similar].freeze
+  NAME = Participant::NameMatch
   # "Beth and Andrew Karwowski", "Smith, Jones"
   SEVERAL_PEOPLE = /\s(?:and|&)\s|[,;+]/i
 
   Group = Struct.new(:candidate, :reason, :texts) do
     def observation_count = texts.sum(&:last)
 
-    # The fullest spelling naming one person, for the name of a new
-    # Participant.
+    # The commonest spelling naming one person, without the marks iNat
+    # and slips add, for the name of a new Participant.
     def default_name
-      names = texts.map(&:first)
-      single = names.grep_v(SEVERAL_PEOPLE).presence || names
-      single.max_by { |text| [text.split.size, text.size] }
+      single = texts.reject { |text, _count| text.match?(SEVERAL_PEOPLE) }
+      text, _count = (single.presence || texts).max_by do |name, count|
+        [count, name.split.size, name.size]
+      end
+      NAME.clean(text)
     end
   end
 
@@ -35,7 +39,7 @@ class Project::ParticipantSuggestions
       candidate, reason = candidate_for(text)
       next unmatched << [text, count] unless candidate
 
-      (matched[candidate] ||= Group.new(candidate, reason, [])).
+      (matched[row_key(candidate)] ||= Group.new(candidate, reason, [])).
         texts << [text, count]
     end
     matched.values + group_unmatched(unmatched)
@@ -51,12 +55,30 @@ class Project::ParticipantSuggestions
     [row.name, *row.participant&.spellings&.map(&:spelling)]
   end
 
+  def row_key(row)
+    row.participant ? "p#{row.participant.id}" : "u#{row.user.id}"
+  end
+
   def candidate_for(text)
+    known = known_row(text)
+    return [known, :known] if known
+
     REASONS.each do |reason|
       row = @roster.rows.find { |r| match?(reason, text, r) }
       return [row, reason] if row
     end
     nil
+  end
+
+  # The roster row, or a row of its own, for the Participant a spelling
+  # names.
+  def known_row(text)
+    part = Participant.matching(text)
+    return unless part && !distinct?(text, part.name)
+
+    @roster.rows.find { |row| row.participant == part } ||
+      (@known_rows ||= {})[part.id] ||=
+        Project::ParticipantRoster::Row.new(part, part.user, 0, 0)
   end
 
   def match?(reason, text, row)

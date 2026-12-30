@@ -1,17 +1,14 @@
 # frozen_string_literal: true
 
 module Views::Controllers::Projects::Participants
-  # A Project's Participants tab: everyone attached to the Project, the
-  # Occurrences whose Observations disagree on the collector, then the
-  # collector strings on its Observations grouped into suggestions to
-  # confirm.
+  # A Project's Participants tab: everyone attached to the Project, and
+  # links to the collector text and collector disagreements waiting for
+  # review.
   class Index < Views::FullPageBase
     prop :project, ::Project
     prop :rows, _Array(::Project::ParticipantRoster::Row)
-    prop :groups, _Array(::Project::ParticipantSuggestions::Group)
-    prop :conflicts, _Array(::Project::CollectorConflicts::Conflict),
-         default: -> { [] }
-    prop :user, _Nilable(::User), default: nil
+    prop :review_count, Integer, default: 0
+    prop :conflict_count, Integer, default: 0
 
     def view_template
       container_class(:wide)
@@ -19,36 +16,30 @@ module Views::Controllers::Projects::Participants
       add_project_banner(@project)
 
       ContentPadded do
+        render_reviews
         render(People.new(project: @project, rows: @rows))
-        render_conflicts
-        render_suggestions
       end
     end
 
     private
 
-    def render_conflicts
-      return if @conflicts.empty?
-
-      h4(class: "mt-4") { plain(:participant_conflicts.l) }
-      p { plain(:participant_conflicts_help.l) }
-      @conflicts.each do |conflict|
-        render(Conflict.new(project: @project, conflict:))
+    def render_reviews
+      ul(id: "participant_reviews", class: "mb-3") do
+        render_review(:collector_review_waiting, @review_count,
+                      project_collector_review_path(project_id: @project.id))
+        render_review(:collector_conflict_waiting, @conflict_count,
+                      project_collector_conflict_path(project_id: @project.id))
       end
     end
 
-    def render_suggestions
-      h4(class: "mt-4") { plain(:participant_suggestions.l) }
-      if @groups.empty?
-        p(id: "participant_suggestions_none") do
-          plain(:participant_suggestions_none.l)
+    def render_review(tag, count, path)
+      li do
+        plain(tag.l(count:))
+        whitespace
+        if count.positive?
+          Link(type: :get, name: :collector_review_link.l,
+               target: path)
         end
-        return
-      end
-
-      p { plain(:participant_suggestions_help.l) }
-      @groups.each_with_index do |group, idx|
-        render(Suggestion.new(project: @project, group:, index: idx))
       end
     end
   end

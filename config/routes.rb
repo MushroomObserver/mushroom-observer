@@ -729,17 +729,16 @@ MushroomObserver::Application.routes.draw do
                           controller: "projects/locations"
     resources :analytics, only: [:index],
                           controller: "projects/analytics"
-    # Everyone attached to the Project, and the collector text waiting
-    # to be confirmed as one of them.
     resources :participants, only: [:index],
-                             controller: "projects/participants" do
-      collection do
-        post :attach
-        post :distinguish
-        post :split
-        post :resolve
-      end
+                             controller: "projects/participants"
+    # Collector text waiting to be confirmed, one cluster at a time.
+    resource :collector_review, only: [:show, :create],
+                                controller: "projects/collector_reviews" do
+      post :split
     end
+    # Occurrences whose Observations disagree on the collector.
+    resource :collector_conflict, only: [:show, :create],
+                                  controller: "projects/collector_conflicts"
     resources :members, only: [:new, :create, :edit, :update, :index],
                         controller: "projects/members",
                         param: :candidate do

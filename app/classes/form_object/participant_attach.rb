@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Backs a suggestion's form on a Project's Participants tab: the
-# strings to attach, the suggested Participant, and the name for a new
-# one.
+# Backs a cluster's form on a Project's collector review: the strings
+# checked as one person, the suggested Participant, and the name for a
+# new one.
 class FormObject::ParticipantAttach < FormObject::Base
   attribute :texts, default: -> { [] }
   attribute :candidate, :string

@@ -2517,21 +2517,32 @@
   participant_log_conflicts: Not moved back
   participant_collected: Collected
   participant_identified: Identified
-  participant_suggestions: Collectors to Confirm
   participant_suggestions_none: Every collector on this Project's Observations is linked to a Participant.
-  participant_suggestions_help: The collector text below names no Participant yet. Each group is a guess at one person. Attaching records the text as a spelling of that Participant and rewrites the collector on the Observations listed to the standard form.
-  participant_suggestion_heading: "Suggested: [name] ([reason])"
-  participant_suggestion_unmatched: No match on this Project
+  participant_reason_known: a known spelling
+  collector_review_title: Collector Names to Review
+  collector_review_back: Back to Participants
+  collector_review_link: Review
+  collector_review_position: "[n] of [total]"
+  collector_review_help: Check the names that mean this person. An "@" or "(iNat)" marks an iNaturalist username. Unchecked names are kept apart from this person and come back in another group.
+  collector_review_no_candidate: No one on this Project matches these names yet. Check the names that mean one person and create a Participant for them.
+  collector_review_suggested: Suggested
+  collector_review_reason: "([reason])"
+  collector_review_inat: "iNat username: [handle]"
+  collector_review_participant_page: Participant page
+  collector_review_text: Name as written
+  collector_review_slips: Slip reads
+  collector_review_slip: "slip [n]"
+  collector_review_several: (several people, split below)
+  collector_review_new_name: Or a new Participant named
+  collector_review_create: Create a Participant from the checked names
+  collector_review_attach: "Add the checked names to [name]"
+  collector_review_waiting: "Collector names to review: [count] groups"
+  collector_conflict_waiting: "Occurrences that disagree on the collector: [count]"
+  collector_conflict_none: No Occurrences on this Project disagree on the collector.
   participant_reason_alias: a Project alias
   participant_reason_inat: iNat handle
   participant_reason_name: same name
   participant_reason_similar: similar surname
-  participant_suggestion_texts: Collector text
-  participant_observation_count: "Observations: [count]"
-  participant_new_name: Name for a new Participant
-  participant_attach_to: "Attach to [name] ([count] Observations)"
-  participant_create_and_attach: "Create Participant and Attach ([count] Observations)"
-  participant_not_same: "[one] is not [two]"
   participant_split_text: "People named in \"[text]\""
   participant_split_text_help: One name a line. Each becomes a collector of these Observations.
   participant_attach_nothing: Choose at least one collector text.
@@ -2539,7 +2550,6 @@
   participant_split_names_needed: Give at least two names to split into.
   participant_attached: "[count] Observations now name [name]."
   participant_spellings_kept: "These spellings belong to another Participant and were left with it: [texts]"
-  participant_distinguished: "[one] and [two] won't be suggested as the same person."
   participant_conflicts: Occurrences that disagree on the collector
   participant_conflicts_help: These Observations are one specimen, and sources of equal weight name different collectors. Keep one side, keep everyone named, or merge two Participants who are one person.
   participant_conflict_heading: Occurrence [id]
