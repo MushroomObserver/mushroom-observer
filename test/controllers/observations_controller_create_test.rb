@@ -278,6 +278,25 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     assert_equal(rolf.id, obs.collector_user_id)
   end
 
+  def test_create_resolves_a_participant_alias
+    slip = field_slips(:field_slip_no_obs)
+    andrew = participants(:karwowski_participant)
+    ProjectAlias.create!(project: slip.project, name: "AK", target: andrew)
+
+    login("mary")
+    post(:create,
+         params: { naming: { name: "", vote: { value: "" } },
+                   field_code: slip.code,
+                   observation: { place_name: locations.first.name,
+                                  collector: "AK",
+                                  notes: { Field_Slip_ID_By: "AK" } } })
+
+    obs = assigns(:observation)
+    assert_equal("Andrew Karwowski", obs.collector)
+    assert_equal([andrew], obs.participants.to_a)
+    assert_equal("Andrew Karwowski", obs.notes[:Field_Slip_ID_By])
+  end
+
   # A stale hidden location_id must not beat the typed alias. The
   # autocompleter clears it client-side, but the form still supports
   # non-JS submission, so the server has to win this on its own.

@@ -103,7 +103,7 @@ class FieldSlip
       # can no longer link the note to the person. Transcribe; MO
       # expands.
       def user_table
-        rows = alias_rows("User")
+        rows = alias_rows(%w[User Participant])
         return nil if rows.empty?
 
         "\"Collector\" and \"ID By\" are often initials. This project " \
@@ -112,8 +112,8 @@ class FieldSlip
           "WRITTEN -- the initials, not the expanded name."
       end
 
-      def alias_rows(target_type)
-        @context.aliases(target_type).first(MAX_ALIASES).map do |name, full|
+      def alias_rows(target_types)
+        @context.aliases(target_types).first(MAX_ALIASES).map do |name, full|
           "  #{name} = #{full}"
         end.join("\n")
       end

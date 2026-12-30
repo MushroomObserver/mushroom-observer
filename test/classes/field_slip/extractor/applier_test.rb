@@ -147,6 +147,20 @@ class FieldSlip::Extractor::ApplierTest < UnitTestCase
     assert_equal(rolf.id, @obs.collector_user_id)
   end
 
+  # An alias can name a Participant with no MO account: the collector is
+  # their name, and so is "ID By".
+  def test_participant_alias_resolves_collector_and_id_by
+    andrew = participants(:karwowski_participant)
+    ProjectAlias.create!(project: project_aliases(:one).project, name: "AK",
+                         target: andrew)
+
+    apply_fields({ "Collector" => "AK", "ID By" => "AK" })
+
+    assert_equal("Andrew Karwowski", @obs.collector)
+    assert_nil(@obs.collector_user_id)
+    assert_equal("Andrew Karwowski", @obs.notes[:Field_Slip_ID_By])
+  end
+
   def test_collector_left_as_text_when_no_alias_matches
     apply_fields({ "Collector" => "Some Stranger" })
 

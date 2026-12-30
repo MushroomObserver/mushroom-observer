@@ -408,10 +408,22 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     case collector
     when User
       { collector: collector.unique_text_name, collector_user_id: collector.id }
+    when Participant
+      { collector: collector.collector_text,
+        collector_user_id: collector.user_id }
     when String
       collector.blank? ? {} : { collector: collector }
     else
       {}
+    end
+  end
+
+  # The "ID By" note for a person: a textile user link for an account,
+  # the name of a Participant with none, nil for anything else.
+  def self.id_by_text(person)
+    case person
+    when User then person.textile_name
+    when Participant then person.user&.textile_name || person.name
     end
   end
 

@@ -25,6 +25,7 @@ export { default as UserProjectController } from "./user_project_controller";
 export { default as SpeciesListController } from "./species_list_controller";
 export { default as CladeController } from "./clade_controller";
 export { default as RegionController } from "./region_controller";
+export { default as ParticipantController } from "./participant_controller";
 
 // Mixins
 export { MultiValueMixin } from "./multi_value_mixin";

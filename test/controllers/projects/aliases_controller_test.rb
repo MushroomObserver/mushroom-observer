@@ -157,6 +157,33 @@ module Projects
                            ))
     end
 
+    def test_create_project_alias_for_a_participant
+      andrew = participants(:karwowski_participant)
+      post(:create, params: {
+             project_id: @project.id,
+             project_alias: { name: "AK", target_type: "Participant",
+                              participant_id: andrew.id,
+                              user_id: "", location_id: "" }
+           })
+
+      created = ProjectAlias.find_by(project: @project, name: "AK")
+      assert_not_nil(created, "Cannot find the new alias")
+      assert_equal(andrew, created.target)
+    end
+
+    # Every panel submits its id; the target type picks which one counts.
+    def test_create_uses_the_id_for_the_target_type
+      post(:create, params: {
+             project_id: @project.id,
+             project_alias: { name: "Walk 9", target_type: "Location",
+                              location_id: locations(:albion).id,
+                              user_id: users(:rolf).id, participant_id: "" }
+           })
+
+      created = ProjectAlias.find_by(project: @project, name: "Walk 9")
+      assert_equal(locations(:albion), created.target)
+    end
+
     def test_create_with_valid_user_login
       assert_difference("ProjectAlias.count") do
         post(:create, params: {

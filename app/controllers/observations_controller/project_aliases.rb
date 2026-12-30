@@ -38,17 +38,17 @@ module ObservationsController::ProjectAliases
     resolve_other_codes_note
   end
 
-  # "Id by" stores a textile user name, resolved through project aliases
-  # and then a unique-name lookup. Unmatched text is kept verbatim — the
-  # person who identified a collection is not always an MO user.
+  # "Id by" stores a textile user name (or a Participant's name), resolved
+  # through project aliases and then a unique-name lookup. Unmatched text
+  # is kept verbatim — the person who identified a collection is not
+  # always an MO user.
   def resolve_id_by_note
     typed = @observation.notes[:Field_Slip_ID_By].to_s.strip
     return if typed.blank?
 
-    user = alias_target(typed, User) || User.lookup_unique_text_name(typed)
-    return unless user.is_a?(User)
-
-    @observation.notes[:Field_Slip_ID_By] = user.textile_name
+    text = Observation.id_by_text(alias_person(typed) ||
+                                  User.lookup_unique_text_name(typed))
+    @observation.notes[:Field_Slip_ID_By] = text if text
   end
 
   # "Other Codes" becomes a link to iNaturalist when flagged as an iNat
@@ -88,12 +88,17 @@ module ObservationsController::ProjectAliases
   end
 
   def resolve_alias_collector
-    user = alias_target(params.dig(:observation, :collector), User)
-    return unless user
+    person = alias_person(params.dig(:observation, :collector))
+    return unless person
 
-    attrs = Observation.collector_attrs(user)
+    attrs = Observation.collector_attrs(person)
     @observation.collector = attrs[:collector]
     @observation.collector_user_id = attrs[:collector_user_id]
+  end
+
+  # A person alias names a User or a Participant.
+  def alias_person(typed)
+    alias_target(typed, User) || alias_target(typed, Participant)
   end
 
   # Aliases are unique per project, so more than one match means more than

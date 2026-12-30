@@ -126,12 +126,12 @@ class FieldSlip
       def note_value(key, value)
         return value unless key == ID_BY_KEY
 
-        user = resolved_user(value) || User.lookup_unique_text_name(value)
-        user.is_a?(User) ? user.textile_name : value
+        person = resolved_person(value) || User.lookup_unique_text_name(value)
+        Observation.id_by_text(person) || value
       end
 
       def assign_collector(value)
-        attrs = Observation.collector_attrs(resolved_user(value) || value)
+        attrs = Observation.collector_attrs(resolved_person(value) || value)
         @observation.collector = attrs[:collector]
         @observation.collector_user_id = attrs[:collector_user_id]
       end
@@ -234,8 +234,10 @@ class FieldSlip
         project_alias(value, "Location")&.target
       end
 
-      def resolved_user(value)
-        project_alias(value, "User")&.target
+      # A Project alias may name a User or a Participant.
+      def resolved_person(value)
+        project_alias(value, "User")&.target ||
+          project_alias(value, "Participant")&.target
       end
 
       # The slip's event project resolves aliases FIRST -- the
