@@ -29,6 +29,12 @@ class Project::CollectorReview
     index.to_i.clamp(0, [size - 1, 0].max)
   end
 
+  # The page, counted from 1, of the group holding the text.
+  def page_of(text)
+    index = groups.index { |group| group.texts.any? { |t, _| t == text } }
+    index && index + 1
+  end
+
   def entries(group)
     texts = group.texts.map(&:first)
     obs = observation_ids(texts)

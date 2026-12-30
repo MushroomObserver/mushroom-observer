@@ -103,6 +103,15 @@ module Projects
       assert_redirected_to(project_collector_review_path(
                              project_id: @project.id, n: "0"
                            ))
+      page = Project::CollectorReview.new(@project).
+             page_of("Andrew Karwowski Jr")
+      assert_not_nil(page, "The unchecked name should come back for review")
+      assert_includes(get_last_flash, :collector_review_kept_apart.l(
+                                        name: @andrew.name,
+                                        texts: :collector_review_page.l(
+                                          text: "Andrew Karwowski Jr", page:
+                                        )
+                                      ))
       assert_flash_success
       assert_equal("Andrew Karwowski", @obs[0].reload.collector)
       assert(ParticipantDistinction.pairs_among(

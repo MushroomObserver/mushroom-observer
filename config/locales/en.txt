@@ -2538,6 +2538,8 @@
   collector_review_create: Create a Participant from the checked names
   collector_review_attach: "Add the checked names to [name]"
   collector_review_waiting: "Collector names to review: [count] groups"
+  collector_review_kept_apart: "Kept apart from [name], for review in another group: [texts]."
+  collector_review_page: "[text] (page [page])"
   collector_conflict_waiting: "Occurrences that disagree on the collector: [count]"
   collector_conflict_none: No Occurrences on this Project disagree on the collector.
   participant_reason_alias: a Project alias

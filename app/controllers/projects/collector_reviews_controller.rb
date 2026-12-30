@@ -24,10 +24,8 @@ module Projects
       return redirect_with_error(:participant_attach_nothing) if texts.empty?
       return redirect_with_error(:participant_attach_no_one) unless participant
 
-      confirmation = Project::ParticipantConfirmation.new(@project)
-      confirmation.attach!(texts, participant)
-      keep_apart(Array(form[:all]) - texts, participant)
-      flash_confirmed(confirmation, participant.name)
+      attach(texts, participant)
+      keep_apart(Array(form[:all]).compact_blank - texts, participant)
       redirect_to_review
     end
 
@@ -54,10 +52,17 @@ module Projects
       Project::ParticipantConfirmation.candidate(form[:candidate])
     end
 
+    def attach(texts, participant)
+      confirmation = Project::ParticipantConfirmation.new(@project)
+      confirmation.attach!(texts, participant)
+      flash_confirmed(confirmation, participant.name)
+    end
+
     def keep_apart(texts, participant)
-      texts.compact_blank.each do |text|
+      texts.each do |text|
         ParticipantDistinction.mark!(text, participant.name, user: @user)
       end
+      flash_kept_apart(texts, participant.name)
     end
 
     def split_text(text, names)
@@ -66,6 +71,21 @@ module Projects
       confirmation.split!(text, participants)
       flash_confirmed(confirmation, participants.map(&:name).join(", "))
       redirect_to_review
+    end
+
+    # Says where each unchecked string went, so none seems lost.
+    def flash_kept_apart(texts, name)
+      return if texts.empty?
+
+      review = Project::CollectorReview.new(@project)
+      places = texts.map do |text|
+        page = review.page_of(text)
+        text = ERB::Util.html_escape(text)
+        page ? :collector_review_page.l(text:, page:) : text
+      end
+      flash_notice(:collector_review_kept_apart.l(
+                     name: ERB::Util.html_escape(name), texts: places.join(", ")
+                   ))
     end
 
     def flash_confirmed(confirmation, name)
