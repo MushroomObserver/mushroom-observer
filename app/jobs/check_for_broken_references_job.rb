@@ -68,7 +68,8 @@ class CheckForBrokenReferencesJob < ApplicationJob
       model.reflect_on_all_associations(:belongs_to).each do |reflection|
         next if typed_polymorphic_view?(reflection, poly_fks)
 
-        reflections["#{model.name}.#{reflection.name}"] = :need
+        key = "#{model.name}.#{reflection.name}"
+        reflections[key] = :need unless Checks::UNCHECKED.include?(key)
       end
     end
     reflections
