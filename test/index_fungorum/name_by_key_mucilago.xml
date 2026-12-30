@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<NewDataSet>
+  <IndexFungorum>
+    <NAME_x0020_OF_x0020_FUNGUS>Mucilago</NAME_x0020_OF_x0020_FUNGUS>
+    <AUTHORS>P. Micheli ex F.H. Wigg.</AUTHORS>
+    <INFRASPECIFIC_x0020_RANK>gen.</INFRASPECIFIC_x0020_RANK>
+    <TYPIFICATION_x0020_DETAILS>Type not indicated</TYPIFICATION_x0020_DETAILS>
+    <PAGE>112</PAGE>
+    <YEAR_x0020_OF_x0020_PUBLICATION>1780</YEAR_x0020_OF_x0020_PUBLICATION>
+    <EDITORIAL_x0020_COMMENT>This generic name in not considered to apply to an organism within the fungal clade; rejected against &lt;i&gt;Didymium&lt;/i&gt; Schrad. 1797</EDITORIAL_x0020_COMMENT>
+    <NOMENCLATURAL_x0020_COMMENT>Nom. rej., but see Arts 14.6, Ex. 5 and 14.7</NOMENCLATURAL_x0020_COMMENT>
+    <NOTES>Report of the General Committee 2024</NOTES>
+    <CORRECTION>https://archive.org/stream/primitiaeflorae00webegoog#page/n120/mode/1up</CORRECTION>
+    <LITERATURE_x0020_LINK>1711</LITERATURE_x0020_LINK>
+    <STS_x0020_FLAG>g</STS_x0020_FLAG>
+    <RECORD_x0020_NUMBER>848134</RECORD_x0020_NUMBER>
+    <BASIONYM_x0020_RECORD_x0020_NUMBER>848134</BASIONYM_x0020_RECORD_x0020_NUMBER>
+    <PROTONYM_x0020_RECORD_x0020_NUMBER>848134</PROTONYM_x0020_RECORD_x0020_NUMBER>
+    <NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>848134</NAME_x0020_OF_x0020_FUNGUS_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME>Didymium</CURRENT_x0020_NAME>
+    <CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>12074</CURRENT_x0020_NAME_x0020_RECORD_x0020_NUMBER>
+    <CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>12074</CURRENT_x0020_NAME_x0020_FUNDIC_x0020_RECORD_x0020_NUMBER>
+    <UpdatedBy />
+    <AddedBy />
+    <UpdatedDate>2026-09-22T14:08:16.587+01:00</UpdatedDate>
+    <AddedDate>2024-03-19T22:03:01.41+00:00</AddedDate>
+    <UUID>2e154ab5-800b-4fba-bea6-98847fff4000</UUID>
+    <NAME_x0020_STATUS>Legitimate</NAME_x0020_STATUS>
+    <pubLink>1711</pubLink>
+    <pubType />
+    <pubOriginalTitle>Primitiae Florae Holsaticae</pubOriginalTitle>
+    <pubTransTitle />
+    <pubEdition />
+    <pubPlaceOfPublication>Kiliae</pubPlaceOfPublication>
+    <pubISBN />
+    <pubISSN />
+    <pubTransSupTitle />
+    <pubTransOther />
+    <pubPublishers />
+    <pubEditors />
+    <pubNotes />
+    <pubAcceptedTitle>Prim. Fl. Holsat.</pubAcceptedTitle>
+    <pubIMIAbbr>Prim. fl. holsat.</pubIMIAbbr>
+    <pubIMIAbbrLoc>Kiliae</pubIMIAbbrLoc>
+    <pubIMIAbbrSts>OK</pubIMIAbbrSts>
+    <pubAddBy />
+    <pubUpdateBy />
+    <pubUpdateDate>2000-03-21T00:00:00+00:00</pubUpdateDate>
+    <UpdatedBy1 />
+    <AddedBy1 />
+  </IndexFungorum>
+</NewDataSet>

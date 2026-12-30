@@ -349,6 +349,18 @@ class Name::NotifyTest < UnitTestCase
     end
   end
 
+  def test_notify_webmaster_leaves_it_to_completion
+    MO.complete_names = true
+    name = Name.new(text_name: "Testname completed", user: rolf,
+                    display_name: "**__Testname completed__**")
+
+    assert_no_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      name.notify_webmaster
+    end
+  ensure
+    MO.complete_names = false
+  end
+
   def test_notify_webmaster_skip_notify
     # Test that skip_notify prevents notify_webmaster
     name = Name.new(
@@ -361,5 +373,26 @@ class Name::NotifyTest < UnitTestCase
     assert_no_enqueued_jobs do
       name.notify_webmaster
     end
+  end
+
+  def test_notify_webmaster_shows_citation_link
+    url = "https://www.biodiversitylibrary.org/page/4335134"
+    linked = Name.new(text_name: "Testname linked", user: rolf,
+                      display_name: "**__Testname linked__**",
+                      citation: "\"Syst. Mycol. 2: 25\":#{url} (1822)")
+    unlinked = Name.new(text_name: "Testname unlinked", user: rolf,
+                        display_name: "**__Testname unlinked__**",
+                        citation: "Syst. Mycol. 2: 25 (1822)")
+
+    perform_enqueued_jobs do
+      linked.notify_webmaster
+      unlinked.notify_webmaster
+    end
+    linked_mail, unlinked_mail = ActionMailer::Base.deliveries.last(2)
+
+    assert_includes(linked_mail.body.to_s, "citation link : #{url}",
+                    "The email should show the citation's link")
+    assert_includes(unlinked_mail.body.to_s, "citation link : none",
+                    "The email should say the citation has no link")
   end
 end
