@@ -168,6 +168,11 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # the collector (the collector is written on the physical slip). See
   # build_observation and default_collector_to_creator.
   attr_accessor :skip_collector_default
+  # Where a collector being saved came from, for the collected
+  # Participant link (an ObservationParticipant source); :entered if unset.
+  attr_accessor :collector_source
+  # Set while ParticipantSync rebuilds the collector from the links.
+  attr_accessor :syncing_participants
 
   include Scopes
 
@@ -260,6 +265,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   before_save :reconcile_collector_user
   before_save :ensure_thumb_image_present
   before_create :default_collector_to_creator
+  after_save :sync_collected_participants
 
   # rubocop:enable Rails/ActiveRecordCallbacksOrder
   after_update :notify_users_after_change
@@ -1817,6 +1823,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
 
     self.collector = user&.unique_text_name
     self.collector_user_id = user_id
+    self.collector_source ||= :owner_default
   end
 
   # When the collector string changes, re-resolve it through the shared
@@ -1827,6 +1834,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # string to the linked user's unique_text_name. An unchanged collector
   # (e.g. a view-stats save) is left untouched.
   def reconcile_collector_user
+    return if syncing_participants
     return unless will_save_change_to_attribute?(:collector) ||
                   will_save_change_to_attribute?(:collector_user_id)
 
@@ -1834,5 +1842,14 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
                                                        existing: collector_user)
     self.collector = resolved[:collector]
     self.collector_user_id = resolved[:collector_user_id]
+  end
+
+  def sync_collected_participants
+    return if syncing_participants
+    return unless saved_change_to_collector? ||
+                  saved_change_to_collector_user_id?
+
+    Observation::ParticipantSync.new(self).
+      from_collector(collector_source || :entered)
   end
 end

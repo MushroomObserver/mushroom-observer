@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+# Keeps an Observation's collected Participants and its collector text
+# in step, in both directions:
+#
+# * When the collector text or linked User changes on save, the
+#   collected links follow: a linked User means that User's
+#   Participant, a text matching a Participant's spelling, name or iNat
+#   handle means that Participant, and any other text stays text with
+#   no link until someone confirms who it is.
+# * When the links are set directly (`assign!`), the collector text and
+#   linked User are rebuilt from them.
+class Observation::ParticipantSync
+  JOINER = ", "
+
+  def initialize(observation)
+    @observation = observation
+  end
+
+  def from_collector(source)
+    replace_links(participants_for_collector, source)
+  end
+
+  def assign!(participants, source: :entered)
+    participants = participants.compact.map(&:current).uniq
+    Observation.transaction do
+      replace_links(participants, source)
+      @observation.syncing_participants = true
+      @observation.update!(collector_attributes(participants))
+    ensure
+      @observation.syncing_participants = false
+    end
+  end
+
+  private
+
+  def participants_for_collector
+    if @observation.collector_user
+      [Participant.for_user(@observation.collector_user)]
+    else
+      [Participant.matching(@observation.collector)].compact
+    end
+  end
+
+  def replace_links(participants, source)
+    links = collected_links
+    links.reject { |link| participants.include?(link.participant) }.
+      each(&:destroy!)
+    participants.each do |participant|
+      link = links.find { |l| l.participant_id == participant.id }
+      if link
+        link.update!(source:) if link.source != source.to_s
+      else
+        @observation.observation_participants.create!(
+          participant:, role: :collected, source:
+        )
+      end
+    end
+  end
+
+  def collected_links
+    ObservationParticipant.collected.includes(:participant).
+      where(observation_id: @observation.id).to_a
+  end
+
+  def collector_attributes(participants)
+    user = participants.one? ? participants.first.user : nil
+    text = participants.map(&:collector_text).join(JOINER).presence
+    { collector: text, collector_user_id: user&.id }
+  end
+end

@@ -301,6 +301,16 @@ class Inat
       self[:user][:login]
     end
 
+    # Whether `collector` came from an iNat collector field or, lacking
+    # one, the iNat login (an ObservationParticipant source).
+    def collector_source
+      if INAT_COLLECTOR_FIELDS.any? { |name| inat_obs_field(name).present? }
+        :inat_field
+      else
+        :inat_login
+      end
+    end
+
     def dqa
       case self[:quality_grade]
       when "research"

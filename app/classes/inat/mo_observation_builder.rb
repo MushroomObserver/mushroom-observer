@@ -104,7 +104,8 @@ class Inat
     # otherwise store the iNat name as free text. See PR #4452 / Joe.
     def collector_attrs
       Observation.resolve_collector(inat_obs.collector, owner: user,
-                                                        match_inat: true)
+                                                        match_inat: true).
+        merge(collector_source: inat_obs.collector_source)
     end
 
     # The MO name for the iNat Observation Taxon, creating it if needed.

@@ -38,6 +38,18 @@ class InatMoObservationBuilderTest < UnitTestCase
     end
   end
 
+  def test_collector_attrs_carry_the_collector_source
+    fake = Struct.new(:collector, :collector_source, :user, :license_code).
+           new("Svetlana McCoy-Rusanova", :inat_field, nil, "cc-by")
+    builder = Inat::MoObservationBuilder.new(
+      inat_obs: fake, user: users(:rolf), external_site: :stub
+    )
+
+    assert_equal({ collector: "Svetlana McCoy-Rusanova",
+                   collector_user_id: nil, collector_source: :inat_field },
+                 builder.send(:collector_attrs))
+  end
+
   # DNA evidence is the strongest signal: max vote regardless of grade or
   # whether there's a provisional name.
   def test_naming_vote_sequence_wins
