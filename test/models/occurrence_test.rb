@@ -28,6 +28,20 @@ class OccurrenceTest < UnitTestCase
     assert_shared_consensus(occ)
   end
 
+  def test_recalculate_consensus_mails_owners_by_default
+    occ = consensus_mail_setup
+    occ.recalculate_consensus!
+    assert_shared_consensus(occ)
+    assert_operator(enqueued_mail_count, :>, 0)
+  end
+
+  def test_recalculate_consensus_without_email_only_logs
+    occ = consensus_mail_setup
+    occ.recalculate_consensus!(email: false)
+    assert_shared_consensus(occ)
+    assert_equal(0, enqueued_mail_count)
+  end
+
   def test_create_occurrence
     occ = create_occurrence(@obs1, @obs2)
     assert(occ.persisted?)
@@ -1381,6 +1395,23 @@ class OccurrenceTest < UnitTestCase
 
   def set_notes(obs, **notes)
     obs.update!(notes: notes)
+  end
+
+  # An Occurrence whose members disagree, owned by Users who want
+  # consensus-change mail.
+  def consensus_mail_setup
+    [@obs1, @obs2].each do |obs|
+      obs.user.update!(email_observations_consensus: true)
+    end
+    occ = create_occurrence(@obs1, @obs2)
+    clear_enqueued_jobs
+    occ
+  end
+
+  def enqueued_mail_count
+    enqueued_jobs.count do |job|
+      job["job_class"] == "ActionMailer::MailDeliveryJob"
+    end
   end
 
   def create_occurrence(primary_obs, *other_obs)

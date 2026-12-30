@@ -5,7 +5,8 @@
 # show different Names. Observations that joined an Occurrence without
 # a recalculation kept the consensus of their Namings alone. Safe to
 # re-run: a recalculation only applies the consensus the shared
-# Namings already give, and an Occurrence that agrees is skipped.
+# Namings already give, and an Occurrence that agrees is skipped. Each
+# change is logged on the Observation; no consensus-change mail is sent.
 #
 #   bin/rails runner script/recalculate_occurrence_consensus.rb
 #   bin/rails runner script/recalculate_occurrence_consensus.rb --apply
@@ -51,7 +52,7 @@ class OccurrenceConsensusRepairer
   def repair(occurrence)
     before = names_by_observation(occurrence)
     Occurrence.transaction do
-      occurrence.recalculate_consensus!
+      occurrence.recalculate_consensus!(email: false)
       report(occurrence, before, names_by_observation(occurrence))
       raise(ActiveRecord::Rollback) unless @apply
     end

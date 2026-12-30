@@ -56,14 +56,14 @@ class Occurrence < AbstractModel
   # Recalculate shared consensus across all observations. Every change
   # to an Occurrence's membership needs this: the Observations share
   # their Namings, so each must show the consensus of all of them.
-  def recalculate_consensus!(user = nil)
+  def recalculate_consensus!(user = nil, email: true)
     # Callers often loaded the members before changing them; the
     # calculation reaches this association through the inverse.
     observations.reset
     obs = observations.naming_includes.first
     return unless obs
 
-    Observation::NamingConsensus.new(obs).calc_consensus(user)
+    Observation::NamingConsensus.new(obs).calc_consensus(user, email:)
   end
 
   # Per-key merge of the member observations' notes, for display on the
