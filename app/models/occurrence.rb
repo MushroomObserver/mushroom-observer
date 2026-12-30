@@ -53,8 +53,13 @@ class Occurrence < AbstractModel
   validate :primary_observation_must_belong_to_occurrence, on: :update
   validate :observation_count_within_limits, on: :update
 
-  # Recalculate shared consensus across all observations.
+  # Recalculate shared consensus across all observations. Every change
+  # to an Occurrence's membership needs this: the Observations share
+  # their Namings, so each must show the consensus of all of them.
   def recalculate_consensus!(user = nil)
+    # Callers often loaded the members before changing them; the
+    # calculation reaches this association through the inverse.
+    observations.reset
     obs = observations.naming_includes.first
     return unless obs
 
@@ -178,11 +183,13 @@ class Occurrence < AbstractModel
     check_max_observations!(selected_obs)
 
     occurrences = selected_obs.filter_map(&:occurrence).uniq
-    if occurrences.any?
-      merge_into_manual(occurrences, primary_obs, selected_obs, user)
-    else
-      build_new(primary_obs, selected_obs, user)
-    end
+    occ = if occurrences.any?
+            merge_into_manual(occurrences, primary_obs, selected_obs, user)
+          else
+            build_new(primary_obs, selected_obs, user)
+          end
+    occ.recalculate_consensus!(user)
+    occ
   end
 
   # Reject if observations belong to more than one existing occurrence.
@@ -211,6 +218,7 @@ class Occurrence < AbstractModel
       keeper.recompute_has_specimen!
     end
     log_observation_added(merged_obs, user)
+    keeper.recalculate_consensus!(user)
     keeper
   end
 

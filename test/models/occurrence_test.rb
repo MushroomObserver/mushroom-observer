@@ -16,6 +16,18 @@ class OccurrenceTest < UnitTestCase
     end
   end
 
+  def test_create_manual_shares_the_consensus
+    assert_not_equal(@obs1.name_id, @obs2.name_id)
+    occ = Occurrence.create_manual(@obs1, [@obs1, @obs2], rolf)
+    assert_shared_consensus(occ)
+  end
+
+  def test_create_manual_into_an_existing_occurrence_shares_the_consensus
+    occ = create_occurrence(@obs1, @obs3)
+    Occurrence.create_manual(@obs1, [@obs1, @obs2], rolf)
+    assert_shared_consensus(occ)
+  end
+
   def test_create_occurrence
     occ = create_occurrence(@obs1, @obs2)
     assert(occ.persisted?)
@@ -276,6 +288,7 @@ class OccurrenceTest < UnitTestCase
     assert_equal(occ_a, result)
     assert_equal(4, result.observations.count)
     assert(Occurrence.where(id: occ_b.id).none?)
+    assert_shared_consensus(result)
   end
 
   # -- check_field_slip_conflicts! tests --

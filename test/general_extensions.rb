@@ -207,6 +207,13 @@ module GeneralExtensions
     assert_not(value.blank?, msg)
   end
 
+  # Assert every Observation in the Occurrence shows the same consensus.
+  def assert_shared_consensus(occurrence)
+    names = occurrence.reload.observations.to_h { |obs| [obs.id, obs.name_id] }
+    assert_equal(1, names.values.uniq.size,
+                 "Occurrence #{occurrence.id} Observations disagree: #{names}")
+  end
+
   # Compare two Date/Time/DateTime/TimeWithZone instances.
   def assert_dates_equal(expect, actual, msg = nil)
     expect = expect.strftime("%Y%m%d")

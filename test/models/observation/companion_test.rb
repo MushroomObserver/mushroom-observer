@@ -53,6 +53,7 @@ class Observation::CompanionTest < UnitTestCase
     assert_equal(occurrence.id, companion.occurrence_id)
     assert_equal(companion.id, occurrence.reload.primary_observation_id)
     assert_equal(3, occurrence.observations.count)
+    assert_shared_consensus(occurrence)
   end
 
   def test_existing_finds_an_editable_non_reflection_member

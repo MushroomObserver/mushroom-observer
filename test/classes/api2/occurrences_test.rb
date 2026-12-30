@@ -87,6 +87,7 @@ class API2::OccurrencesTest < UnitTestCase
     assert_api_pass(params)
     @occ.reload
     assert_includes(@occ.observation_ids, obs3.id)
+    assert_shared_consensus(@occ)
   end
 
   def test_patching_occurrence_remove_observation
@@ -206,6 +207,7 @@ class API2::OccurrencesTest < UnitTestCase
     assert_includes(@occ.observation_ids, @obs4.id)
     assert_not(Occurrence.exists?(occ2.id),
                "Merged occurrence should be destroyed")
+    assert_shared_consensus(@occ)
   end
 
   def test_patch_add_observation_no_merge
@@ -231,6 +233,16 @@ class API2::OccurrencesTest < UnitTestCase
     assert_api_pass(params)
     assert_nil(Occurrence.find_by(id: @occ.id),
                "Should destroy when < 2 obs remain")
+  end
+
+  def test_patch_remove_recalculates_both_sides
+    @obs3.update!(occurrence: @occ)
+    @occ.recalculate_consensus!(rolf)
+    params = params_patch(id: @occ.id, remove_observation: @obs3.id)
+    assert_api_pass(params)
+    assert_shared_consensus(@occ)
+    assert_not_equal(@obs1.reload.name_id, @obs3.reload.name_id)
+    assert_names_equal(names(:coprinus_comatus), @obs3.name)
   end
 
   # == Coverage: PATCH set_primary ==
