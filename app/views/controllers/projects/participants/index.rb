@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 module Views::Controllers::Projects::Participants
-  # A Project's Participants tab: everyone attached to the Project, then
-  # the collector strings on its Observations grouped into suggestions
-  # to confirm.
+  # A Project's Participants tab: everyone attached to the Project, the
+  # Occurrences whose Observations disagree on the collector, then the
+  # collector strings on its Observations grouped into suggestions to
+  # confirm.
   class Index < Views::FullPageBase
     prop :project, ::Project
     prop :rows, _Array(::Project::ParticipantRoster::Row)
     prop :groups, _Array(::Project::ParticipantSuggestions::Group)
+    prop :conflicts, _Array(::Project::CollectorConflicts::Conflict),
+         default: -> { [] }
     prop :user, _Nilable(::User), default: nil
 
     def view_template
@@ -17,11 +20,22 @@ module Views::Controllers::Projects::Participants
 
       ContentPadded do
         render(People.new(project: @project, rows: @rows))
+        render_conflicts
         render_suggestions
       end
     end
 
     private
+
+    def render_conflicts
+      return if @conflicts.empty?
+
+      h4(class: "mt-4") { plain(:participant_conflicts.l) }
+      p { plain(:participant_conflicts_help.l) }
+      @conflicts.each do |conflict|
+        render(Conflict.new(project: @project, conflict:))
+      end
+    end
 
     def render_suggestions
       h4(class: "mt-4") { plain(:participant_suggestions.l) }

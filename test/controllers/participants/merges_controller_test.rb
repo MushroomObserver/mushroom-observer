@@ -21,6 +21,13 @@ module Participants
       assert_select("textarea[name='merge[note]']")
     end
 
+    def test_new_prefills_the_target
+      login
+      get(:new, params: { participant_id: @dup.id, into: @andrew.id })
+
+      assert_select("input[name='merge[into]'][value='#{@andrew.id}']")
+    end
+
     def test_merge_by_spelling
       login
       post(:create, params: { participant_id: @dup.id,

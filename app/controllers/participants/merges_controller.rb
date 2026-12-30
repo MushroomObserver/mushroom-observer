@@ -47,7 +47,7 @@ class Participants::MergesController < ApplicationController
 
   def render_new_view(status: :ok, **render_opts)
     render(Views::Controllers::Participants::Merges::New.new(
-             participant: @participant
+             participant: @participant, into: params.permit(:into)[:into]
            ), status: status, **render_opts)
   end
 end

@@ -2540,6 +2540,19 @@
   participant_attached: "[count] Observations now name [name]."
   participant_spellings_kept: "These spellings belong to another Participant and were left with it: [texts]"
   participant_distinguished: "[one] and [two] won't be suggested as the same person."
+  participant_conflicts: Occurrences that disagree on the collector
+  participant_conflicts_help: These Observations are one specimen, and sources of equal weight name different collectors. Keep one side, keep everyone named, or merge two Participants who are one person.
+  participant_conflict_heading: Occurrence [id]
+  participant_conflict_source: Source
+  participant_conflict_keep: Keep this
+  participant_conflict_keep_all: Keep everyone named
+  participant_conflict_same: Same person?
+  participant_conflict_resolved: The collectors now agree.
+  participant_conflict_gone: That Occurrence no longer has a collector conflict.
+  participant_source_entered: Slip or typed
+  participant_source_inat_field: iNat collector field
+  participant_source_inat_login: iNat login
+  participant_source_owner_default: Owner, by default
   glossary_term_index_title: Glossary of Mycology Terms
   glossary_term_index_documentation: Documentation and Guidelines
 

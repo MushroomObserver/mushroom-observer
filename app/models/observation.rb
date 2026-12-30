@@ -287,6 +287,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   after_destroy :destroy_dependents
   after_destroy :cleanup_occurrence
   after_save :sync_collected_participants
+  after_save :apply_occurrence_collector_rules
   after_commit :flush_observation_change_emails, on: [:create, :update]
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
@@ -1892,5 +1893,14 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
 
     Observation::ParticipantSync.new(self).
       from_collector(collector_source || :entered)
+  end
+
+  def apply_occurrence_collector_rules
+    return if syncing_participants || occurrence_id.nil?
+    return unless saved_change_to_occurrence_id? ||
+                  saved_change_to_collector? ||
+                  saved_change_to_collector_user_id?
+
+    Occurrence::CollectorRules.new(occurrence).apply!
   end
 end

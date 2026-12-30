@@ -737,6 +737,7 @@ MushroomObserver::Application.routes.draw do
         post :attach
         post :distinguish
         post :split
+        post :resolve
       end
     end
     resources :members, only: [:new, :create, :edit, :update, :index],

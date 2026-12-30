@@ -14,8 +14,21 @@ module Projects
       render(Views::Controllers::Projects::Participants::Index.new(
                project: @project, rows: roster.rows,
                groups: Project::ParticipantSuggestions.new(roster).groups,
+               conflicts: Project::CollectorConflicts.new(@project).list,
                user: @user
              ))
+    end
+
+    # Settles an Occurrence whose members disagree on the collector:
+    # keep one member's Participants, or everyone named, for all.
+    def resolve
+      form = params.fetch(:resolve, {}).permit(:occurrence_id, :keep)
+      rules = conflict_rules(form[:occurrence_id])
+      return redirect_with_error(:participant_conflict_gone) unless rules
+
+      rules.resolve!(kept_participants(rules, form[:keep]))
+      flash_notice(:participant_conflict_resolved.t)
+      redirect_to_tab
     end
 
     def attach
@@ -63,6 +76,24 @@ module Projects
 
       flash_error(:permission_denied.t)
       redirect_to(project_path(@project.id))
+    end
+
+    def conflict_rules(occurrence_id)
+      project_obs = ProjectObservation.where(project_id: @project.id).
+                    select(:observation_id)
+      occurrence = Occurrence.joins(:observations).
+                   where(observations: { id: project_obs }).
+                   find_by(id: occurrence_id.to_i)
+      return unless occurrence
+
+      rules = Occurrence::CollectorRules.new(occurrence)
+      rules if rules.conflicts.any?
+    end
+
+    def kept_participants(rules, keep)
+      tied = rules.conflicts
+      chosen = tied.find { |member| member.observation.id == keep.to_i }
+      (chosen ? [chosen] : tied).flat_map(&:links).map(&:participant).uniq
     end
 
     def attach_target(form)
