@@ -29,6 +29,18 @@ module Tab::User
       assert_equal("Your observations", tab.title)
     end
 
+    def test_collected_by
+      tab = Tab::User::CollectedBy.new(user: @user)
+
+      assert_equal(:show_user_collected_by.t(name: @user.text_name),
+                   tab.title)
+      assert_equal(routes.observations_path(collected_by: @user.id), tab.path)
+      assert_equal(:app_collected_by_you.t,
+                   Tab::User::CollectedBy.new(user: @user,
+                                              text: :app_collected_by_you.t).
+                   title)
+    end
+
     def test_profile
       tab = Tab::User::Profile.new(user: @user)
 
@@ -112,7 +124,7 @@ module Tab::User
       ).to_a
 
       assert_equal(
-        [Tab::User::Observations,
+        [Tab::User::Observations, Tab::User::CollectedBy,
          Tab::User::CommentsFor,
          Tab::Account::ShowNotifications,
          Tab::Account::EditProfile,
@@ -129,7 +141,8 @@ module Tab::User
       ).to_a
 
       assert_equal(
-        [Tab::User::Observations, Tab::User::CommentsFor],
+        [Tab::User::Observations, Tab::User::CollectedBy,
+         Tab::User::CommentsFor],
         tabs.map(&:class)
       )
     end
@@ -151,7 +164,7 @@ module Tab::User
       ).to_a
 
       assert_equal(
-        [Tab::User::Observations,
+        [Tab::User::Observations, Tab::User::CollectedBy,
          Tab::User::CommentsFor,
          Tab::User::AdminChangeBonuses,
          Tab::User::AdminDestroy],

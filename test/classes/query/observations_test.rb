@@ -327,6 +327,19 @@ class Query::ObservationsTest < UnitTestCase
                  within_locations: locations(:california))
   end
 
+  def test_observation_participants_and_collected_by
+    andrew = participants(:karwowski_participant)
+    obs = observations(:minimal_unknown_obs)
+    obs.update!(collector: "A. Karwowski")
+    mine = observations(:detailed_unknown_obs)
+    mine.update!(collector: mary.login)
+
+    assert_query([obs], :Observation, participants: andrew)
+    assert_query([obs], :Observation, participants: andrew.name)
+    assert_query([mine], :Observation, collected_by: mary)
+    assert_query([], :Observation, collected_by: dick)
+  end
+
   def test_observation_projects
     assert_query([],
                  :Observation, projects: projects(:empty_project))

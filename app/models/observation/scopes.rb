@@ -735,6 +735,19 @@ module Observation::Scopes # rubocop:disable Metrics/ModuleLength
 
     # For activerecord subqueries, no need to pre-map the primary key (id)
     # but Lookup has to return something. Ids are cheapest.
+    # Observations linking any of these Participants, in any role.
+    scope :participants, lambda { |participants|
+      ids = Lookup::Participants.new(participants).ids
+      where(id: ObservationParticipant.where(participant_id: ids).
+                select(:observation_id))
+    }
+    # Observations whose collected Participant is linked to one of
+    # these Users' accounts.
+    scope :collected_by, lambda { |users|
+      ids = Lookup::Users.new(users).ids
+      where(id: ObservationParticipant.collected.joins(:participant).
+                where(participants: { user_id: ids }).select(:observation_id))
+    }
     scope :herbaria, lambda { |herbaria|
       h_ids = Lookup::Herbaria.new(herbaria).ids
       joins(observation_herbarium_records: :herbarium_record).

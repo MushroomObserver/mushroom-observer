@@ -16,6 +16,7 @@ class Tab::Sidebar::ObservationsActions < Tab::Collection
 
     base + [Tab::Sidebar::Observations::New.new,
             Tab::Sidebar::Observations::Yours.new(user: @user),
+            Tab::Sidebar::Observations::CollectedByYou.new(user: @user),
             Tab::Sidebar::Observations::Identify.new]
   end
 end

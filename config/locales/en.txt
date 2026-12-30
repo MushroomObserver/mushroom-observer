@@ -298,6 +298,9 @@
   news: news
   notification: notification
   notifications: notifications
+  participant: participant
+  participants: participants
+  spellings: spellings
   label: label
   mo_id: MO ID
   # generic object
@@ -1231,6 +1234,7 @@
   app_mobile: Get Mobile App
   app_qrcode: Enter Field Slip Code
   app_your_observations: Your Observations
+  app_collected_by_you: Collected by You
   app_your_lists: Your Lists
   app_your_interests: Your Interests
   app_your_projects: Your Projects
@@ -2261,6 +2265,7 @@
   show_user_about: About [user]
   show_user_title: Contribution Summary for [user]
   show_user_observations_by: Observations by [name]
+  show_user_collected_by: Collected by [name]
   show_user_your_observations: Your Observations
   show_user_comments_for: Comments for [name]
   show_user_comments_for_you: Comments for You
@@ -2431,6 +2436,52 @@
 
   # glossary_term#index
   glossary_term_index: Glossary
+
+  # Participants: the people who collect and identify Observations.
+  participant_index: Participants
+  participant_index_hidden: Hidden Participants
+  create_participant: "[:create_object(type=:participant)]"
+  edit_participant: "[:edit_object(type=:participant)]"
+  destroy_participant: "[:destroy_object(type=:participant)]"
+  hide_participant: Hide Participant
+  unhide_participant: Unhide Participant
+  hide_participant_title: Hide [name]
+  unhide_participant_title: Unhide [name]
+  hide_participant_help: A hidden Participant drops out of autocomplete and can't be newly attached as a collector. Observations already naming them keep the link. Say why in the note; it goes in the change log.
+  unhide_participant_help: Unhiding brings the Participant back to autocomplete and the collector field. Say why in the note; it goes in the change log.
+  participant_name: Name
+  participant_account: MO Account
+  participant_account_help: The login of this person's MO account, if they have one.
+  participant_inat_handle: iNat Handle
+  participant_inat_handle_help: This person's iNaturalist login, if known and they have no MO account. With an account, the handle comes from it.
+  participant_spellings: Spellings
+  participant_spellings_help: Ways this person's name has been written, one a line. A collector written this way links to this Participant.
+  participant_merged_into: Merged into
+  participant_is_hidden: This Participant is hidden.
+  participant_role_collected_count: "Observations collected: [count]"
+  participant_role_identified_count: "Observations identified: [count]"
+  participant_change_log: Change Log
+  participant_change_log_empty: No changes recorded.
+  participant_log_event: Change
+  participant_log_details: Details
+  participant_log_note: Note
+  participant_visibility_note_required: Please give a note saying why.
+  participant_hidden: "[name] is now hidden."
+  participant_unhidden: "[name] is no longer hidden."
+  participant_event_create: Created
+  participant_event_update: Edited
+  participant_event_destroy: Deleted
+  participant_event_hide: Hidden
+  participant_event_unhide: Unhidden
+  participant_event_merge: Merged
+  participant_event_unmerge: Merge undone
+  participant_event_split: Split
+  participant_event_spelling_create: Spelling added
+  participant_event_spelling_update: Spelling changed
+  participant_event_spelling_destroy: Spelling removed
+  participant_event_link_create: Observation linked
+  participant_event_link_update: Observation link changed
+  participant_event_link_destroy: Observation unlinked
   glossary_term_index_title: Glossary of Mycology Terms
   glossary_term_index_documentation: Documentation and Guidelines
 
@@ -4816,6 +4867,8 @@
   query_external_sites: "[:external_sites]"
   query_field_slips: "[:field_slips]"
   query_herbaria: "[:herbaria]"
+  query_participants: "[:participants]"
+  query_collected_by: collected by
   query_herbarium_records: "[:herbarium_records]"
   query_inat_import: iNat Import
   query_locations: "[:locations]"

@@ -31,7 +31,7 @@ class Participant < AbstractModel
   validate :inat_username_not_on_a_user
 
   scope :visible, -> { where(hidden: false) }
-  scope :hidden, -> { where(hidden: true) }
+  scope :hidden, ->(bool = true) { where(hidden: bool) }
   scope :name_has, ->(str) { search_columns(Participant[:name], str) }
   scope :pattern, lambda { |str|
     spelled = ParticipantSpelling.
@@ -79,6 +79,9 @@ class Participant < AbstractModel
     end
     participant
   end
+
+  def format_name = name
+  def unique_format_name = "#{name} (#{id})"
 
   def inat_handle
     user ? user.inat_username : inat_username

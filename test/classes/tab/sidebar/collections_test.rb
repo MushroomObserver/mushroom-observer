@@ -87,6 +87,7 @@ module Tab::Sidebar
         [Tab::Sidebar::Observations::Latest,
          Tab::Sidebar::Observations::New,
          Tab::Sidebar::Observations::Yours,
+         Tab::Sidebar::Observations::CollectedByYou,
          Tab::Sidebar::Observations::Identify],
         tabs.map(&:class)
       )

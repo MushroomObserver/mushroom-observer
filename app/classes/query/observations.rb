@@ -85,6 +85,8 @@ class Query::Observations < Query
   # query_attr(:has_images, :boolean) # content filter
 
   query_attr(:herbaria, [Herbarium], param_alias: :herbarium)
+  query_attr(:participants, [Participant], param_alias: :participant)
+  query_attr(:collected_by, [User])
   query_attr(:herbarium_records, [HerbariumRecord],
              param_alias: :herbarium_record)
   query_attr(:projects, [Project], param_alias: :project,

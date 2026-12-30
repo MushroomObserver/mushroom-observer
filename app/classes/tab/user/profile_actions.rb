@@ -29,6 +29,8 @@ class Tab::User::ProfileActions < Tab::Collection
     [
       Tab::User::Observations.new(user: @show_user,
                                   text: :show_user_your_observations.t),
+      Tab::User::CollectedBy.new(user: @show_user,
+                                 text: :app_collected_by_you.t),
       Tab::User::CommentsFor.new(user: @show_user,
                                  text: :show_user_comments_for_you.t),
       Tab::Account::ShowNotifications.new,
@@ -41,6 +43,7 @@ class Tab::User::ProfileActions < Tab::Collection
   def other_tabs
     [
       Tab::User::Observations.new(user: @show_user),
+      Tab::User::CollectedBy.new(user: @show_user),
       Tab::User::CommentsFor.new(user: @show_user)
     ]
   end

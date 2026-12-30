@@ -363,6 +363,12 @@ MushroomObserver::Application.routes.draw do
         to: "export#set_ml_status", via: [:put, :patch],
         id: /\d+/, as: "export_set_ml_status")
 
+  # ----- Participants: standard actions, plus hide/unhide with a note --------
+  resources :participants, id: /\d+/ do
+    resource :visibility, only: [:edit, :update],
+                          controller: "participants/visibility"
+  end
+
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
     member do
