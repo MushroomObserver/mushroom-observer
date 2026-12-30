@@ -51,7 +51,6 @@ CLAUDE.local.md
 
 # Ignore sensitive config stuff.
 /config/master.key
-/config/newrelic.yml
 /config/credentials/production.key
 /config/credentials/test.key
 /config/credentials/mo-image-archive-service-account.json

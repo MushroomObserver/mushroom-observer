@@ -240,9 +240,3 @@ group :development do
   # Use Rails DB to browse database at http://localhost:3000/rails/db/
   # gem("rails_db", "~> 2.5.0", path: "../local_gems/rails_db")
 end
-
-group :production do
-  # New Relic for application and other monitoring
-  # https://newrelic.com/
-  # gem("newrelic_rpm")
-end
