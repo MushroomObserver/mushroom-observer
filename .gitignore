@@ -51,7 +51,6 @@ CLAUDE.local.md
 
 # Ignore sensitive config stuff.
 /config/master.key
-/config/newrelic.yml
 /config/credentials/production.key
 /config/credentials/test.key
 /config/credentials/mo-image-archive-service-account.json
@@ -67,6 +66,7 @@ public/orig_cache
 
 # DB snapshots are often lying about, don't want them accidentally checked in.
 checkpoint*
+/clean-*.gz*
 db/checkpoint*
 database-*
 *.sql.gz
