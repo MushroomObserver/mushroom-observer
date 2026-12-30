@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+# One individual who takes part in collecting or identifying
+# Observations, site-wide. A Participant has at most one MO account and
+# at most one iNat handle (the User's, when there is an account), and
+# holds the spellings seen for them. Any User may edit one; hiding
+# replaces deleting, and every change goes in the change log.
+class Participant < AbstractModel
+  include NormalizesInatUsername
+
+  belongs_to :user, optional: true
+  belongs_to :merged_into, class_name: "Participant", optional: true
+
+  has_many :spellings, -> { order(:spelling) },
+           class_name: "ParticipantSpelling", dependent: :destroy,
+           inverse_of: :participant
+  has_many :observation_participants, dependent: :destroy
+  has_many :observations, through: :observation_participants
+  has_many :participant_versions, dependent: nil
+
+  has_paper_trail(versions: { class_name: "ParticipantVersion" },
+                  meta: { participant_id: :id, note: :log_note },
+                  ignore: [:updated_at])
+
+  # The note a hide, unhide, merge or split writes to the log.
+  attr_accessor :log_note
+
+  validates :name, presence: true, length: { maximum: 255 }
+  validates :user_id, uniqueness: true, allow_nil: true
+  validates :inat_username, uniqueness: true, allow_nil: true
+  validate :inat_username_not_on_a_user
+
+  scope :visible, -> { where(hidden: false) }
+  scope :hidden, -> { where(hidden: true) }
+  scope :name_has, ->(str) { search_columns(Participant[:name], str) }
+  scope :pattern, lambda { |str|
+    spelled = ParticipantSpelling.
+              where(ParticipantSpelling[:spelling].matches("%#{str}%")).
+              select(:participant_id)
+    where(id: name_has(str).select(:id)).or(where(id: spelled))
+  }
+  scope :order_by_default, -> { order(:name, :id) }
+
+  def self.show_includes
+    includes(:user, :spellings, :merged_into)
+  end
+
+  # The Participant linked to an account, created on first use.
+  def self.for_user(user)
+    find_by(user_id: user.id) ||
+      create!(user: user, name: user.name.presence || user.login)
+  end
+
+  # The Participant a spelling or a linked User's login, name or iNat
+  # handle names, following merges.
+  def self.matching(text)
+    text = ParticipantSpelling.normalize(text)
+    return if text.blank?
+
+    participant = ParticipantSpelling.find_by(spelling: text)&.participant
+    participant ||= find_by(name: text) || find_by(inat_username: text)
+    participant&.current
+  end
+
+  # Of several candidates, the one linked to the most Observations.
+  def self.most_observed(candidates)
+    counts = ObservationParticipant.where(participant: candidates).
+             group(:participant_id).count
+    candidates.max_by { |participant| counts[participant.id].to_i }
+  end
+
+  # This Participant, or the one it was merged into.
+  def current
+    seen = []
+    participant = self
+    while participant.merged_into && seen.exclude?(participant.id)
+      seen << participant.id
+      participant = participant.merged_into
+    end
+    participant
+  end
+
+  def inat_handle
+    user ? user.inat_username : inat_username
+  end
+
+  # The collector text an Observation shows for this Participant: the
+  # User's form when there is an account, so the text and the
+  # Observation's linked User agree.
+  def collector_text
+    user ? user.unique_text_name : name
+  end
+
+  def add_spelling(text)
+    text = ParticipantSpelling.normalize(text)
+    return if text.blank? || spellings.any? { |s| s.spelling.casecmp?(text) }
+
+    spellings.create!(spelling: text)
+  end
+
+  # Anyone logged in may edit; the log is the safeguard.
+  def can_edit?(user)
+    user.present?
+  end
+
+  def set_user_and_autolog; end
+
+  def hide!(note:)
+    toggle_hidden!(true, "hide", note)
+  end
+
+  def unhide!(note:)
+    toggle_hidden!(false, "unhide", note)
+  end
+
+  private
+
+  def toggle_hidden!(hidden, event, note)
+    self.hidden = hidden
+    self.log_note = note
+    self.paper_trail_event = event
+    save!
+  ensure
+    self.paper_trail_event = nil
+  end
+
+  def inat_username_not_on_a_user
+    return if inat_username.blank?
+
+    errors.add(:inat_username, :taken) if user_id ||
+                                          User.exists?(inat_username:)
+  end
+end

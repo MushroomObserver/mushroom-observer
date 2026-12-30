@@ -181,6 +181,8 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Distinct from `user` (who entered the record). Null for imports until
   # the identity is claimed (#4217) and for legacy native obs. See #4211.
   belongs_to :collector_user, class_name: "User", optional: true
+  has_many :observation_participants, dependent: :destroy
+  has_many :participants, through: :observation_participants
   belongs_to :inat_import, optional: true
 
   # Has to go before "has many interests" or interests will be destroyed

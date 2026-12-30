@@ -1,0 +1,13 @@
+# A Participant linked to an account.
+rolf_participant:
+  name: Rolf Singer
+  user: rolf
+
+# A Participant without an account, known only by an iNat handle.
+karwowski_participant:
+  name: Andrew Karwowski
+  inat_username: akarwowski
+
+hidden_participant:
+  name: Mistaken Person
+  hidden: true
