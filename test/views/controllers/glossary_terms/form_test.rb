@@ -31,13 +31,24 @@ module Views::Controllers::GlossaryTerms
 
     # A new term has no id yet to attach against, so uploaded images
     # stay pending (good_image_ids) until the form itself submits --
-    # no reuse link yet (reuse needs a persisted term to redirect
-    # back to).
-    def test_new_record_has_upload_carousel_no_reuse_link
+    # the Reuse modal still opens (nothing attaches until Save), with
+    # no target_id in its fetch URL.
+    def test_new_record_has_upload_carousel_and_reuse_modal_trigger
       assert_html(@html, "input[type='file']")
+      assert_html(@html, "input[type='file'][capture='environment']")
       assert_html(@html,
                   "input[type='hidden'][name='glossary_term[good_image_ids]']")
-      assert_no_html(@html, "a", text: :image_attachment_reuse.l)
+      assert_html(
+        @html,
+        "input[type='hidden'][name='glossary_term[reused_image_ids]']"
+      )
+      assert_html(@html, "a", text: :image_attachment_reuse.l)
+      assert_html(
+        @html,
+        "a[data-action='modal-toggle#showModal:prevent']" \
+        "[data-modal-toggle-always-fresh-value]" \
+        "[href$='target_type=GlossaryTerm']"
+      )
       assert_html(@html, ".panel-heading", text: :images.ti)
       assert_html(@html, ".drop-paste-hint")
     end

@@ -163,13 +163,24 @@ module Views::Layouts
         render(Views::Layouts::Header.new)
         Container(element: :main, id: "content",
                   class: content_for(:content_padding),
-                  data: { controller: "lightgallery" }) do
+                  data: main_content_data) do
           comment { "MAIN_PAGE_CONTENT" }
           yield
           comment { "/MAIN_PAGE_CONTENT" }
           render(Views::Layouts::TranslatorsCredit.new)
         end
       end
+    end
+
+    # `form-images--reuse-panel` lives here, not on a page-local
+    # wrapper, so the picker it inserts (before `#translators_credit`,
+    # a fixed sibling id -- see form-images--reuse-panel_controller.js)
+    # renders at `#content`'s width, not a narrower page body.
+    def main_content_data
+      {
+        controller: "lightgallery form-images--reuse-panel",
+        action: "reuse-panel:close->form-images--reuse-panel#close"
+      }
     end
 
     # `Header::IndexBar` lives here, not inside `Header`, so it sits

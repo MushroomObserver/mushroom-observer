@@ -108,22 +108,13 @@ module Views::Controllers::GlossaryTerms
 
     def render_upload_body(panel)
       panel.with_body(collapse: true, id: "glossary_term_upload") do
-        render_reuse_and_select_row
+        render(Components::Form::ImageAddUI.new(
+                 target: model, upload_controller: UPLOAD_CONTROLLER
+               ))
         DropPasteHint(wrap_class: "d-block mt-1")
         render_good_image_ids_field
+        render_reused_image_ids_field
         render_thumb_image_id_field
-      end
-    end
-
-    def render_reuse_and_select_row
-      div(class: "d-flex flex-wrap align-items-center") do
-        render_select_images_button
-        if model.persisted?
-          whitespace
-          span(class: "mx-2") { plain(:or.l) }
-          whitespace
-          render_reuse_images_button
-        end
       end
     end
 
@@ -167,26 +158,18 @@ module Views::Controllers::GlossaryTerms
       }
     end
 
-    def render_select_images_button
-      field_proxy = Components::ApplicationForm::FieldProxy.new(
-        "", :select_images_button, nil
-      )
-      render(Components::ApplicationForm::FileField.new(
-               field_proxy,
-               multiple: true,
-               aria_label: :image_attachment_upload.l,
-               controller: UPLOAD_CONTROLLER,
-               action: "change->#{UPLOAD_CONTROLLER}#addSelectedFiles",
-               wrapper_options: { label: false,
-                                  button_text: :image_attachment_upload.l,
-                                  wrap_class: "mb-0 d-inline-block" }
-             ))
-    end
-
     def render_good_image_ids_field
       input(type: "hidden", name: "glossary_term[good_image_ids]",
             value: @good_images.map(&:id).join(" "),
             data: { "#{UPLOAD_CONTROLLER}-target": "goodImageIds" })
+    end
+
+    # Ids staged via the Reuse modal -- a subset of good_image_ids, so
+    # the controller can log a reuse pick as reused rather than created.
+    def render_reused_image_ids_field
+      input(type: "hidden", name: "glossary_term[reused_image_ids]",
+            value: "",
+            data: { "#{UPLOAD_CONTROLLER}-target": "reusedImageIds" })
     end
 
     # Static hidden sidecar, same convention as Observation's -- see
@@ -194,17 +177,6 @@ module Views::Controllers::GlossaryTerms
     def render_thumb_image_id_field
       input(type: "hidden", name: "glossary_term[thumb_image_id]",
             value: "", autocomplete: "off")
-    end
-
-    def render_reuse_images_button
-      Button(
-        type: :get,
-        name: :image_attachment_reuse.l,
-        target: ::Tab::Image::Reuse.new(target: model).path,
-        icon: :reuse,
-        icon_position: :after,
-        show_label: :always
-      )
     end
   end
 end

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Images
-  # Shared "attach an image on any target" mechanics -- target
-  # resolution, permission, and the association change -- included by
-  # `Images::ReuseController` (the reuse-picker's attach-by-id).
+  # Shared "attach an image on any target" mechanics: target
+  # resolution, permission, and the association change. Included by
+  # `Images::ReuseController`, the reuse-picker's attach-by-id.
   module Attachable
     extend ActiveSupport::Concern
 
@@ -14,25 +14,26 @@ module Images
       "Project" => ::Project
     }.freeze
 
-    # Has-many (`add_image`/`remove_image`) vs belongs-to
-    # (`image=`) targets -- picks which generic attach method below
-    # applies.
+    # Has-many targets use `add_image`/`remove_image`; belongs-to
+    # targets use `image=`. Picks which attach method applies.
     HAS_MANY_TARGETS = %w[Observation GlossaryTerm].freeze
 
-    # `log_reuse_for` (`AbstractModel#log`) needs the target to have
-    # an `rss_log` -- Observation, GlossaryTerm, and Project all do;
-    # User doesn't, so logging is skipped there.
+    # `log_reuse_for` needs an `rss_log` on the target. User has
+    # none, so logging is skipped there.
     LOGGABLE_TARGETS = %w[Observation GlossaryTerm Project].freeze
+
+    # A new record has no id yet. Every target's Reuse modal
+    # (Components::Form::ImageAddUI) reaches here with no target_id
+    # for a record that doesn't exist yet, so a pick can be staged
+    # before the record itself is saved.
+    NEW_RECORD_TARGETS = %w[Project Observation GlossaryTerm].freeze
 
     private
 
-    # A new project has no id yet -- the reuse picker reaches here
-    # with target_type: "Project" and no target_id (see
-    # Tab::Image::Reuse#path), picking for a project that doesn't
-    # exist yet rather than an existing one.
     def find_target!(type, id)
       return @user if type == "User"
-      return ::Project.new if type == "Project" && id.blank?
+      return TARGET_MODELS[type].new if
+        NEW_RECORD_TARGETS.include?(type) && id.blank?
 
       model = TARGET_MODELS[type]
       unless model
@@ -43,11 +44,12 @@ module Images
       find_or_goto_index(model, id.to_s)
     end
 
-    # Observation: must have edit permission. User: target_id must
-    # match the current user's id. Project: must have edit permission
-    # (same check `ProjectsController#update` uses) -- unless it's the
-    # new-project case above, where any logged-in user may pick.
-    # GlossaryTerm: any logged-in user may edit.
+    # Observation: must have edit permission, except a new,
+    # unpersisted one (see NEW_RECORD_TARGETS above), where any
+    # logged-in user may pick. User: target_id must match the
+    # current user's id. Project: must have edit permission, except
+    # the same new-record case. GlossaryTerm: any logged-in user may
+    # edit.
     def check_target_permission?(type)
       case type
       when "Observation" then check_observation_permission?
@@ -58,7 +60,7 @@ module Images
     end
 
     def check_observation_permission?
-      return true if permission!(@target)
+      return true if @target.new_record? || permission!(@target)
 
       redirect_to(permanent_observation_path(id: @target.id))
       false
@@ -78,13 +80,10 @@ module Images
       false
     end
 
-    # Associates `image` with `@target`, plus the logging every
-    # target type wants. Returns whether it succeeded, so a caller
-    # whose target can reject the change (GlossaryTerm's validations)
-    # can still flash/report that. `Observation#add_image` already
-    # saves internally; the extra `@target.save` is then a no-op --
-    # `GlossaryTerm#add_image` doesn't save by itself, so it's load-
-    # bearing there.
+    # Associates `image` with `@target` and logs the change. Returns
+    # whether it succeeded, so a caller can report a rejected change.
+    # `Observation#add_image` already saves. `@target.save` only
+    # matters for `GlossaryTerm#add_image`, which doesn't save itself.
     def attach_image_to_target?(image)
       success = if HAS_MANY_TARGETS.include?(params[:target_type])
                   @target.add_image(image) && @target.save

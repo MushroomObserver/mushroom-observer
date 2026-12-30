@@ -69,7 +69,7 @@ class FileFieldTest < ComponentTestCase
       file_field(:upload,
                  label: "Image",
                  controller: "image-attachment",
-                 action: "change->image-attachment#select")
+                 action: "change->image-attachment#addSelectedFiles")
     end
 
     # Only file-input's scope is on this wrapper -- image-attachment's
@@ -77,7 +77,7 @@ class FileFieldTest < ComponentTestCase
     # class comment).
     assert_html(form, "[data-controller='file-input']")
     assert_includes(form, "change->file-input#validate")
-    assert_includes(form, "change->image-attachment#select")
+    assert_includes(form, "change->image-attachment#addSelectedFiles")
     assert_includes(form, "data-max-upload-size")
 
     # No filename display -- the custom controller has its preview.

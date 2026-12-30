@@ -1,17 +1,14 @@
 # frozen_string_literal: true
 
 # Shared "pick an existing image to attach" index, serving the
-# observation / glossary_term / profile / project pages.
-# `params[:target_type]`/`params[:target_id]` (query params on every
-# request -- see config/routes.rb) pick the target; see
+# observation, glossary_term, profile, and project pages.
+# `target_type`/`target_id` query params pick the target. See
 # `Images::Attachable::TARGET_MODELS`. `index` is an index with
-# interactions, same shape as `Observations::IdentifyController` --
-# the generic `build_index_with_query` machinery supplies the Image
-# query/pagination. `update` is a RESTful member action on the image
-# itself (`POST /images/:id/reuse`) that either attaches `params[:id]`'s
-# Image to the target right away (Observation/GlossaryTerm), or, for
-# Project/Profile's deferred-to-save image slot, redirects back to the
-# edit form carrying the picked id -- nothing attaches until that
+# interactions, the same shape as `Observations::IdentifyController`.
+# `update` is a RESTful member action on the image, `POST
+# /images/:id/reuse`. It attaches the image right away for
+# Observation/GlossaryTerm. For Project/Profile it redirects back to
+# the edit form carrying the picked id; nothing attaches until that
 # form submits.
 module Images
   class ReuseController < ApplicationController
@@ -74,12 +71,40 @@ module Images
       params[:by_user] ||= @user.id.to_s unless all_users?
     end
 
+    # `format.turbo_stream` is the Reuse panel opened from any of the
+    # four forms' ReusePanelHost (form-images--reuse-panel_controller
+    # .js's `open`/`refresh` fetches) -- same query/pagination,
+    # rendered without page chrome, inserted before
+    # `#translators_credit` instead of a full-page visit.
     def render_index_view
-      render(Views::Controllers::Images::Reuse::Index.new(
-               target: @target, user: @user,
-               pagination_data: @pagination_data, objects: @objects,
-               all_users: all_users?
-             ))
+      respond_to do |format|
+        format.html { render(index_view) }
+        format.turbo_stream { render(turbo_stream: panel_update_stream) }
+      end
+    end
+
+    def index_view
+      Views::Controllers::Images::Reuse::Index.new(
+        target: @target, user: @user,
+        pagination_data: @pagination_data, objects: @objects,
+        all_users: all_users?
+      )
+    end
+
+    # Removing any already-open panel before inserting the new one
+    # covers both the first open (no-op remove) and a refresh
+    # (pagination/all-users change) -- no need to tell the two apart.
+    def panel_update_stream
+      [turbo_stream.remove("reuse_panel"),
+       turbo_stream.before("translators_credit", panel_component)]
+    end
+
+    def panel_component
+      Views::Controllers::Images::Reuse::Index::Panel.new(
+        target: @target, user: @user,
+        pagination_data: @pagination_data, objects: @objects,
+        all_users: all_users?, request_url: request.original_url
+      )
     end
 
     def render_invalid_image_id
@@ -142,10 +167,9 @@ module Images
     end
 
     ############################################################################
-    # Response shaping per target type -- `attach_image_to_target?`
-    # (from the `Attachable` concern) makes the association change for
-    # Observation/GlossaryTerm; everything here is what to flash and
-    # where to redirect for each target.
+    # Response shaping per target type. `attach_image_to_target?`
+    # makes the association change for Observation/GlossaryTerm.
+    # Everything here is what to flash and where to redirect.
 
     def attach_image_to_target_type(image)
       case params[:target_type]
@@ -178,17 +202,17 @@ module Images
       end
     end
 
-    # Doesn't attach anything -- Profile's image slot stages a reuse
-    # pick the same way it stages an upload; only the edit form's
+    # Doesn't attach anything. Profile's image slot stages a reuse
+    # pick the same way it stages an upload. Only the edit form's
     # Save writes it to the db.
     def attach_reused_profile_image(image)
       redirect_to(edit_account_profile_path(image_id: image.id))
     end
 
-    # Same staging as above, for Project's image slot -- a persisted
-    # project's picker redirects back to its Admin/Details page; a
-    # new project (not persisted, no id yet -- see Attachable#
-    # find_target!) redirects back to the create form instead.
+    # Same staging as above, for Project's image slot. A persisted
+    # project redirects back to its Admin/Details page. A new,
+    # unpersisted project, see Attachable#find_target!, redirects
+    # back to the create form instead.
     def attach_reused_project_image(image)
       if @target.persisted?
         redirect_to(project_admin_path(project_id: @target.id,

@@ -91,11 +91,8 @@ class ProjectsController < ApplicationController
   # rubocop:enable MO/NoLongCommentBlock
   def new
     @project = Project.new
-    # A reuse-pick redirects back here with the chosen image's id --
-    # stage it in memory the same way a freshly uploaded file would
-    # be, without saving (Images::ReuseController#update). The form's
-    # Reset link drops back to this action with no image_id, undoing
-    # the stage.
+    # A reuse pick redirects here with image_id, staged the same
+    # as a fresh upload. Reset drops back with no image_id.
     @image_id_staged = params[:image_id].present?
     @show_reset_link = @image_id_staged && @project.image.present?
     @project.image = Image.safe_find(params[:image_id]) if @image_id_staged
@@ -224,12 +221,9 @@ class ProjectsController < ApplicationController
            status: status, **render_opts)
   end
 
-  # project[image_id] carries the full desired state (blank means no
-  # image), so `@project.image` is already resolved to whatever should
-  # end up attached by the time `update` calls this -- just log which
-  # kind of change it was. User has no rss_log (see
-  # Images::Attachable::LOGGABLE_TARGETS), so Profile's equivalent
-  # doesn't need this.
+  # `@project.image` already holds the resolved desired state by the
+  # time `update` calls this. Only logs which kind of change it was.
+  # User has no rss_log, so Profile needs no equivalent.
   def log_project_image_change(old_image)
     return if @project.image == old_image
 

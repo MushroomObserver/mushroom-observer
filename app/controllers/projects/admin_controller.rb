@@ -12,11 +12,8 @@ module Projects
       return must_be_project_admin!(@project.id) unless
         @project.is_admin?(@user)
 
-      # A reuse-pick redirects back here with the chosen image's id --
-      # stage it in memory the same way a freshly uploaded file would
-      # be, without saving (Images::ReuseController#update). The
-      # form's Reset link drops back to this action with no image_id,
-      # undoing the stage.
+      # A reuse pick redirects here with image_id, staged the same
+      # as a fresh upload. Reset drops back with no image_id.
       @image_id_staged = params[:image_id].present?
       @show_reset_link = @image_id_staged && @project.image.present?
       @project.image = Image.safe_find(params[:image_id]) if

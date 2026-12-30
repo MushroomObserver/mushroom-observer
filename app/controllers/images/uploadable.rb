@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 module Images
-  # Build-or-find the Image a record's single-image slot
-  # (`record_param[image_id]`) wants attached: a freshly uploaded
-  # file takes priority (`record_param[image][file]`), else the id
-  # itself -- the current image by default, a reuse pick, or blank
-  # (no image). Included by ProjectsController, its Creation module,
-  # and Account::ProfileController, each with a distinct attach step
-  # (the association shape differs per model).
+  # Build-or-find the Image a record's single-image slot wants
+  # attached. A freshly uploaded file, `record_param[image][file]`,
+  # takes priority over `record_param[image_id]`: the current image
+  # by default, a reuse pick, or blank for no image. Included by
+  # ProjectsController, its Creation module, and
+  # Account::ProfileController, each with a distinct attach step
+  # since the association shape differs per model.
   module Uploadable
     extend ActiveSupport::Concern
 

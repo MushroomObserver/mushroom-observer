@@ -1,13 +1,12 @@
 # frozen_string_literal: true
 
-# "Drop or paste images anywhere, or [Select Photos]" hint beside an
-# image-upload button. Every upload controller's drop zone spans the
-# whole form or page. Hidden on touch devices (mo/_form_elements.scss)
-# -- no drag source there.
+# Drop/paste hint shown below an image-upload button row. The drop
+# zone spans the whole form or page. Hidden on touch devices, see
+# mo/_form_elements.scss.
 #
-# `multiple:` selects singular/plural wording: false for Project's
-# and Profile's single-image flow, true (default) for Observation's
-# and GlossaryTerm's multi-image carousel.
+# multiple: true is for Observation's and GlossaryTerm's
+# multi-image carousel. false is for Project's and Profile's
+# single-image flow.
 class Components::DropPasteHint < Components::Base
   prop :wrap_class, _Nilable(String), default: nil
   prop :multiple, _Boolean, default: true

@@ -31,9 +31,10 @@ module Views::Controllers::Account::Profile
                         "[value='#{user.location.display_name}']")
     end
 
-    # User without a profile image: upload button reads "Upload
-    # photo...", and the image slot (select/preview/remove, reuse)
-    # submits as part of this same form -- not a separate request.
+    # User without a profile image: the add-image row (select,
+    # take-photo, reuse) shows, and the image slot (select/preview/
+    # remove, reuse) submits as part of this same form -- not a
+    # separate request.
     def test_user_without_image
       user = users(:mary)
       html = render_form(user)
@@ -49,13 +50,18 @@ module Views::Controllers::Account::Profile
       assert_html(html,
                   "[data-image-attachment-target='removeWrapper'].d-none")
 
-      assert_html(html, ".file-field", text: "#{:upload_photo.l}...")
-      assert_not_includes(html, :upload_new_photo.l)
-
+      assert_html(html, "input[type='file'][aria-label='#{
+        :image_attachment_upload.l}']")
+      # Take-photo shares the select button's `name=` -- whichever
+      # of the two holds a file is what the controller reads.
+      assert_html(html,
+                  "input[type='file'][capture='environment']" \
+                  "[name='user[image][file]'][aria-label='#{
+                    :take_photo.l}']")
       assert_html(
         html,
-        "a[href='#{routes.images_reuse_path(target_type: "User",
-                                            target_id: user.id)}']"
+        "a[data-action='modal-toggle#showModal:prevent']" \
+        "[href$='target_id=#{user.id}&target_type=User']"
       )
       assert_html(html, ".drop-paste-hint")
       # No image yet -- reuse/select are visible from the start.
@@ -63,16 +69,12 @@ module Views::Controllers::Account::Profile
                      "[data-image-attachment-target='addControls'].d-none")
     end
 
-    # User with a profile image: upload button reads "Upload new
-    # photo...", copyright fields prefill from the image, the slot
-    # shows it, and Remove is visible.
+    # User with a profile image: copyright fields prefill from the
+    # image, the slot shows it, and Remove is visible.
     def test_user_with_image
       user = users(:rolf)
       image = user.image
       html = render_form(user)
-
-      assert_html(html, ".file-field", text: "#{:upload_new_photo.l}...")
-      assert_not_includes(html, "#{:upload_photo.l}...")
 
       assert_html(html, "input[name='user[image][copyright_holder]']" \
                         "[value='#{image.copyright_holder}']")

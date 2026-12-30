@@ -72,10 +72,9 @@ module ProjectsController::Creation
     cleanup_failed_project_creation(user_group, admin_group, where)
   end
 
-  # A new project's picked image can only be a freshly uploaded file
-  # -- reuse-picking isn't wired up for an unpersisted project (no id
-  # yet for the picker to attach against) -- so this is always
-  # log_create_for, not log_reuse_for.
+  # A new project's picked image can only be a freshly uploaded
+  # file. An unpersisted project has no id to reuse-pick against, so
+  # this is always log_create_for, not log_reuse_for.
   def log_new_project_image
     return unless @project.image
 

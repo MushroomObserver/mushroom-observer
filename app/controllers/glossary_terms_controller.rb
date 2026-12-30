@@ -76,9 +76,8 @@ class GlossaryTermsController < ApplicationController
     @glossary_term = build_new_glossary_term
     update_good_images
     # Set in memory before save so must_have_description_or_image's
-    # thumb_image check can see it -- the has_many :through `images`
-    # join can't be created until the term has an id, so that part
-    # waits for attach_good_images, after save.
+    # thumb_image check can see it. The has_many :through `images`
+    # join needs an id, so that part waits for attach_good_images.
     assign_thumb_image_from_good_images
     return reload_form("new") unless @glossary_term.save
 
@@ -161,10 +160,9 @@ class GlossaryTermsController < ApplicationController
     @glossary_term.current_user = @user
   end
 
-  # Ignores a submitted id that isn't one of the term's attached
-  # images, or among the images about to be attached by
-  # `attach_good_images`, rather than raising -- the id arrives as a
-  # plain radio value a client could tamper with.
+  # Ignores a submitted id outside the term's attached or
+  # about-to-attach images, rather than raising. The id is a plain
+  # radio value a client could tamper with.
   def assign_thumb_image_id
     thumb_id = params[:glossary_term].permit(:thumb_image_id)[:thumb_image_id]
     return if thumb_id.blank?
@@ -188,11 +186,10 @@ class GlossaryTermsController < ApplicationController
     end || @good_images.first
   end
 
-  # Images::GoodImagesUpdatable's hooks onto this record/params shape.
-  # update_good_images/detach_removed_images come from there -- the
-  # term's current images are pre-filled into good_images on edit (see
-  # #edit above), so removing one in the carousel and saving detaches
-  # it, the same as Observation's form.
+  # Images::GoodImagesUpdatable's hooks onto this record/params
+  # shape. #edit pre-fills the term's current images into
+  # good_images, so removing one in the carousel and saving detaches
+  # it, same as Observation's form.
   def good_images_target
     @glossary_term
   end
@@ -201,17 +198,22 @@ class GlossaryTermsController < ApplicationController
     :glossary_term
   end
 
-  # Pushes onto `images` directly, not via `add_image` -- thumb
+  # Pushes onto `images` directly, not via `add_image`. Thumb
   # selection is already decided before save, and `add_image`'s
-  # `thumb_image.nil?` check lazily reloads a strict-loaded association
-  # once `thumb_image_id=` invalidates its cache.
+  # `thumb_image.nil?` check would reload the strict-loaded
+  # association once `thumb_image_id=` invalidates its cache.
   def attach_good_images
+    reused_ids = reused_image_ids
     @good_images.each do |image|
       next if @glossary_term.images.include?(image)
 
       @glossary_term.images << image
       image.current_user = @user
-      image.log_create_for(@glossary_term)
+      if reused_ids.include?(image.id)
+        image.log_reuse_for(@glossary_term)
+      else
+        image.log_create_for(@glossary_term)
+      end
     end
   end
 

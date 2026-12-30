@@ -129,19 +129,27 @@ module Views::Controllers::Projects
     # A new project has no id yet to attach against, so the image
     # submits as a plain part of this create form instead -- the
     # field is namespaced under `project[image]`, not bare `image`.
-    # The reuse link still shows: Tab::Image::Reuse omits
-    # target_id when the project has no id, and the picker/controller
-    # treat that as "picking for a project not created yet" (see
+    # The reuse trigger still shows: ImageAddUI omits target_id when
+    # the project has no id, and the picker/controller treat that as
+    # "picking for a project not created yet" (see
     # Images::Attachable#find_target!).
     def test_image_management_new_record
       html = render_form(model: Project.new)
 
       assert_html(html,
                   "input[type='file'][name='project[image][file]']")
+      # Take-photo shares the select button's `name=` -- whichever
+      # of the two holds a file is what the controller reads.
+      assert_html(
+        html,
+        "input[type='file'][capture='environment']" \
+        "[name='project[image][file]']"
+      )
       assert_html(html, "input[type='hidden'][name='project[image_id]']")
       assert_html(
         html,
-        "a[href='#{routes.images_reuse_path(target_type: "Project")}']"
+        "a[data-action='modal-toggle#showModal:prevent']" \
+        "[href$='target_type=Project']"
       )
       assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
       assert_html(html, ".image-crop-hint",
@@ -154,7 +162,7 @@ module Views::Controllers::Projects
                   text: :project_current_image_none.l)
     end
 
-    # A persisted project also gets the reuse link, and its current
+    # A persisted project also gets the reuse trigger, and its current
     # image is staged into the same slot -- both the upload and the
     # reuse pick defer attaching until this form is saved.
     def test_image_management_existing_record
@@ -171,8 +179,8 @@ module Views::Controllers::Projects
                   "[data-action='image-attachment#remove']")
       assert_html(
         html,
-        "a[href='#{routes.images_reuse_path(target_type: "Project",
-                                            target_id: project.id)}']"
+        "a[data-action='modal-toggle#showModal:prevent']" \
+        "[href$='target_id=#{project.id}&target_type=Project']"
       )
       assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
       assert_html(html, ".image-crop-hint",

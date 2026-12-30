@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-# Form fields for editing image metadata in the observation/
-# GlossaryTerm upload gallery. Handles both upload images (image)
-# and existing images (good_image). Uses FieldProxy to generate
-# field names/IDs without requiring a form object. The fields
-# themselves are shared with Project/Profile's single-image slot and
-# the standalone Image edit form via Components::Form::ImageFields.
+# Form fields for editing image metadata in the observation and
+# GlossaryTerm upload gallery. The field key is `image` for an
+# upload image and `good_image` for an existing one. Uses FieldProxy
+# to generate field names and IDs without a form object. Shared with
+# Project's and Profile's single-image slot and the standalone Image
+# edit form via Components::Form::ImageFields.
 #
 # @example
 #   render Components::Form::UploadGallery::Fields.new(

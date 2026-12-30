@@ -17,21 +17,11 @@ class Views::Controllers::Observations::Show::ImagesPanel < Views::Base
   def view_template
     Panel(class: "show_images m-0") do |panel|
       panel.with_heading { :images.ti }
-      panel.with_heading_links { heading_links }
       panel.with_body(wrapper: false) { render_body }
     end
   end
 
   private
-
-  # The "reuse images" link is only meaningful to a user with
-  # edit permission on the obs.
-  def heading_links
-    return unless permission?(@obs)
-
-    Link(type: :get,
-         tab: ::Tab::Image::Reuse.new(target: @obs))
-  end
 
   def render_body
     return if @images.none?

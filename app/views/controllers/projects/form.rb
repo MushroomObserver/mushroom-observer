@@ -216,37 +216,26 @@ module Views::Controllers::Projects
     # One image slot for both new and persisted projects -- the file
     # (or a reuse pick) stages in the same slot either way and
     # attaches when this form submits. Reuse works for a new project
-    # too: Tab::Image::Reuse omits target_id when the project has no
-    # id yet, which Images::Attachable#find_target! and
-    # ReuseController#update's redirect both treat as "picking for a
-    # project not created yet."
+    # too: Components::Form::ImageAddUI omits target_id when the
+    # project has no id yet, which Images::Attachable#find_target!
+    # and ReuseController#update's redirect both treat as "picking
+    # for a project not created yet."
     def render_image_management
       div(class: "form-group pb-3 border-bottom") do
         p { strong { :banner.ti } }
         render_image_attachment
-        hidden_field("project[image_id]", value: model.image_id,
-                                          data: { image_attachment_target:
-                                                  "imageId" })
       end
     end
 
     def render_image_attachment
-      render(Components::Form::ImageAttachment.new(
-               image: model.image, user: @user, record_param: :project,
-               file_field_label: :image_attachment_upload.l,
+      render(Components::Form::ImageAttachment::Slot.new(
+               target: model, user: @user, record_param: :project,
                preview_class: "banner-image-wrap banner-image-wrap-form mb-2",
                crop_hint: :form_projects_image_crop_hint.l
              )) do |ui|
-        ui.with_reuse_button { render_reuse_image_button }
         ui.with_reset_button { render_reset_staged_image_link } if
           @show_reset_link
       end
-    end
-
-    def render_reuse_image_button
-      tab = ::Tab::Image::Reuse.new(target: model)
-      Button(type: :get, name: tab.title, target: tab.path,
-             icon: tab.html_options[:icon], show_label: :always)
     end
 
     # Undoes a reuse pick that hasn't been saved -- drops back to this

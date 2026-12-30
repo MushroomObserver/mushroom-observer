@@ -613,9 +613,9 @@ class ObservationsControllerShowTest < FunctionalTestCase
     get(:show, params: { id: obs.id })
     assert_edit_button(obs)
     assert_destroy_button(obs)
-    assert_select("a[href=?]",
+    assert_select("a:match('href',?)",
                   images_reuse_path(target_type: "Observation",
-                                    target_id: obs.id), minimum: 1)
+                                    target_id: obs.id), count: 0)
     get(:edit, params: { id: obs.id })
     assert_select(
       "input[name='observation[place_name]'][value=?]", obs.location.name
@@ -626,9 +626,9 @@ class ObservationsControllerShowTest < FunctionalTestCase
     get(:show, params: { id: obs.id })
     assert_edit_button(obs)
     assert_destroy_button(obs)
-    assert_select("a[href=?]",
+    assert_select("a:match('href',?)",
                   images_reuse_path(target_type: "Observation",
-                                    target_id: obs.id), minimum: 1)
+                                    target_id: obs.id), count: 0)
     get(:edit, params: { id: obs.id })
     assert_response(:success)
     get(:destroy, params: { id: obs.id })

@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
 # Inner content of a single editable image-upload slide. The outer
-# `<div class="item …">` wrapper (with its upload/EXIF-controller
-# target, `data-image-uuid`, `data-image-status`, `data-geocode`
-# attributes) is owned by the `Components::Carousel` primitive (via
-# `c.item(...) { render(this) }`); this component emits the image
-# column + form column + control buttons that go inside.
+# `<div class="item …">` wrapper is owned by `Components::Carousel`
+# via `c.item(...) { render(this) }` and carries the upload/
+# EXIF-controller target plus `data-image-uuid`/`data-image-status`/
+# `data-geocode`. This component emits the image column, form
+# column, and control buttons inside it.
 #
 # Layout:
 # - Left column: image preview
 # - Right column: form fields + camera info
 # - Top-left overlay: set-as-thumbnail button
-# - Top-right overlay: remove button (suppressed for sibling images)
+# - Top-right overlay: remove button, suppressed for sibling images
 #
 # @example
 #   render Components::Form::UploadGallery::Item.new(
@@ -69,11 +69,9 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
     end
   end
 
-  # Hidden until the image-upload JS shows it (issue #5068 option 1):
-  # a spinner while this item's own upload POST is in flight, swapped
-  # to a checkmark on success. Both icons are pre-rendered server-side
-  # and toggled by class -- JS only flips visibility, it doesn't
-  # construct icon markup (the sprite URL is build-hashed).
+  # A spinner, swapped to a checkmark on success, hidden until the
+  # image-upload JS shows it. Both icons are pre-rendered
+  # server-side. JS only toggles visibility by class.
   def render_upload_status_overlay
     div(class: "upload-status-overlay ab-fab d-none",
         data: { "#{@upload_controller}-target": "uploadStatus" }) do
@@ -82,10 +80,10 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
     end
   end
 
-  # A sibling image belongs to another occurrence member (an iNat
-  # reflection); its fields aren't editable here, but the read-only
-  # camera-info panel still shows so the editor can copy the
-  # reflection's location onto the native via "Use this info" (#5317).
+  # A sibling image belongs to another occurrence member, an iNat
+  # reflection. Its fields aren't editable here, but the camera-info
+  # panel still shows, so the editor can copy its location via
+  # "Use this info".
   def render_form_column
     Column(xs: 12, md: 6) do
       div(class: "form-panel") do
@@ -105,7 +103,7 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
     end
   end
 
-  # Skipped when this gallery has no EXIF wiring -- GlossaryTerm's
+  # Skipped when this gallery has no EXIF wiring. GlossaryTerm's
   # images have no camera/GPS data to show.
   def render_camera_info
     return unless @exif_controller
@@ -126,16 +124,14 @@ class Components::Form::UploadGallery::Item < Components::Image::Base
     div(class: "top-left p-card") { button_to_set_thumb_img }
   end
 
-  # A browser-native `observation[thumb_image_id]` radio group across
-  # carousel items submits the checked value directly, no Stimulus
-  # round-trip. A static hidden default with the same name (see
-  # `ObservationFormUpload#render_thumb_image_id_field`) keeps the
-  # param submitted, so removing the thumb image without picking
-  # another clears the model field.
+  # A browser-native `observation[thumb_image_id]` radio group
+  # submits the checked value directly, no Stimulus round-trip. A
+  # static hidden default with the same name keeps the field cleared
+  # when the thumb image is removed without picking another. See
+  # `ObservationFormUpload#render_thumb_image_id_field`.
   #
-  # The "pressed" state on the selected button is CSS-only
-  # (`.thumb_img_btn:has(input[type="radio"]:checked)` in
-  # `_carousel.scss`) -- no JS toggles `.active`.
+  # The "pressed" state is CSS-only. No JS toggles `.active`. See
+  # `_carousel.scss`.
   def button_to_set_thumb_img
     value = @img_instance&.id || "true"
     checked = @obs_thumb_id&.== @img_instance&.id

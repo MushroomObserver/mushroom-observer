@@ -23,7 +23,7 @@
 #    strip_images!
 #
 #    update_good_images and detach_removed_images come from
-#    Images::GoodImagesUpdatable (shared with GlossaryTermsController)
+#    Images::GoodImagesUpdatable, shared with GlossaryTermsController
 #
 #    update_projects
 #    desired_change_ids
@@ -242,12 +242,17 @@ module ObservationsController::SharedFormMethods
   def attach_good_images
     return unless @good_images
 
+    reused_ids = reused_image_ids
     @good_images.each do |image|
       next if @observation.image_ids.include?(image.id)
 
       @observation.add_image(image)
       image.current_user = @user
-      image.log_create_for(@observation)
+      if reused_ids.include?(image.id)
+        image.log_reuse_for(@observation)
+      else
+        image.log_create_for(@observation)
+      end
     end
   end
 

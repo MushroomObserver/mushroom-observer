@@ -40,7 +40,7 @@ const internalConfig = {
 
 export default class BaseImageUploadController extends Controller {
   static targets = ["form", "carousel", "item", "thumbnail", "removeImg",
-    "goodImageIds"]
+    "goodImageIds", "reusedImageIds"]
 
   static MAX_CONCURRENT_UPLOADS = 3
 
@@ -224,8 +224,7 @@ export default class BaseImageUploadController extends Controller {
 
     const _ids = items.filter((item) => item.uploaded_image).
       map((item) => item.uploaded_image.id);
-    this.goodImageIdsTarget.value =
-      [this.goodImageIdsTarget.value || "", ..._ids].join(" ").trim();
+    _ids.forEach((id) => this.addGoodImageId(id));
 
     if (_failed.length > 0) {
       // _failed is in completion order (runUploads' workers push as
@@ -337,9 +336,45 @@ export default class BaseImageUploadController extends Controller {
   // When Turbo prepends the carousel item to the page, we need to
   // - re-sort the carousel
   // - read the file with FileReader to display the image
+  // Idempotent: a "good" item's id is already here at initial page
+  // render. A reuse pick turbo_stream-inserts a "good" item after
+  // load, so its id needs adding -- this guards against double-adding
+  // the ids that were already there.
+  addGoodImageId(id) {
+    const _ids = this.goodImageIdsTarget.value.split(" ").filter(Boolean);
+    if (_ids.includes(String(id))) return;
+
+    this.goodImageIdsTarget.value = [..._ids, id].join(" ");
+  }
+
+  addReusedImageId(id) {
+    if (!this.hasReusedImageIdsTarget) return;
+
+    const _ids = this.reusedImageIdsTarget.value.split(" ").filter(Boolean);
+    if (_ids.includes(String(id))) return;
+
+    this.reusedImageIdsTarget.value = [..._ids, id].join(" ");
+  }
+
+  // A reuse pick renders as a plain "good" item (so it gets the same
+  // EXIF/geocode treatment as any already-attached image -- see
+  // item_templates_controller.rb) but carries data-reused="true" so
+  // its id lands in good_image_ids (newly, since it wasn't there at
+  // page load) and in reused_image_ids (for log_reuse_for at save).
+  registerReuseIfNeeded(element) {
+    if (element.dataset.reused !== "true") return;
+
+    const id = element.dataset.imageUuid;
+    this.addGoodImageId(id);
+    this.addReusedImageId(id);
+  }
+
   itemTargetConnected(itemElement) {
     itemElement.dataset.formImagesItem = "connected";
-    if (itemElement.dataset.imageStatus == "good") return;
+    if (itemElement.dataset.imageStatus == "good") {
+      this.registerReuseIfNeeded(itemElement);
+      return;
+    }
 
     this.sortCarousel();
     // Attach a reference to the dom element to the item object so we can

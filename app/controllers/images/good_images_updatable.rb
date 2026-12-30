@@ -1,29 +1,26 @@
 # frozen_string_literal: true
 
 module Images
-  # Shared "good_image_ids" lifecycle -- the full set of images a
-  # record should end up attached to after Save: already-attached
-  # images on edit, plus any newly selected uploads, reconciled by
-  # Save into both an attach step (per-controller -- see
-  # attach_good_images on each including controller) and the shared
-  # detach step below. Included by ObservationsController and
-  # GlossaryTermsController.
+  # Shared "good_image_ids" lifecycle: the full set of images a
+  # record should end up attached to after Save. Already-attached
+  # images on edit, plus newly selected uploads. Save reconciles
+  # this via each including controller's attach_good_images, plus
+  # the shared detach step below. Included by ObservationsController
+  # and GlossaryTermsController.
   #
   # The including controller supplies:
-  # - `good_images_target` -- the record (@observation/@glossary_term)
-  # - `good_images_param_key` -- its top-level params key (:observation/
-  #   :glossary_term)
+  # - `good_images_target`: the record, @observation or @glossary_term
+  # - `good_images_param_key`: its top-level params key
   module GoodImagesUpdatable
     extend ActiveSupport::Concern
 
     private
 
-    # List of images already uploaded (or already attached, on edit)
-    # but not yet confirmed -- tracked across requests by
-    # good_image_ids, a hidden field the upload controller fills in
-    # as each upload succeeds. Also applies any per-image field edits
-    # submitted alongside it (Form::UploadGallery::Fields'
-    # good_image[<id>][...] namespace).
+    # Images already uploaded or attached, not yet confirmed.
+    # good_image_ids tracks them across requests; the upload
+    # controller fills it in as each upload succeeds. Also applies
+    # per-image field edits submitted in the good_image[<id>][...]
+    # namespace.
     def update_good_images
       ids = params.dig(good_images_param_key, :good_image_ids) || ""
       @good_images = ids.split.filter_map { |id| Image.safe_find(id.to_i) }
@@ -36,6 +33,15 @@ module Images
 
         update_good_image_edit(image, args)
       end
+    end
+
+    # Ids picked via the Reuse modal, staged into good_image_ids
+    # alongside the rest -- a subset of them, read so the including
+    # controller's attach_good_images can log a reuse pick with
+    # `log_reuse_for` instead of `log_create_for`.
+    def reused_image_ids
+      ids = params.dig(good_images_param_key, :reused_image_ids) || ""
+      ids.split.to_set(&:to_i)
     end
 
     def update_good_image_edit(image, args)
@@ -63,11 +69,10 @@ module Images
       end
     end
 
-    # Anything currently attached but missing from the submitted
-    # good_image_ids has been removed in the carousel, so detach it.
-    # Reads good_image_ids straight from params, not @good_images --
-    # Observation calls this before update_good_images sets
-    # @good_images, so this stands independent of that call order.
+    # Detaches anything currently attached but missing from the
+    # submitted good_image_ids. Reads good_image_ids from params
+    # directly, not @good_images, since Observation calls this
+    # before update_good_images sets @good_images.
     def detach_removed_images
       new_ids = params.dig(good_images_param_key, :good_image_ids)&.split ||
                 []

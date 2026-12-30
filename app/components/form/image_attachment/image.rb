@@ -1,12 +1,11 @@
 # frozen_string_literal: true
 
-# Current (or staged) image plus Remove/Reset, both hidden when
-# there's no image. Remove/Reset render as absolutely-positioned
-# top-left/top-right overlays on the outer wrap rather than inside
-# preview_class's box, so they aren't clipped to it when preview_class
-# is narrower than the panel (e.g. profile's max-width).
-# image-attachment_controller.js swaps the `<img>` src for a new
-# file's local preview and toggles Remove; nothing here saves.
+# Current or staged image plus Remove/Reset, both hidden when
+# there's no image. Remove/Reset overlay the outer wrap, not
+# preview_class's box, so they aren't clipped when preview_class is
+# narrower than the panel, for example profile's max-width.
+# image-attachment_controller.js swaps the `<img>` src and toggles
+# Remove. Nothing here saves.
 class Components::Form::ImageAttachment::Image < Components::Base
   include Phlex::Slotable
 

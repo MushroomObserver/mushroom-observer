@@ -3,20 +3,19 @@
 class Components::ApplicationForm < Superform::Rails::Form
   # Bootstrap file input field component with form-group wrapper and slots.
   #
-  # A single-file field gets file-input's type/size validation even
-  # with a custom controller -- both actions fire on `change`,
-  # file-input's listed first. `multiple: true` skips validation:
-  # file-input#validate checks `files[0]` only, which would wrongly
-  # clear a multi-file selection over one bad file.
+  # A single-file field always gets file-input's validation, even
+  # with a custom controller. `multiple: true` skips it instead,
+  # since file-input only checks `files[0]`.
   #
   # @example Default
   #   form.file_field(:image)
   #
-  # @example Custom controller, single file (validation still applies)
+  # @example Custom controller, single file. Validation still applies.
   #   form.file_field(:upload, controller: "image-attachment",
-  #                            action: "change->image-attachment#select")
+  #                            action: "change->image-attachment" \
+  #                                    "#addSelectedFiles")
   #
-  # @example Custom controller, multiple files (no validation)
+  # @example Custom controller, multiple files. No validation.
   #   form.file_field(:images, multiple: true,
   #                            controller: "form-images--observation",
   #                            action: "change->form-images--observation" \
@@ -61,11 +60,8 @@ class Components::ApplicationForm < Superform::Rails::Form
       class_names(base, wrap_class)
     end
 
-    # A custom controller's scope is an ancestor element the caller
-    # already set up (e.g. the div wrapping both this field and the
-    # gallery/preview it's paired with) -- this wrapper doesn't
-    # repeat it, only declares `file-input`'s scope, which belongs
-    # here. See the class comment for when that's skipped.
+    # Declares only `file-input`'s scope here. A custom controller's
+    # scope is set up by an ancestor element already.
     def wrapper_data
       return {} if skip_validation?
 
@@ -124,9 +120,8 @@ class Components::ApplicationForm < Superform::Rails::Form
       attributes[:controller].present?
     end
 
-    # file-input's validate action is listed first -- it clears an
-    # invalid file before the custom controller's `change` action,
-    # next in the same `data-action` list, sees it.
+    # file-input's validate action is listed first, so it clears an
+    # invalid file before the custom controller's action sees it.
     def merged_data_attributes
       action = [default_action, attributes[:action]].compact.join(" ")
       custom_data_attributes(action: action).merge(validation_data_attrs)

@@ -12,6 +12,8 @@ class Components::Form::UploadGallery::TurboStreamThumb < Components::Base
   prop :carousel_id, ::String,
        default: "observation_upload_images_carousel"
   prop :upload_controller, ::String, default: "form-images--observation"
+  prop :image_status, _Union(:upload, :good), default: :upload
+  prop :reused, _Boolean, default: false
 
   def view_template
     li(id: "carousel_thumbnail_#{@img_id}",
@@ -21,10 +23,11 @@ class Components::Form::UploadGallery::TurboStreamThumb < Components::Base
          slide_to: "0",
          "#{@upload_controller}-target": "thumbnail",
          image_uuid: @img_id,
-         image_status: "upload"
+         image_status: @image_status.to_s,
+         reused: @reused.to_s
        }) do
       render(Components::ImageGallery::Thumbnail.new(
-               user: @user, image: @image, upload: true
+               user: @user, image: @image, upload: @image_status == :upload
              ))
     end
   end

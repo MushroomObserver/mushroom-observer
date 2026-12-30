@@ -2,15 +2,20 @@
 
 module Images
   # Per-item carousel-slide template, fetched once per newly-selected
-  # file (before it's uploaded) by every form-images family controller
-  # (see app/javascript/controllers/form-images/base_controller.js#
-  # loadAndDisplayItem). Dispatched by `target_type` -- Observation's
-  # request renders its full carousel slide (with EXIF wiring);
-  # GlossaryTerm's renders the same slide/thumb pair, minus EXIF, under
-  # a different params namespace and carousel.
+  # file, before upload. See form-images/base_controller.js#
+  # loadAndDisplayItem. Dispatched by `target_type`. Observation
+  # renders its full slide with EXIF wiring; GlossaryTerm renders the
+  # same slide/thumb pair without EXIF, under a different namespace.
   class ItemTemplatesController < ApplicationController
+    include Attachable
+
     before_action :login_required
     layout false
+
+    # Single belongs_to :image targets reach #new to stage a reuse
+    # pick in place (see form-images--reuse-panel_controller.js),
+    # instead of the carousel prepend the other branches render.
+    SINGLE_SLOT_TARGETS = %w[User Project].freeze
 
     TARGET_CONFIG = {
       "Observation" => {
@@ -30,25 +35,102 @@ module Images
     }.freeze
 
     def new
+      if SINGLE_SLOT_TARGETS.include?(params[:target_type])
+        render_slot_stage
+        return
+      end
+
       @config = TARGET_CONFIG.fetch(params[:target_type],
                                     TARGET_CONFIG["Observation"])
-      @image = Image.new(user: @user, when: Time.zone.now,
-                         copyright_holder: @user.legal_name)
-      render(turbo_stream: [
-               prepend_item_template, prepend_thumbnail_template
-             ])
+      if reuse_image_ids.present?
+        render(turbo_stream: reuse_templates)
+      else
+        render_blank_upload_preview
+      end
     end
 
     private
 
-    def prepend_item_template
+    # Project/Profile's single image slot: stage a reuse pick by
+    # turbo_stream-replacing the whole Slot (preview, fields, hidden
+    # image_id) in place -- no attach, no redirect. Form-images--
+    # reuse-panel#stage then closes the panel on success.
+    def render_slot_stage
+      return unless (@target = find_target!(params[:target_type],
+                                            params[:target_id]))
+      return unless check_target_permission?(params[:target_type])
+      return head(:not_found) unless stage_image
+
+      render(turbo_stream: slot_stage_stream)
+    end
+
+    def stage_image
+      image = Image.safe_find(params[:image_id])
+      return nil unless image
+
+      @target.image_id = image.id
+    end
+
+    def slot_stage_stream
+      turbo_stream.replace(
+        Components::Form::ImageAttachment::Slot.dom_id(@target),
+        slot_fragment
+      )
+    end
+
+    def slot_fragment
+      case @target
+      when ::User
+        Components::Form::ImageAttachment::Slot.new(
+          target: @target, user: @target, record_param: :user,
+          preview_class: "profile-image-wrap d-block", centered: true
+        )
+      when ::Project
+        Components::Form::ImageAttachment::Slot.new(
+          target: @target, user: @user, record_param: :project,
+          preview_class: "banner-image-wrap banner-image-wrap-form mb-2",
+          crop_hint: :form_projects_image_crop_hint.l
+        )
+      end
+    end
+
+    # Checkboxed picks from the Reuse modal: one or more existing,
+    # already-saved images, rendered as "good" so they get the same
+    # EXIF/geocode and editable-field treatment a saved image already
+    # gets (see the image-reuse plan for why).
+    def reuse_image_ids
+      Array(params[:image_ids]).map(&:to_s).compact_blank
+    end
+
+    def reuse_templates
+      Image.where(id: reuse_image_ids).flat_map do |image|
+        [prepend_item_template(image:, image_status: :good, reused: true),
+         prepend_thumbnail_template(image:, image_status: :good,
+                                    reused: true)]
+      end
+    end
+
+    def render_blank_upload_preview
+      @image = Image.new(user: @user, when: Time.zone.now,
+                         copyright_holder: @user.legal_name)
+      render(turbo_stream: [
+               prepend_item_template(image: @image,
+                                     img_id: params.permit(:img_id)[:img_id]),
+               prepend_thumbnail_template(
+                 image: @image, img_id: params.permit(:img_id)[:img_id]
+               )
+             ])
+    end
+
+    def prepend_item_template(image:, img_id: image.id.to_s,
+                              image_status: :upload, reused: false)
       turbo_stream.prepend(
         "added_images",
         ::Components::Form::UploadGallery::TurboStreamSlide.new(
-          user: @user, image: @image,
-          img_id: params.permit(:img_id)[:img_id],
+          user: @user, image:, img_id:,
           file_name: params.permit(:file_name)[:file_name],
           file_size: params.permit(:file_size)[:file_size],
+          image_status:, reused:,
           record_param: @config[:record_param],
           upload_controller: @config[:upload_controller],
           exif_controller: @config[:exif_controller],
@@ -57,14 +139,15 @@ module Images
       )
     end
 
-    def prepend_thumbnail_template
+    def prepend_thumbnail_template(image:, img_id: image.id.to_s,
+                                   image_status: :upload, reused: false)
       turbo_stream.prepend(
         "added_thumbnails",
         ::Components::Form::UploadGallery::TurboStreamThumb.new(
-          user: @user, image: @image,
-          img_id: params.permit(:img_id)[:img_id],
+          user: @user, image:, img_id:,
           carousel_id: @config[:carousel_id],
-          upload_controller: @config[:upload_controller]
+          upload_controller: @config[:upload_controller],
+          image_status:, reused:
         )
       )
     end

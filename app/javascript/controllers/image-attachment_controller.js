@@ -13,6 +13,9 @@ import { bindDragDropPaste } from "controllers/form-images/drag_drop_paste"
 //
 // Connects to data-controller="image-attachment"
 export default class extends Controller {
+  // Select and take-photo both mark their file input `upload` --
+  // `remove()` iterates `uploadTargets` (plural) to clear whichever
+  // one has a pending file, not just the first declared.
   static targets = [
     "upload", "uploadFields", "previewImg", "removeWrapper", "imageId",
     "addControls", "emptyMessage"
@@ -37,8 +40,10 @@ export default class extends Controller {
 
   // Picking a file doesn't upload it -- it stages the selection,
   // previews it in the slot, and reveals the copyright/license fields
-  // so those can be set before the form is submitted.
-  select({ target }) {
+  // so those can be set before the form is submitted. Shared by both
+  // the select button and the take-photo capture input -- same
+  // handler name the form-images carousel controllers use.
+  addSelectedFiles({ target }) {
     this.addFiles(target.files)
   }
 
@@ -74,7 +79,7 @@ export default class extends Controller {
   // controls, hidden up to now so Remove is the only thing offered
   // alongside an image that's already there.
   remove() {
-    this.uploadTarget.value = ""
+    this.uploadTargets.forEach((el) => { el.value = "" })
     this.pendingFiles = null
     this.uploadFieldsTarget.classList.add("d-none")
     this.previewImgTarget.src = ""

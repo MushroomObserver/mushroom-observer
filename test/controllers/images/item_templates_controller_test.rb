@@ -41,5 +41,44 @@ module Images
       assert_response(:success)
       assert_select("[data-form-images--observation-target='item']")
     end
+
+    # A reuse pick (one or more existing image_ids) renders the
+    # "good" status path -- no upload namespace, no FileReader hook --
+    # with a reused marker so the JS can log it as reused, not created.
+    def test_new_for_reuse_pick
+      login("dick")
+      image = images(:in_situ_image)
+      get(:new, params: { target_type: "Observation",
+                          image_ids: [image.id.to_s] })
+
+      assert_response(:success)
+      assert_select(
+        "[data-form-images--observation-target='item']" \
+        "[data-image-status='good'][data-reused='true']" \
+        "[data-image-uuid='#{image.id}']"
+      )
+      assert_select(
+        "[data-form-images--observation-target='thumbnail']" \
+        "[data-image-status='good'][data-reused='true']"
+      )
+    end
+
+    def test_new_for_reuse_pick_multiple
+      login("dick")
+      image1 = images(:in_situ_image)
+      image2 = images(:turned_over_image)
+      get(:new, params: { target_type: "GlossaryTerm",
+                          image_ids: [image1.id.to_s, image2.id.to_s] })
+
+      assert_response(:success)
+      assert_select(
+        "[data-form-images--glossary-term-target='item']" \
+        "[data-image-uuid='#{image1.id}']"
+      )
+      assert_select(
+        "[data-form-images--glossary-term-target='item']" \
+        "[data-image-uuid='#{image2.id}']"
+      )
+    end
   end
 end

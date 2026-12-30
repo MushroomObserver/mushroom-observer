@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-# Editable image-upload carousel -- shared by Observation's form and
+# Editable image-upload carousel, shared by Observation's form and
 # GlossaryTerm's. Wraps the `Components::Carousel` primitive in
-# form-specific chrome (Stimulus targets for the upload-handling and,
-# when present, EXIF-handling controller; a wrapped controls strip; and
-# `d-none` toggle on the indicator list when there's only one image) and
-# registers per-image slides + thumbnails via the carousel's
+# form-specific chrome: Stimulus targets, a controls strip, and a
+# `d-none` toggle on the indicator list when there's only one image.
+# Registers per-image slides and thumbnails via the carousel's
 # `c.item(...) { … }` / `c.thumb(...) { … }` API.
 #
 # @example
@@ -22,22 +21,22 @@ class Components::Form::UploadGallery < Components::Base
   prop :carousel_id, ::String,
        default: "observation_upload_images_carousel"
   prop :obs_thumb_id, _Nilable(::Integer), default: nil
-  # `{ image_id => exif_hash }`. Inner hash is camera/EXIF metadata
-  # (strings / nils); validated as a plain Hash so callers aren't
-  # locked into a specific key/value shape.
+  # `{ image_id => exif_hash }`. The inner hash is camera/EXIF
+  # metadata, strings or nils, validated as a plain Hash so callers
+  # aren't locked into a specific key/value shape.
   prop :exif_data, _Hash(::Integer, ::Hash), default: -> { {} }
-  # The owning record's top-level params key -- threaded through to
-  # FieldProxy (per-image fields, thumb radio name) so this gallery can
-  # serve more than Observation.
+  # The owning record's top-level params key. This threads through to
+  # FieldProxy for per-image fields and the thumb radio name, so this
+  # gallery can serve more than Observation.
   prop :record_param, ::String, default: "observation"
   # Stimulus identifiers for the upload-handling and EXIF-handling
   # controllers wired onto each slide/thumbnail. `exif_controller: nil`
-  # omits the EXIF data attributes/action -- GlossaryTerm has no EXIF
-  # wiring, unlike Observation.
+  # omits the EXIF data attributes and action, since GlossaryTerm has
+  # no EXIF wiring.
   prop :upload_controller, ::String, default: "form-images--observation"
   prop :exif_controller, _Nilable(::String), default: "form-images--exif"
-  # GlossaryTerm's date is a copyright year, not a capture date --
-  # see Components::Form::ImageFields's `year_only:`.
+  # GlossaryTerm's date is a copyright year, not a capture date. See
+  # Components::Form::ImageFields's `year_only:`.
   prop :year_only, _Boolean, default: false
 
   def view_template
@@ -102,9 +101,8 @@ class Components::Form::UploadGallery < Components::Base
     end
   end
 
-  # Matches the legacy `data: { … geocode: @camera_info.to_json unless
-  # @upload }` pattern: geocode only emitted for non-upload slides; an
-  # `{}` exif hash still serializes to "{}". Both are skipped when this
+  # geocode is only emitted for non-upload slides. An empty exif
+  # hash still serializes to "{}". Both are skipped when this
   # gallery has no EXIF wiring.
   def upload_slide_data(image, upload)
     img_id_for_dom = image&.id || "img_id_missing"
@@ -155,16 +153,13 @@ class Components::Form::UploadGallery < Components::Base
     end
   end
 
-  # `image_status: "good"` -- sibling slides are pre-existing images
-  # from another observation, not editable here. The upload
-  # controller's `itemTargetConnected` returns early on "good"/"upload";
-  # anything else logs an error and skips. Sibling-specific UI is gated
-  # by the `sibling: true` prop, not the status string.
+  # `image_status: "good"` means a pre-existing image from another
+  # observation, not editable here. The upload controller only acts
+  # on "good" and "upload". Sibling UI is gated separately, by
+  # `sibling: true`.
   #
-  # geocode carries the image's EXIF location (empty when it has
-  # none, so "Use this info" leaves the coords alone); exif_date
-  # carries the reflection's date for the same button to adopt. Both
-  # are sibling/EXIF concepts that only apply with EXIF wiring.
+  # geocode carries the image's EXIF location, empty when there is
+  # none. exif_date carries the reflection's date.
   def sibling_slide_data(image)
     img_id_for_dom = image&.id || "img_id_missing"
     data = item_target_data(img_id_for_dom, "good")
@@ -175,7 +170,7 @@ class Components::Form::UploadGallery < Components::Base
     data
   end
 
-  # Only the image's EXIF location, and only when present -- an empty
+  # Only the image's EXIF location, and only when present. An empty
   # string tells the EXIF controller to leave the observation's
   # coordinates alone.
   def sibling_geocode(image)

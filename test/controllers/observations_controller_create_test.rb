@@ -1893,6 +1893,29 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     assert_not_equal("Forced change", img.reload.notes)
   end
 
+  # An id in both good_image_ids and reused_image_ids (staged via the
+  # Reuse modal) logs as reused; an id only in good_image_ids (a
+  # fresh upload) logs as created.
+  def test_create_observation_logs_reused_image_separately_from_created
+    login("rolf")
+    reused_image = images(:in_situ_image)
+    created_image = images(:turned_over_image)
+
+    params = create_params_with_name.merge(
+      observation: create_params_with_name[:observation].merge(
+        good_image_ids: "#{reused_image.id} #{created_image.id}",
+        reused_image_ids: reused_image.id.to_s
+      )
+    )
+    post(:create, params: params)
+
+    obs = Observation.find_by(where: "Somewhere, Massachusetts, USA")
+    assert_not_nil(obs, "Cannot find Observation")
+    notes = obs.rss_log.notes
+    assert_match(/log_image_reused/, notes)
+    assert_match(/log_image_created/, notes)
+  end
+
   # `validate_field_slip` rejects both of these before the save, so the
   # post-save branches only fire when the slip changed underneath us
   # between validation and application. A real race can't be staged, so

@@ -291,6 +291,27 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_equal(image, term.thumb_image)
   end
 
+  # An id in both good_image_ids and reused_image_ids (staged via the
+  # Reuse modal) logs as reused; an id only in good_image_ids (a
+  # fresh upload) logs as created.
+  def test_create_glossary_term_logs_reused_image_separately_from_created
+    reused_image = images(:disconnected_coprinus_comatus_image)
+    created_image = images(:in_situ_image)
+    login
+    params = create_term_params
+    params[:glossary_term][:good_image_ids] =
+      "#{reused_image.id} #{created_image.id}"
+    params[:glossary_term][:reused_image_ids] = reused_image.id.to_s
+
+    post(:create, params: params)
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    notes = term.rss_log.notes
+    assert_match(/log_image_reused/, notes)
+    assert_match(/log_image_created/, notes)
+  end
+
   # must_have_description_or_image checks `thumb_image` at save time
   # -- the uploaded image's id has to set `thumb_image` in memory
   # before `save`, not only after it's joined, or a description-less
@@ -621,11 +642,9 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     }.freeze
   end
 
-  # good_image_ids carries the term's current images forward -- the
-  # form always submits it pre-filled this way (see
-  # GlossaryTermsController#edit); omitting it here would detach every
-  # attached image, as GlossaryTermsController#detach_removed_images
-  # treats a missing id as "no longer wanted."
+  # good_image_ids must carry the term's current images. Omitting
+  # it detaches every attached image. detach_removed_images treats
+  # a missing id as "no longer wanted."
   def changes_to_conic
     term = glossary_terms(:conic_glossary_term)
     {

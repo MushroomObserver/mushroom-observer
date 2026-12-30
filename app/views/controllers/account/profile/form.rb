@@ -75,20 +75,15 @@ module Views::Controllers::Account::Profile
     end
 
     def render_image_fields
-      render(Components::Form::ImageAttachment.new(
-               image: model.image, user: model, record_param: :user,
-               file_field_label: :image_attachment_upload.l,
+      render(Components::Form::ImageAttachment::Slot.new(
+               target: model, user: model, record_param: :user,
                preview_class: "profile-image-wrap d-block",
                centered: true
              )) do |ui|
-        ui.with_reuse_button { render_reuse_image_button }
         ui.with_reset_button { render_reset_staged_image_link } if
           @show_reset_link
         ui.with_file_field_append { render_file_field_append }
       end
-      hidden_field("user[image_id]", value: model.image_id,
-                                     data: { image_attachment_target:
-                                             "imageId" })
     end
 
     # Undoes a reuse pick that hasn't been saved -- drops back to this
@@ -102,12 +97,6 @@ module Views::Controllers::Account::Profile
 
     def render_file_field_append
       Help(element: :span, content: "(33%)", class: "ml-2")
-    end
-
-    def render_reuse_image_button
-      tab = ::Tab::Image::Reuse.new(target: model)
-      Button(type: :get, name: tab.title, target: tab.path,
-             icon: tab.html_options[:icon], show_label: :always)
     end
   end
 end

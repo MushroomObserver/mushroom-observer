@@ -16,6 +16,11 @@ module Views::Layouts
     prop :anchor, _Nilable(::String), default: nil
     # Passed from the helper which has access to request/params.
     prop :request_url, ::String # Full URL w/ query params, for links
+    # Extra data: attrs merged onto every number-pagination link --
+    # e.g. the image Reuse panel's refresh action, so a page click
+    # fetches in place instead of navigating away (letter pagination
+    # doesn't carry this; images have no letter-pagination caller).
+    prop :link_data, _Hash(Symbol, String), default: -> { {} }
 
     def view_template
       return unless sorter_slot? || type_filters_slot? ||
@@ -99,7 +104,8 @@ module Views::Layouts
         :of.l
       end
       render(Components::Navbar::Text.new(class: "mx-0")) do
-        Link(type: :get, name: max_page.to_s, target: max_url)
+        Link(type: :get, name: max_page.to_s, target: max_url,
+             data: @link_data)
       end
     end
 
@@ -126,7 +132,8 @@ module Views::Layouts
       url = pagination_link_url(page)
 
       Button(type: :get, name: direction.to_s.to_sym.ti, target: url,
-             icon: direction, variant: :link, size: :lg, class: classes)
+             icon: direction, variant: :link, size: :lg, class: classes,
+             data: @link_data)
     end
 
     # Build URL for pagination links (prev/next page, max page link).
@@ -184,7 +191,8 @@ module Views::Layouts
       render(Components::InputGroup::Addon.new) do
         Button(
           type: :get, name: :goto.ti, target: href, variant: :outline,
-          class: "px-2", data: { page_input_target: "goToLink" }
+          class: "px-2",
+          data: @link_data.merge(page_input_target: "goToLink")
         ) { Icon(type: :goto, title: tooltip, center_tooltip: true) }
       end
     end

@@ -59,28 +59,5 @@ module Tab::Image
       assert_includes(tab.path, @name.search_name)
       assert(tab.html_options[:external])
     end
-
-    def test_reuse
-      [projects(:eol_project), users(:rolf),
-       glossary_terms(:conic_glossary_term),
-       observations(:minimal_unknown_obs)].each do |target|
-        tab = Tab::Image::Reuse.new(target: target)
-
-        assert_equal(:image_attachment_reuse.l, tab.title)
-        assert_equal(
-          routes.images_reuse_path(target_type: target.class.name,
-                                   target_id: target.id),
-          tab.path
-        )
-        assert_equal(:reuse, tab.html_options[:icon])
-        assert_equal(target, tab.model)
-      end
-    end
-
-    def test_reuse_omits_target_id_for_unpersisted_target
-      tab = Tab::Image::Reuse.new(target: Project.new)
-
-      assert_equal(routes.images_reuse_path(target_type: "Project"), tab.path)
-    end
   end
 end

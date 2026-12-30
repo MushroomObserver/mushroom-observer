@@ -44,8 +44,14 @@ module Images
       get(:index, params: params)
 
       assert_response(:success)
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "Observation", target_id: obs.id)
+      # Observation is a multi-select target now -- picks stage via
+      # the Reuse modal's checkboxes, not this id-entry form.
+      assert_select(
+        "form[action=?]",
+        reuse_image_path(PLACEHOLDER_ID, target_type: "Observation",
+                                         target_id: obs.id),
+        count: 0
+      )
     end
 
     def test_reuse_image_page_access__all_images
@@ -73,6 +79,30 @@ module Images
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
                     "should show a pagination nav")
+    end
+
+    # The Reuse panel on any of the four forms fetches this via
+    # form-images--reuse-panel's turbo-stream request.
+    def test_reuse_index_turbo_stream_for_observation
+      obs = observations(:agaricus_campestris_obs)
+      login("rolf")
+      get(:index, params: { target_id: obs.id, target_type: "Observation" },
+                  format: :turbo_stream)
+
+      assert_response(:success)
+      assert_select("turbo-stream[action='remove'][target='reuse_panel']")
+      assert_select(
+        "turbo-stream[action='before'][target='translators_credit']"
+      )
+    end
+
+    # A brand-new Observation has no id yet -- the modal must still
+    # open so a pick can be staged before the record is created.
+    def test_reuse_index_for_new_observation
+      login("rolf")
+      get(:index, params: { target_type: "Observation" })
+
+      assert_response(:success)
     end
 
     def test_add_image_to_obs_by_id
@@ -226,9 +256,23 @@ module Images
       glossary_term = glossary_terms(:conic_glossary_term)
       params = { target_id: glossary_term.id, target_type: "GlossaryTerm" }
       requires_login(:index, params)
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "GlossaryTerm",
-                         target_id: glossary_term.id)
+      # GlossaryTerm is a multi-select target now -- picks stage via
+      # the Reuse modal's checkboxes, not this id-entry form.
+      assert_select(
+        "form[action=?]",
+        reuse_image_path(PLACEHOLDER_ID, target_type: "GlossaryTerm",
+                                         target_id: glossary_term.id),
+        count: 0
+      )
+    end
+
+    # A brand-new GlossaryTerm has no id yet -- the modal must still
+    # open so a pick can be staged before the record is created.
+    def test_reuse_index_for_new_glossary_term
+      login("rolf")
+      get(:index, params: { target_type: "GlossaryTerm" })
+
+      assert_response(:success)
     end
 
     def test_reuse_image_page_access_for_glossary_term__all_images
@@ -299,11 +343,6 @@ module Images
         target_type: "GlossaryTerm"
       }
       login("mary")
-      get(:index, params: { target_id: glossary_term.id.to_s,
-                            target_type: "GlossaryTerm" })
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "GlossaryTerm",
-                         target_id: glossary_term.id)
 
       # force glossary_term.add_image to fail. `find_or_goto_index`
       # uses `GlossaryTerm.show_includes.find_by` — stub the class +
@@ -471,7 +510,7 @@ module Images
     end
 
     # No target_id -- picking for a project that isn't created yet
-    # (Tab::Image::Reuse#path omits it when model.id is nil).
+    # (ImageAddUI's reuse button omits it when model.id is nil).
     # Any logged-in user may browse the picker; there's no project
     # yet to check edit permission against.
     def test_reuse_image_page_access_for_new_project

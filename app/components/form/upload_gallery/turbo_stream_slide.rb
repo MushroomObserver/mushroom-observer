@@ -15,6 +15,8 @@ class Components::Form::UploadGallery::TurboStreamSlide < Components::Base
   prop :img_id, ::String
   prop :file_name, _Nilable(::String), default: nil
   prop :file_size, _Nilable(::String), default: nil
+  prop :image_status, _Union(:upload, :good), default: :upload
+  prop :reused, _Boolean, default: false
   prop :record_param, ::String, default: "observation"
   prop :upload_controller, ::String, default: "form-images--observation"
   prop :exif_controller, _Nilable(::String), default: "form-images--exif"
@@ -28,9 +30,9 @@ class Components::Form::UploadGallery::TurboStreamSlide < Components::Base
                user: @user,
                image: @image,
                img_id: @img_id,
-               upload: true,
+               upload: @image_status == :upload,
                obs_thumb_id: nil,
-               camera_info: { file_name: @file_name, file_size: @file_size },
+               camera_info: camera_info,
                record_param: @record_param,
                upload_controller: @upload_controller,
                exif_controller: @exif_controller,
@@ -41,11 +43,25 @@ class Components::Form::UploadGallery::TurboStreamSlide < Components::Base
 
   private
 
+  # A reuse pick has no local file to preview, so camera_info only
+  # needs what the carousel's "good_image" path already shows --
+  # date and original filename. GPS loads separately via
+  # Components::Form::CameraInfo's lazy EXIFGeocodeJob frame, keyed
+  # off `upload: false`, not off anything passed here.
+  def camera_info
+    return { file_name: @file_name, file_size: @file_size } if
+      @image_status == :upload
+
+    { date: @image&.when&.strftime("%d-%B-%Y"),
+      file_name: @image&.original_name }
+  end
+
   def item_data
     data = {
       "#{@upload_controller}-target": "item",
       image_uuid: @img_id,
-      image_status: "upload"
+      image_status: @image_status.to_s,
+      reused: @reused.to_s
     }
     if @exif_controller
       data[:"#{@exif_controller}-target"] = "item"

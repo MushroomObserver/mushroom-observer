@@ -479,9 +479,9 @@ class ProjectsControllerTest < FunctionalTestCase
     )
   end
 
-  # The file rides along with the create request itself, rather than
-  # forwarding a previously-uploaded image's id (see the deferred-id
-  # test above).
+  # The file rides along with the create request, instead of
+  # forwarding a previously-uploaded image's id. See the deferred-id
+  # test above.
   def test_create_project_with_uploaded_file
     setup_image_dirs
     title = "Project With An Uploaded Image"

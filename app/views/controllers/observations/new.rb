@@ -47,7 +47,9 @@ module Views::Controllers::Observations
       container_class(:wide)
       content_padding(:panels)
 
-      render(Form.new(@observation, **form_attrs))
+      render(Components::Form::ReusePanelHost.new) do
+        render(Form.new(@observation, **form_attrs))
+      end
     end
 
     private

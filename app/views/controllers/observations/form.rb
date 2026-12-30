@@ -181,7 +181,8 @@ module Views::Controllers::Observations
 
     def render_upload_body(panel)
       panel.with_body(collapse: true, id: "observation_upload") do
-        render(Upload.new(form: self, good_images: @good_images))
+        render(Upload.new(form: self, good_images: @good_images,
+                          observation: model))
       end
     end
 

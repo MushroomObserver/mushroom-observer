@@ -10,12 +10,41 @@ module Views::Controllers::Images::Reuse
       @obs = observations(:minimal_unknown_obs)
     end
 
-    def test_renders_form_and_image_matrix
+    # Observation is a multi-select target -- checkboxes + "Add
+    # selected" instead of the id-entry form, no per-image attach.
+    def test_renders_checkbox_grid_for_observation
       image = images(:in_situ_image)
       html = render_index(objects: [image])
 
+      assert_no_html(html, "input[name='image_reuse[img_id]']")
+      assert_html(html, "#box_#{image.id}")
+      assert_html(
+        html,
+        "input[type='checkbox'][value='#{image.id}']" \
+        "[data-form-images--reuse-selections-target='checkbox']"
+      )
+      assert_html(
+        html,
+        "[data-action='form-images--reuse-selections#addSelections']"
+      )
+    end
+
+    # Project keeps the original click-to-attach grid -- id-entry
+    # form present, no checkboxes.
+    def test_renders_click_to_attach_grid_for_project
+      project = projects(:eol_project)
+      image = images(:in_situ_image)
+      html = render_index(target: project, objects: [image])
+
       assert_html(html, "input[name='image_reuse[img_id]']")
       assert_html(html, "#box_#{image.id}")
+      assert_no_html(html, "input[type='checkbox']")
+      assert_html(
+        html,
+        "form[action='#{routes.reuse_image_path(image.id,
+                                                target_type: "Project",
+                                                target_id: project.id)}']"
+      )
     end
 
     def test_renders_all_users_toggle_with_both_options
@@ -47,9 +76,9 @@ module Views::Controllers::Images::Reuse
 
     private
 
-    def render_index(objects: [], all_users: false)
+    def render_index(target: @obs, objects: [], all_users: false)
       render(Index.new(
-               target: @obs,
+               target: target,
                user: @user,
                objects: objects,
                pagination_data: PaginationData.new,

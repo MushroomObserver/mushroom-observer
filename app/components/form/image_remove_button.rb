@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
-# "Remove" button for an image staged in a form -- a small red-text
-# "Remove" with a trailing icon. The caller supplies `class:`/`data:`
-# for the Stimulus wiring; this only fixes the shared visual shape
-# and label.
+# Shared Remove button. The caller supplies class:/data: for the
+# Stimulus wiring.
 class Components::Form::ImageRemoveButton < Components::Base
   prop :attributes, _Hash(Symbol, _Any?), :**
 

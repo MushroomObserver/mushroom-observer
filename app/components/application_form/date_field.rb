@@ -76,11 +76,9 @@ class Components::ApplicationForm < Superform::Rails::Form
       end
     end
 
-    # A caller that only cares about the year (a copyright date, not
-    # a capture date) still submits the full `when(1i/2i/3i)` triple
-    # -- day/month just stop being user-editable and always submit 1,
-    # so every other reader of this field (param parsing, JS that
-    # scans for `[id$="when_Ni"]`) keeps working unchanged.
+    # Year-only callers, for example a copyright date, still submit
+    # the full `when(1i/2i/3i)` triple. Day and month submit a
+    # fixed 1.
     def year_only?
       wrapper_options[:year_only]
     end

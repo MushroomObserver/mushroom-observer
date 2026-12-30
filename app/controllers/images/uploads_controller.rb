@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 module Images
-  # Builds a standalone Image from a raw file upload, with no target
-  # yet -- every record that uploads an image (Observation's
-  # multi-image carousel, GlossaryTerm's good_image_ids flow,
-  # Project/Profile's single-image slot) attaches it as part of its
-  # own form submission instead of here. Responds JSON.
+  # Builds a standalone Image from a raw file upload, with no
+  # target. Observation's carousel, GlossaryTerm's good_image_ids
+  # flow, and Project/Profile's single-image slot each attach it as
+  # part of their form submission, not here. Responds JSON.
   class UploadsController < ApplicationController
     before_action :login_required
 
@@ -30,10 +29,10 @@ module Images
     end
 
     def render_image(image, _args)
-      # No per-upload success flash: uploads now run concurrently (#5238),
-      # and MO's session-based flash loses writes under parallel requests.
-      # The created observation page already shows the uploaded images, so
-      # the per-image confirmation was redundant.
+      # No per-upload success flash. Uploads run concurrently, and
+      # MO's session-based flash loses writes under parallel
+      # requests. The created observation page already shows the
+      # uploaded images.
       render(json: image)
     end
 

@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
 # Copyright holder/date/license/notes/original_name fields for an
-# Image -- shared by Components::Form::ImageAttachment::Fields
-# (Project/Profile), Components::Form::UploadGallery::Fields
-# (Observation/GlossaryTerm), and the standalone Image edit form
-# (Views::Controllers::Observations::Images::Form). `field_for`
-# abstracts over the two ways a caller builds a field: a standalone
-# `FieldProxy` outside any form, or a Superform field bound to a
-# model inside one -- both answer to FieldFactoryMethods's `.text`/
-# `.date`/`.select`/`.textarea`.
+# Image. Shared by Components::Form::ImageAttachment::Fields for
+# Project/Profile, Components::Form::UploadGallery::Fields for
+# Observation/GlossaryTerm, and the standalone Image edit form.
+# `field_for` abstracts over a standalone `FieldProxy` or a
+# Superform field bound to a model. Both answer to
+# FieldFactoryMethods's `.text`/`.date`/`.select`/`.textarea`.
 class Components::Form::ImageFields < Components::Base
   prop :image, _Nilable(::Image)
   prop :user, ::User
