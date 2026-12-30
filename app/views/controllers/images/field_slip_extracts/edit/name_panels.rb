@@ -7,22 +7,14 @@
 # unsaved edits in place.
 module Views::Controllers::Images::FieldSlipExtracts
   class Edit::NamePanels < Views::Base
-    prop :image, ::Image
+    prop :groups, _Array(_Array(::Observation))
     prop :user, ::User
 
     def view_template
-      groups.each { |observations| render_panel(observations) }
+      @groups.each { |observations| render_panel(observations) }
     end
 
     private
-
-    # An Occurrence's panel names all its Observations, including those
-    # the photo isn't on.
-    def groups
-      @image.observations.includes(occurrence: :observations).sort_by(&:id).
-        map { |obs| obs.occurrence&.observations&.sort_by(&:id) || [obs] }.
-        uniq
-    end
 
     def render_panel(observations)
       primary = primary_for(observations)

@@ -189,7 +189,8 @@ module Views::Controllers::Images::FieldSlipExtracts
         end
         div(class: Components::Column.classes_for(xs: 12, md: 5, lg: 4)) do
           render_slip_photo
-          render(Edit::NamePanels.new(image: @extract.image, user: @user))
+          render(Edit::NamePanels.new(groups: @extract.observation_groups,
+                                      user: @user))
         end
       end
     end
