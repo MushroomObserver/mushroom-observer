@@ -8,7 +8,9 @@ GIT
 GEM
   remote: https://rubygems.org/
   specs:
-    RedCloth (4.3.4)
+    RedCloth (4.4.0)
+    RedCloth (4.4.0-arm64-darwin)
+    RedCloth (4.4.0-x86_64-linux-gnu)
     actioncable (7.2.4)
       actionpack (= 7.2.4)
       activesupport (= 7.2.4)
