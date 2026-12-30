@@ -118,6 +118,8 @@ module Views::Controllers::Images::FieldSlipExtracts
     # A single-line input silently drops this value's newlines on
     # save -- a textarea keeps them.
     def render_extracted_input(row)
+      return render_person_input(row) if row.person_row?
+
       value = row.extracted.to_s
       unless value.include?("\n")
         return text_field("value[#{row.field}]", value: value, label: false)
@@ -125,6 +127,16 @@ module Views::Controllers::Images::FieldSlipExtracts
 
       textarea_field("value[#{row.field}]", value: value, label: false,
                                             rows: value.count("\n") + 1)
+    end
+
+    # Collector and ID By suggest Participants, the review list's
+    # Project's first.
+    def render_person_input(row)
+      project_id = @context&.project&.id
+      autocompleter_field("value[#{row.field}]",
+                          type: :participant, value: row.extracted.to_s,
+                          label: false,
+                          controller_data: { project_id: }.compact)
     end
 
     # A value holding an iNaturalist observation id ticks itself and

@@ -133,8 +133,9 @@ module Views::Controllers::FieldSlips
 
     def render_collector_field
       autocompleter_field(:collector,
-                          type: :user,
-                          label: :collector.ti)
+                          type: :participant,
+                          label: :collector.ti,
+                          controller_data: participant_data)
     end
 
     def render_location_field
@@ -153,8 +154,14 @@ module Views::Controllers::FieldSlips
 
     def render_field_slip_id_by_field
       autocompleter_field(:field_slip_id_by,
-                          type: :user,
-                          label: :id_by.t)
+                          type: :participant,
+                          label: :id_by.t,
+                          controller_data: participant_data)
+    end
+
+    # Puts the slip's Project's Participants first.
+    def participant_data
+      { project_id: model.project_id }.compact
     end
 
     # --- Notes ---

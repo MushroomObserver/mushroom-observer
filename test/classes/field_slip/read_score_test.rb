@@ -163,6 +163,25 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_predicate(score({ "Collector" => "Dorothy Smullen" }), :matches?)
   end
 
+  # A known misspelling, or the iNat handle, of the collector's
+  # Participant is the same person written another way.
+  def test_a_spelling_of_the_collector_participant_is_formatting
+    andrew = participants(:karwowski_participant)
+    Observation::ParticipantSync.new(@obs).assign!([andrew])
+
+    assert_predicate(score({ "Collector" => "Andrew Karwowsk" }), :matches?)
+    assert_predicate(score({ "Collector" => "akarwowski" }), :matches?)
+  end
+
+  # Only Collector compares against the linked collector.
+  def test_id_by_does_not_borrow_the_collector_link
+    Observation::ParticipantSync.new(@obs).
+      assign!([participants(:karwowski_participant)])
+    @obs.update_columns(notes: { Field_Slip_ID_By: "Dawn Andersson" })
+
+    assert_not(score({ "ID By" => "akarwowski" }).matches?)
+  end
+
   def test_an_id_by_the_project_knows_settles_itself
     project = projects(:eol_project)
     project.add_observation(@obs)

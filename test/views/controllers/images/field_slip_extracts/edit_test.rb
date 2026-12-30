@@ -78,6 +78,18 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_html(html, "label[for*='value_ID']")
     end
 
+    def test_person_rows_suggest_participants
+      html = render_page(fields: { "Collector" => "Scott Shapiro",
+                                   "ID By" => "DHW" })
+
+      ["Collector", "ID By"].each do |field|
+        scope = "[data-controller='autocompleter--participant']"
+        assert_html(html, "#{scope} input[name='value[#{field}]']")
+        assert_html(html, "#{scope} [data-autocompleter--participant-target=" \
+                          "'pulldown']")
+      end
+    end
+
     # Exactly one `_method`, and it says patch: a second `_method`
     # hidden (Superform's own `post`) made Turbo submit the review as
     # a bare POST -- routed to `create`, which re-queued the scan and

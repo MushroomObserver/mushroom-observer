@@ -102,6 +102,16 @@ class FieldSlip::Extractor::PromptTest < UnitTestCase
     assert_includes(text, "#{fixture.name} = ")
   end
 
+  def test_lists_the_projects_participants_as_candidates
+    Observation::ParticipantSync.new(@obs).
+      assign!([participants(:karwowski_participant)])
+    text = prompt
+
+    assert_includes(text, "  Andrew Karwowski\n")
+    assert_includes(text, "return the name as listed")
+    assert_not_includes(text, participants(:hidden_participant).name)
+  end
+
   # The user table is a reading aid, not a substitution rule. Expanding
   # "dcs" to "Dorothy Smullen" destroys the value: the initials resolve
   # to a User two ways, the expanded display name resolves neither.

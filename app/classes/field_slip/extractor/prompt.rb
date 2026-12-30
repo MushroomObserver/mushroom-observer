@@ -16,6 +16,7 @@ class FieldSlip
     # equivalent 2025 site list, which is why it could not be reused.
     class Prompt
       MAX_ALIASES = 60
+      MAX_PEOPLE = 100
 
       def initialize(context)
         @context = context
@@ -23,8 +24,8 @@ class FieldSlip
       end
 
       def to_s
-        [preamble, field_rules, location_table, user_table, date_rule,
-         output_format].compact.join("\n\n")
+        [preamble, field_rules, location_table, user_table, people_list,
+         date_rule, output_format].compact.join("\n\n")
       end
 
       private
@@ -110,6 +111,21 @@ class FieldSlip
           "uses:\n#{rows}\n" \
           "Use the table only to read the handwriting. Return what is " \
           "WRITTEN -- the initials, not the expanded name."
+      end
+
+      # People already on the project's Observations. A name written
+      # out in full is often one of them, misspelled or abbreviated;
+      # initials stay as written, for the alias table to resolve.
+      def people_list
+        names = @context.participant_names(MAX_PEOPLE)
+        return nil if names.empty?
+
+        "People on this project who may be the \"Collector\" or " \
+          "\"ID By\":\n#{names.map { |name| "  #{name}" }.join("\n")}\n" \
+          "If a name written out in full is one of these people, return " \
+          "the name as listed. Return initials as written. If you are " \
+          "not sure which person is meant, return what is written and " \
+          "give that field \"low\" confidence."
       end
 
       def alias_rows(target_types)

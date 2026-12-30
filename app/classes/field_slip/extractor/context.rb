@@ -60,6 +60,22 @@ class FieldSlip
           filter_map { |a| [a.name, alias_target_name(a)] if a.target }
       end
 
+      # Names of the visible Participants on the project's Observations,
+      # the most often seen first.
+      def participant_names(limit)
+        return [] unless project
+
+        counts = project_participant_counts
+        Participant.visible.where(id: counts.keys).
+          sort_by { |p| [-counts[p.id], p.name] }.first(limit).map(&:name)
+      end
+
+      def project_participant_counts
+        ObservationParticipant.
+          where(observation_id: project.observations.select(:id)).
+          group(:participant_id).count
+      end
+
       def date_range
         return nil unless project&.start_date && project.end_date
 

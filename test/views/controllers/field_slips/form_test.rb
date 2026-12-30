@@ -48,7 +48,8 @@ module Views::Controllers::FieldSlips
       assert_html(html, "input[type='text'][name='field_slip[other_codes]']")
       assert_html(html, "input[type='checkbox'][name='field_slip[inat]']")
       # Autocompleter inputs for collector / location / name / id_by.
-      assert_html(html, "input[name='field_slip[collector]']")
+      assert_html(html, "[data-controller='autocompleter--participant'] " \
+                        "input[name='field_slip[collector]']")
       assert_html(html, "input[name='field_slip[location]']")
       assert_html(html, "input[name='field_slip[field_slip_name]']")
       assert_html(html, "input[name='field_slip[field_slip_id_by]']")
