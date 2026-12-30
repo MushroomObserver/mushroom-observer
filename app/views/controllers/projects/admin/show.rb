@@ -19,13 +19,11 @@ module Views::Controllers::Projects::Admin
       render_page_chrome
 
       # The page itself is full-width so the Reuse picker, a sibling
-      # of this Container, can render full-width too -- the text
-      # width limit applies just to the form + Danger Zone here.
-      render(Components::Form::ReusePanelHost.new) do
-        Container(width: :text) do
-          render_form
-          render_danger_zone
-        end
+      # of `#content`, can render full-width too -- the text width
+      # limit applies just to the form + Danger Zone here.
+      Container(width: :text) do
+        render_form
+        render_danger_zone
       end
     end
 

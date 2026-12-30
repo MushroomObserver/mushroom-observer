@@ -17,7 +17,7 @@ class Components::Form::ImageAddUITest < ComponentTestCase
     assert_html(html, "a", text: :image_attachment_reuse.l)
     assert_html(
       html,
-      "a[data-action='click->form-images--reuse-panel#open:prevent']" \
+      "a[data-action='click->content-pane#open:prevent']" \
       "[href$='target_type=Observation']"
     )
   end

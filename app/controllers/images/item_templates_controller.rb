@@ -13,8 +13,8 @@ module Images
     layout false
 
     # Single belongs_to :image targets reach #new to stage a reuse
-    # pick in place (see form-images--reuse-panel_controller.js),
-    # instead of the carousel prepend the other branches render.
+    # pick in place (see content-pane_controller.js), instead of the
+    # carousel prepend the other branches render.
     SINGLE_SLOT_TARGETS = %w[User Project].freeze
 
     TARGET_CONFIG = {

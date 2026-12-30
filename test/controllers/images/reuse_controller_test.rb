@@ -67,22 +67,25 @@ module Images
                     "user's images.")
     end
 
-    # layout_count: 1 forces 2 pages out of mary's 2 image fixtures.
+    # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
+    # image fixtures.
     def test_reuse_image_page_shows_pagination_when_multiple_pages
       obs = observations(:minimal_unknown_obs)
       assert_equal("mary", obs.user.login)
-      mary.update!(layout_count: 1)
 
       login("mary")
-      get(:index, params: { target_id: obs.id, target_type: "Observation" })
+      with_grid_num_per_page(1) do
+        get(:index,
+            params: { target_id: obs.id, target_type: "Observation" })
+      end
 
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
                     "should show a pagination nav")
     end
 
-    # The Reuse panel on any of the four forms fetches this via
-    # form-images--reuse-panel's turbo-stream request.
+    # The Reuse pane on any of the four forms fetches this via
+    # content-pane's turbo-stream request.
     def test_reuse_index_turbo_stream_for_observation
       obs = observations(:agaricus_campestris_obs)
       login("rolf")
@@ -91,9 +94,7 @@ module Images
 
       assert_response(:success)
       assert_select("turbo-stream[action='remove'][target='reuse_panel']")
-      assert_select(
-        "turbo-stream[action='before'][target='translators_credit']"
-      )
+      assert_select("turbo-stream[action='before'][target='footer']")
     end
 
     # A brand-new Observation has no id yet -- the modal must still
@@ -286,14 +287,16 @@ module Images
                     "user's images.")
     end
 
-    # layout_count: 1 forces 2 pages out of mary's 2 image fixtures.
+    # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
+    # image fixtures.
     def test_reuse_image_page_shows_pagination_for_glossary_term
       glossary_term = glossary_terms(:conic_glossary_term)
-      mary.update!(layout_count: 1)
 
       login("mary")
-      get(:index, params: { target_id: glossary_term.id,
-                            target_type: "GlossaryTerm" })
+      with_grid_num_per_page(1) do
+        get(:index, params: { target_id: glossary_term.id,
+                              target_type: "GlossaryTerm" })
+      end
 
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
@@ -417,12 +420,13 @@ module Images
       assert_redirected_to(edit_account_profile_path)
     end
 
-    # layout_count: 1 forces 2 pages out of mary's 2 image fixtures.
+    # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
+    # image fixtures.
     def test_reuse_image_page_shows_pagination_for_user
-      mary.update!(layout_count: 1)
-
       login("mary")
-      get(:index, params: { target_type: "User", target_id: mary.id })
+      with_grid_num_per_page(1) do
+        get(:index, params: { target_type: "User", target_id: mary.id })
+      end
 
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
@@ -534,6 +538,17 @@ module Images
     end
 
     private
+
+    # Forces pagination without needing 60+ image fixtures.
+    def with_grid_num_per_page(num)
+      original = ReuseController::GRID_NUM_PER_PAGE
+      ReuseController.send(:remove_const, :GRID_NUM_PER_PAGE)
+      ReuseController.const_set(:GRID_NUM_PER_PAGE, num)
+      yield
+    ensure
+      ReuseController.send(:remove_const, :GRID_NUM_PER_PAGE)
+      ReuseController.const_set(:GRID_NUM_PER_PAGE, original)
+    end
 
     def reflection
       obs = observations(:imported_inat_obs)

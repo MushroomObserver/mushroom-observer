@@ -38,8 +38,8 @@ module Views::Controllers::Images::Reuse
                   "input[data-id-sanitizer-target='input']")
     end
 
-    def test_panel_mode_stages_via_get_instead_of_posting
-      html = render_form(target: @obs, panel_mode: true)
+    def test_pane_mode_stages_via_get_instead_of_posting
+      html = render_form(target: @obs, pane_mode: true)
 
       expected = routes.images_item_template_path(
         target_type: "Observation", target_id: @obs.id,
@@ -49,7 +49,7 @@ module Views::Controllers::Images::Reuse
       assert_html(
         html,
         "form[data-action='submit->id-sanitizer#submit " \
-        "submit->form-images--reuse-panel#stage:prevent']"
+        "submit->content-pane#stage:prevent']"
       )
       assert_no_html(html, "input[name='authenticity_token']")
       assert_no_html(html, "input[name='_method']")
@@ -57,8 +57,8 @@ module Views::Controllers::Images::Reuse
 
     private
 
-    def render_form(target:, panel_mode: false)
-      render(Index::Form.new(target: target, panel_mode: panel_mode))
+    def render_form(target:, pane_mode: false)
+      render(Index::Form.new(target: target, pane_mode: pane_mode))
     end
   end
 end

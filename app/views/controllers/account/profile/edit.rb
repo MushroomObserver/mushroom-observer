@@ -21,12 +21,8 @@ module Views::Controllers::Account::Profile
       add_page_title(:profile_title.t)
       add_context_nav(Tab::Account::ProfileEditActions.new)
 
-      # Spans the Danger Zone too, so the Reuse picker hides that
-      # along with the form.
-      render(Components::Form::ReusePanelHost.new) do
-        render_form
-        render(Edit::DangerZone.new(user: @user, purge: @purge))
-      end
+      render_form
+      render(Edit::DangerZone.new(user: @user, purge: @purge))
     end
 
     private

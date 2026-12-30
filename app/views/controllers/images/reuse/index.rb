@@ -9,9 +9,9 @@
 # per-target-appropriate picker grid via `Index::Grid`.
 #
 # Every form reaches the same grid through a turbo_stream-rendered
-# `Index::Panel` instead, loaded inline via that form's
-# ReusePanelHost. This full-page view stays reachable as a direct
-# visit to the picker, outside any form context.
+# `Index::Pane` instead, loaded inline via content-pane_controller.js.
+# This full-page view stays reachable as a direct visit to the picker,
+# outside any form context.
 module Views::Controllers::Images::Reuse
   class Index < Views::FullPageBase
     prop :target, _Union(::Observation, ::GlossaryTerm, ::User, ::Project)

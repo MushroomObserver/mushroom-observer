@@ -22,10 +22,10 @@ module Views::Controllers::Images::Reuse
     PLACEHOLDER_ID = "__ID__"
 
     prop :target, _Union(::Observation, ::User, ::GlossaryTerm, ::Project)
-    # True inside the Reuse panel (see ReusePanelHost/
-    # form-images--reuse-panel_controller.js) -- stages the typed id
-    # via a GET fetch instead of posting and leaving the page.
-    prop :panel_mode, _Boolean, default: false
+    # True inside the Reuse pane (see content-pane_controller.js) --
+    # stages the typed id via a GET fetch instead of posting and
+    # leaving the page.
+    prop :pane_mode, _Boolean, default: false
 
     def initialize(**)
       super(FormObject::ImageReuse.new, **)
@@ -33,7 +33,7 @@ module Views::Controllers::Images::Reuse
 
     def form_action
       return self.class.stage_path_for(PLACEHOLDER_ID, @target) if
-        @panel_mode
+        @pane_mode
 
       self.class.attach_path_for(PLACEHOLDER_ID, @target)
     end
@@ -67,26 +67,21 @@ module Views::Controllers::Images::Reuse
     end
 
     def submit_action
-      return "submit->id-sanitizer#submit" unless @panel_mode
+      return "submit->id-sanitizer#submit" unless @pane_mode
 
-      "submit->id-sanitizer#submit " \
-        "submit->form-images--reuse-panel#stage:prevent"
+      "submit->id-sanitizer#submit submit->content-pane#stage:prevent"
     end
 
-    # rubocop:disable-next MO/NoHandRolledFormTag
-    def form_tag(&block)
-      return super unless @panel_mode
-
-      form(action: form_action, method: :get, data: @attributes[:data],
-           &block)
+    def form_method
+      @pane_mode ? "get" : super
     end
 
     def authenticity_token_field
-      super unless @panel_mode
+      super unless @pane_mode
     end
 
     def _method_field
-      super unless @panel_mode
+      super unless @pane_mode
     end
 
     def view_template

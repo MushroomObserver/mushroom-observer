@@ -15,12 +15,10 @@ module Views::Controllers::GlossaryTerms
       add_context_nav(::Tab::GlossaryTerm::FormNew.new)
       container_class(:full)
 
-      render(Components::Form::ReusePanelHost.new) do
-        render(Form.new(@glossary_term,
-                        enctype: "multipart/form-data",
-                        user: @user,
-                        good_images: @good_images))
-      end
+      render(Form.new(@glossary_term,
+                      enctype: "multipart/form-data",
+                      user: @user,
+                      good_images: @good_images))
     end
   end
 end

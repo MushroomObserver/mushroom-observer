@@ -14,6 +14,11 @@ module Images
   class ReuseController < ApplicationController
     include Attachable
 
+    # This grid is for picking, not browsing -- ignore the viewer's
+    # own index per-page preference and always show a fixed, generous
+    # page size.
+    GRID_NUM_PER_PAGE = 60
+
     before_action :login_required
 
     def index
@@ -60,8 +65,17 @@ module Images
       params[:all_users] == "1"
     end
 
+    # Overrides `@user.layout_count`, which
+    # `ApplicationController::Indexes#num_per_page` uses for every
+    # other grid.
+    def num_per_page(display_opts)
+      return GRID_NUM_PER_PAGE if display_opts[:grid]
+
+      super
+    end
+
     # Forcing `order_by` (rather than leaving it to pick up
-    # `Query::Images`' own default) guarantees `other_filter_param_
+    # `Query::Images`'s default) guarantees `other_filter_param_
     # present?` always takes the `create_query_from_url_params`
     # branch -- a fresh query every request, filtered by `by_user` or
     # not, instead of `sorted_index`'s session/bookmark-reusing
@@ -71,15 +85,14 @@ module Images
       params[:by_user] ||= @user.id.to_s unless all_users?
     end
 
-    # `format.turbo_stream` is the Reuse panel opened from any of the
-    # four forms' ReusePanelHost (form-images--reuse-panel_controller
-    # .js's `open`/`refresh` fetches) -- same query/pagination,
-    # rendered without page chrome, inserted before
-    # `#translators_credit` instead of a full-page visit.
+    # `format.turbo_stream` is the Reuse pane opened from any form
+    # (content-pane_controller.js's `open`/`refresh` fetches) -- same
+    # query/pagination, rendered without page chrome, inserted before
+    # `#footer` instead of a full-page visit.
     def render_index_view
       respond_to do |format|
         format.html { render(index_view) }
-        format.turbo_stream { render(turbo_stream: panel_update_stream) }
+        format.turbo_stream { render(turbo_stream: pane_update_stream) }
       end
     end
 
@@ -91,16 +104,16 @@ module Images
       )
     end
 
-    # Removing any already-open panel before inserting the new one
+    # Removing any already-open pane before inserting the new one
     # covers both the first open (no-op remove) and a refresh
     # (pagination/all-users change) -- no need to tell the two apart.
-    def panel_update_stream
+    def pane_update_stream
       [turbo_stream.remove("reuse_panel"),
-       turbo_stream.before("translators_credit", panel_component)]
+       turbo_stream.before("footer", pane_component)]
     end
 
-    def panel_component
-      Views::Controllers::Images::Reuse::Index::Panel.new(
+    def pane_component
+      Views::Controllers::Images::Reuse::Index::Pane.new(
         target: @target, user: @user,
         pagination_data: @pagination_data, objects: @objects,
         all_users: all_users?, request_url: request.original_url

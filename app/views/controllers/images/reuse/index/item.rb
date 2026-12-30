@@ -1,0 +1,93 @@
+# frozen_string_literal: true
+
+# One grid card: thumbnail (no link -- see Components::Image::Base's
+# `link:` prop), filename/badge/date/who, and a footer action --
+# "Use" for a single-image target, a Stimulus-staged "Use" for the
+# pane context, or a checkbox for a multi-select target (see
+# Index::Grid::MULTI_SELECT_TARGETS).
+module Views::Controllers::Images::Reuse
+  class Index::Item < Views::Base
+    prop :image, ::Image
+    prop :target, _Union(::Observation, ::GlossaryTerm, ::User, ::Project)
+    prop :user, _Nilable(::User), default: nil
+    prop :all_users, _Boolean, default: false
+    prop :multi_select, _Boolean, default: false
+    prop :pane_mode, _Boolean, default: false
+
+    # `sizing: true` wraps thumbnail+body in `.panel-sizing`, the div
+    # grid-table_controller.js measures per row to equalize card
+    # heights.
+    def view_template
+      render(::Components::Grid::Box.new(id: @image.id)) do
+        Panel(sizing: true) do |panel|
+          panel.with_thumbnail { render_thumbnail }
+          panel.with_body { render_body }
+          panel.with_footer(classes: "log-footer") { render_action }
+        end
+      end
+    end
+
+    private
+
+    def render_thumbnail
+      InteractiveImage(
+        user: @user, image: @image, votes: false, full_width: true,
+        show_filename_row: false, extra_classes: "image-to-reuse",
+        lazyload: true, link: false
+      )
+    end
+
+    def render_body
+      render_filename_and_badge_row
+      render_when_who
+    end
+
+    def render_action
+      @multi_select ? render_select_checkbox : render_use_button
+    end
+
+    def render_filename_and_badge_row
+      div(class: "d-flex justify-content-between align-items-center") do
+        render(::Components::Image::OriginalFilenameRow.new(image: @image))
+        Badge(type: :id, object: @image, size: :lg)
+      end
+    end
+
+    def render_when_who
+      span(class: "nowrap-ellipsis") do
+        span { @image.when.web_date }
+        if @all_users
+          plain(": ")
+          Link(type: :user, user: @image.user)
+        end
+      end
+    end
+
+    def render_use_button
+      return render_pane_stage_button if @pane_mode
+
+      Button(type: :post, name: :use.ti,
+             target: Index::Form.attach_path_for(@image.id, @target))
+    end
+
+    def render_pane_stage_button
+      stage_path = Index::Form.stage_path_for(@image.id, @target)
+      Button(name: :use.ti,
+             data: {
+               action: "click->content-pane#stage:prevent",
+               "content-pane-url-param": stage_path
+             })
+    end
+
+    def render_select_checkbox
+      proxy = ::Components::ApplicationForm::FieldProxy.new(nil, "image_ids")
+      render(::Components::ApplicationForm::CheckboxField.new(
+               proxy, wrapper_options: { label: :image_reuse_select.l }
+             )) do |cb|
+        cb.option(@image.id,
+                  data: { action:
+                            "change->form-images--reuse-selections#toggle" })
+      end
+    end
+  end
+end

@@ -148,7 +148,7 @@ module Views::Controllers::Projects
       assert_html(html, "input[type='hidden'][name='project[image_id]']")
       assert_html(
         html,
-        "a[data-action='modal-toggle#showModal:prevent']" \
+        "a[data-action='click->content-pane#open:prevent']" \
         "[href$='target_type=Project']"
       )
       assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
@@ -179,7 +179,7 @@ module Views::Controllers::Projects
                   "[data-action='image-attachment#remove']")
       assert_html(
         html,
-        "a[data-action='modal-toggle#showModal:prevent']" \
+        "a[data-action='click->content-pane#open:prevent']" \
         "[href$='target_id=#{project.id}&target_type=Project']"
       )
       assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)

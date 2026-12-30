@@ -61,7 +61,8 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     begin
       # Attach the non-image file and expect an alert
       alert_text = accept_alert do
-        attach_file("project_image_file", text_file.path, visible: :all)
+        attach_file("project_image_select_images_button", text_file.path,
+                    visible: :all)
       end
 
       assert_equal("Please select an image file.", alert_text)
@@ -86,7 +87,8 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
 
     fill_in("project_title", with: title)
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("project_image_file", image_path, visible: :all)
+    attach_file("project_image_select_images_button", image_path,
+                visible: :all)
 
     assert_selector("#project_image_copyright_holder", wait: 5)
     set_field_value("project_image_copyright_holder", "Someone Else")
@@ -176,7 +178,8 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
                     visible: :hidden)
 
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("project_image_file", image_path, visible: :all)
+    attach_file("project_image_select_images_button", image_path,
+                visible: :all)
 
     assert_no_selector(
       "img[data-image-attachment-target='previewImg'].d-none",
@@ -232,7 +235,8 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
                     visible: :hidden)
 
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("user_image_file", image_path, visible: :all)
+    attach_file("user_image_select_images_button", image_path,
+                visible: :all)
 
     assert_no_selector(
       "img[data-image-attachment-target='previewImg'].d-none",
@@ -272,7 +276,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     # covers that reveal by itself).
     find("[data-action='image-attachment#remove']").click
     click_link(:image_attachment_reuse.l)
-    assert_selector("body.reuse__index")
+    assert_selector("#reuse_panel")
     within("#box_#{other_image.id}") { click_button(:use.ti) }
 
     assert_field("user[image_id]", with: other_image.id.to_s, type: :hidden)
@@ -334,7 +338,8 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
                     "empty slot reserved #{empty_height}px")
 
     image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    attach_file("project_image_file", image_path, visible: :all)
+    attach_file("project_image_select_images_button", image_path,
+                visible: :all)
 
     assert_selector(
       "[data-image-attachment-target='emptyMessage'].d-none",
@@ -344,5 +349,33 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
       "document.querySelector('.banner-image-wrap').offsetHeight"
     )
     assert_equal(200, filled_height)
+  end
+
+  # Observation/GlossaryTerm's Reuse pane is multi-select: each
+  # checkbox toggles immediately -- checking stages the image into
+  # the carousel/good_image_ids, unchecking removes it again. Nothing
+  # attaches until Save.
+  def test_glossary_term_reuse_checkbox_toggles_carousel_immediately
+    term = glossary_terms(:no_images_glossary_term)
+    assert_empty(term.images)
+    image = images(:in_situ_image)
+
+    login!(users(:rolf))
+    visit(edit_glossary_term_path(term))
+    assert_selector("body.glossary_terms__edit")
+
+    click_link(:image_attachment_reuse.l)
+    assert_selector("#reuse_panel")
+
+    within("#box_#{image.id}") { check("image_ids_#{image.id}") }
+    assert_selector("#carousel_item_#{image.id}", visible: :all, wait: 5)
+    assert_field("glossary_term[good_image_ids]", with: image.id.to_s,
+                                                  type: :hidden)
+
+    within("#box_#{image.id}") { uncheck("image_ids_#{image.id}") }
+    assert_no_selector("#carousel_item_#{image.id}", visible: :all, wait: 5)
+    assert_field("glossary_term[good_image_ids]", with: "", type: :hidden)
+
+    assert_empty(term.reload.images)
   end
 end

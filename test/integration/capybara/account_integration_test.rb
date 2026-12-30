@@ -540,7 +540,7 @@ class AccountIntegrationTest < CapybaraIntegrationTestCase
     assert_nil(mary.image_id)
     visit(edit_account_profile_path)
     click_on(:image_attachment_reuse.l)
-    first(:button, class: "image-link").click
+    first(:button, text: :use.ti).click
 
     assert_nil(mary.reload.image_id)
     within("#account_profile_form") { click_commit }

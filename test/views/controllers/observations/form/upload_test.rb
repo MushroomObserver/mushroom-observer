@@ -22,8 +22,7 @@ module Views::Controllers::Observations
       assert_html(html, "a", text: :image_attachment_reuse.l)
       assert_html(
         html,
-        "a[data-action='modal-toggle#showModal:prevent']" \
-        "[data-modal-toggle-always-fresh-value]" \
+        "a[data-action='click->content-pane#open:prevent']" \
         "[href$='target_type=Observation']"
       )
     end

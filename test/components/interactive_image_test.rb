@@ -56,6 +56,14 @@ class InteractiveImageTest < ComponentTestCase
     assert_includes(html, "/custom/path")
   end
 
+  # `link: false` skips the stretched link entirely -- including the
+  # default image_path fallback a caller gets by passing nothing.
+  def test_renders_with_link_disabled
+    html = render_image(link: false)
+
+    assert_no_html(html, "a.stretched-link")
+  end
+
   # `data:` is a separate prop forwarded to the inner <img>, not the
   # wrapper -- `aria:` isn't, so it proves the catch-all instead.
   def test_caller_attributes_reach_the_outer_wrapper

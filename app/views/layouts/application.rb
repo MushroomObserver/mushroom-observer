@@ -123,16 +123,17 @@ module Views::Layouts
     def render_right_side(banner:, &block)
       Column(id: "right_side", xs: 12, md: 10) do
         render_nav_chrome(banner: banner)
-        render_header_and_main(&block)
+        render_header_main_and_footer(&block)
       end
     end
 
-    # Ahead of `render_header_and_main`'s `content_for(:container_class)`
-    # width cap -- a project's banner image/tabs always span the full
-    # page width, regardless of the page's container_class. Ahead of
-    # the flash too, so a flash message from a project-page action
-    # (e.g. after adding a target location) reads below the banner,
-    # not sandwiched between it and the title.
+    # Ahead of `render_header_main_and_footer`'s
+    # `content_for(:container_class)` width cap -- a project's banner
+    # image/tabs always span the full page width, regardless of the
+    # page's container_class. Ahead of the flash too, so a flash
+    # message from a project-page action (e.g. after adding a target
+    # location) reads below the banner, not sandwiched between it and
+    # the title.
     def render_project_banner
       banner = content_for(:project_banner)
       trusted_html(banner) if banner.present?
@@ -152,34 +153,50 @@ module Views::Layouts
       render(Views::Layouts::App::PageFlash.new)
     end
 
-    # `content_for(:container_class)` wraps the title bar + `#content`
-    # (not the nav chrome above it) so a `:wide` page's width ceiling
-    # only constrains the body, not the top nav/search bar/index bar.
-    # `content_for(:content_padding)` lands on `#content` alone, not
-    # this wrapper -- `Views::FullPageBase#around_template` guarantees
-    # both slots are populated by the time the layout renders.
-    def render_header_and_main(&block)
-      div(class: content_for(:container_class)) do
+    # `content_for(:container_class)` wraps the title bar + `#content` +
+    # `#footer` (not the nav chrome above it) so a `:wide` page's width
+    # ceiling only constrains the body, not the top nav/search bar/index
+    # bar. `content_for(:content_padding)` lands on `#content` alone.
+    #
+    # `#footer` is a sibling of `#content`, always rendered (even with
+    # no translator-credit content) as a reliable anchor for
+    # content-pane insertions -- see content-pane_controller.js.
+    def render_header_main_and_footer(&block)
+      div(class: content_for(:container_class), data: content_pane_data) do
         render(Views::Layouts::Header.new)
-        Container(element: :main, id: "content",
-                  class: content_for(:content_padding),
-                  data: main_content_data) do
-          comment { "MAIN_PAGE_CONTENT" }
-          yield
-          comment { "/MAIN_PAGE_CONTENT" }
-          render(Views::Layouts::TranslatorsCredit.new)
-        end
+        render_main(&block)
+        render_footer
       end
     end
 
-    # `form-images--reuse-panel` lives here, not on a page-local
-    # wrapper, so the picker it inserts (before `#translators_credit`,
-    # a fixed sibling id -- see form-images--reuse-panel_controller.js)
-    # renders at `#content`'s width, not a narrower page body.
-    def main_content_data
+    def render_main
+      Container(element: :main, id: "content",
+                class: content_for(:content_padding),
+                data: { controller: "lightgallery",
+                        "content-pane-target": "content" }) do
+        comment { "MAIN_PAGE_CONTENT" }
+        yield
+        comment { "/MAIN_PAGE_CONTENT" }
+      end
+    end
+
+    def render_footer
+      div(id: "footer", class: "hidden-print") do
+        render(Views::Layouts::TranslatorsCredit.new)
+      end
+    end
+
+    # `content-pane` lives on this wrapper rather than `#content`
+    # itself, so it can both hide `#content` (its `content` target)
+    # and insert fetched content as a sibling before `#footer` -- a
+    # single controller instance covering two elements it doesn't
+    # live on. Reused beyond the Reuse picker (its first caller) is
+    # the point -- any link/form elsewhere in the page can drive the
+    # same instance.
+    def content_pane_data
       {
-        controller: "lightgallery form-images--reuse-panel",
-        action: "reuse-panel:close->form-images--reuse-panel#close"
+        controller: "content-pane",
+        action: "content-pane:close->content-pane#close"
       }
     end
 

@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # The header block immediately below the application top nav. Rendered
-# once per page by `Views::Layouts::Application#render_header_and_main`,
+# once per page by
+# `Views::Layouts::Application#render_header_main_and_footer`,
 # inside the `content_for(:container_class)` width cap it shares with
 # `#content`. On non-index actions, renders the page title strip
 # (`Header::PageTitle`).

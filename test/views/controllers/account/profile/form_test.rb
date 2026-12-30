@@ -60,7 +60,7 @@ module Views::Controllers::Account::Profile
                     :take_photo.l}']")
       assert_html(
         html,
-        "a[data-action='modal-toggle#showModal:prevent']" \
+        "a[data-action='click->content-pane#open:prevent']" \
         "[href$='target_id=#{user.id}&target_type=User']"
       )
       assert_html(html, ".drop-paste-hint")

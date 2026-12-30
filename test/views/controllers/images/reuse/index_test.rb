@@ -10,8 +10,8 @@ module Views::Controllers::Images::Reuse
       @obs = observations(:minimal_unknown_obs)
     end
 
-    # Observation is a multi-select target -- checkboxes + "Add
-    # selected" instead of the id-entry form, no per-image attach.
+    # Observation is a multi-select target -- a toggling checkbox per
+    # card instead of the id-entry form, no per-image attach.
     def test_renders_checkbox_grid_for_observation
       image = images(:in_situ_image)
       html = render_index(objects: [image])
@@ -21,11 +21,7 @@ module Views::Controllers::Images::Reuse
       assert_html(
         html,
         "input[type='checkbox'][value='#{image.id}']" \
-        "[data-form-images--reuse-selections-target='checkbox']"
-      )
-      assert_html(
-        html,
-        "[data-action='form-images--reuse-selections#addSelections']"
+        "[data-action='change->form-images--reuse-selections#toggle']"
       )
     end
 

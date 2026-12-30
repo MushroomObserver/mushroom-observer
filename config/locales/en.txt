@@ -1661,8 +1661,8 @@
   image_reuse_reuse: Reuse
   image_reuse_id_help: Either click one of the images below, or if you know the image ID, just enter it here and click '[:image_reuse_reuse]'.
   image_reuse_select: Select
-  image_reuse_add_selected: Add selected
   image_reuse_modal_title: Reuse an image
+  image_reuse_modal_title_multi: Reuse images
 
   # images/show
   image_show_inquiry: Send Commercial Inquiry

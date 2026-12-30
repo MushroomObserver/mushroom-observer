@@ -2,10 +2,10 @@
 
 # Single-image slot for a belongs_to :image target (Project, User) --
 # ImageAttachment plus the hidden <record>[image_id] field it submits
-# with, under one fixed id. A reuse pick made from the Reuse panel
-# (see form-images--reuse-panel_controller.js) replaces this whole id
-# via turbo_stream, outside any form context, so both the preview and
-# the hidden field update in one shot.
+# with, under one fixed id. A reuse pick made from the Reuse pane
+# (see content-pane_controller.js) replaces this whole id via
+# turbo_stream, outside any form context, so both the preview and the
+# hidden field update in one shot.
 class Components::Form::ImageAttachment::Slot < Components::Base
   include Phlex::Slotable
 

@@ -174,10 +174,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
       assert_select("form [name='glossary_term[#{attr}]']", { count: 1 },
                     "Form should have one field for #{attr}")
     end
-    assert_select(
-      "input[type='file']", { count: 1 },
-      "New Glossary Term form should have a file-select field"
-    )
+    # Select and take-photo share one `name=`, so both are
+    # `input[type='file']` -- aria-label tells them apart.
+    assert_select("input[type='file'][aria-label=?]",
+                  :image_attachment_upload.l)
+    assert_select("input[type='file'][aria-label=?]", :take_photo.l)
   end
 
   def test_new_no_login

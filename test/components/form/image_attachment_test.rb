@@ -21,7 +21,7 @@ module Form
       assert_html(html, "span", text: :or.l)
       assert_html(
         html,
-        "a[data-action='click->form-images--reuse-panel#open:prevent']" \
+        "a[data-action='click->content-pane#open:prevent']" \
         "[href$='target_id=#{@project.id}&target_type=Project']"
       )
     end

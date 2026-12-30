@@ -17,20 +17,18 @@ module Views::Controllers::Projects
       container_class(:full)
 
       # The page itself is full-width so the Reuse picker, a sibling
-      # of this Container, can render full-width too -- the text
-      # width limit applies just to the form here.
-      render(Components::Form::ReusePanelHost.new) do
-        Container(width: :text) do
-          render(Views::Controllers::Projects::Form.new(
-                   @project,
-                   enctype: "multipart/form-data",
-                   dates_any: @dates_any,
-                   user: @user,
-                   dubious_where_reasons: @dubious_where_reasons,
-                   raw_place_name: @raw_place_name,
-                   show_reset_link: @show_reset_link
-                 ))
-        end
+      # of `#content`, can render full-width too -- the text width
+      # limit applies just to the form here.
+      Container(width: :text) do
+        render(Views::Controllers::Projects::Form.new(
+                 @project,
+                 enctype: "multipart/form-data",
+                 dates_any: @dates_any,
+                 user: @user,
+                 dubious_where_reasons: @dubious_where_reasons,
+                 raw_place_name: @raw_place_name,
+                 show_reset_link: @show_reset_link
+               ))
       end
     end
   end

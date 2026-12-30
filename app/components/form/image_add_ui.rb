@@ -100,9 +100,8 @@ class Components::Form::ImageAddUI < Components::Base
     single_slot? ? { image_attachment_target: "upload" } : {}
   end
 
-  # Opens the Reuse picker inline (ReusePanelHost/
-  # form-images--reuse-panel_controller.js), not a modal -- the click
-  # is caught by the ancestor wrapper's #open action.
+  # Opens the Reuse picker inline (content-pane_controller.js), not a
+  # modal -- the click is caught by the layout's #open action.
   def render_reuse_button
     Button(
       type: :get,
@@ -114,7 +113,7 @@ class Components::Form::ImageAddUI < Components::Base
       icon: :reuse,
       show_label: :always,
       variant: :default,
-      data: { action: "click->form-images--reuse-panel#open:prevent" }
+      data: { action: "click->content-pane#open:prevent" }
     )
   end
 end
