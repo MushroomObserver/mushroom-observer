@@ -299,7 +299,6 @@ class NamesController < ApplicationController
 
   def init_create_name_form
     @name = Name.new
-    @name.rank = "Species"
     @name_string = ""
   end
 
@@ -348,7 +347,9 @@ class NamesController < ApplicationController
     Views::Controllers::Names::New.new(
       name: @name, user: @user,
       name_string: @name_string, approved_rank: @approved_rank,
-      completion_conflicts: @completion_conflicts || []
+      completion_conflicts: @completion_conflicts || [],
+      # A returned form shows everything the user entered.
+      details_expanded: action_name != "new"
     )
   end
 
@@ -570,14 +571,37 @@ class NamesController < ApplicationController
     text_name = parsed_text_name
     author = params[:name][:author]
     in_str = Name.clean_incoming_string("#{text_name} #{author}")
-    in_rank = params[:name][:rank]
+    in_rank = params[:name][:rank].presence
     parse = Name.parse_name(in_str,
                             rank: in_rank,
                             deprecated: @name&.deprecated || false,
                             force_rank: admin_rank_approved?(in_rank))
+    if rank_from_name?(in_rank)
+      return check_rank_from_name(parse, text_name.to_s)
+    end
     return parse if parse&.rank == in_rank
 
     raise_rank_mismatch_or_invalid(text_name, in_rank, in_str)
+  end
+
+  # Did user leave Rank blank on the Create form.
+  # (Edit form has no blank choice,;edit must include a rank.)
+  def rank_from_name?(in_rank)
+    in_rank.nil? && @name.new_record?
+  end
+
+  def check_rank_from_name(parse, text_name)
+    return parse if parse && !epithet_read_as_author?(parse, text_name)
+
+    raise(:runtime_rank_not_determined.t(name: text_name))
+  end
+
+  # parser reads "Amanita Pantherina" as genus Amanita with author Pantherina
+  def epithet_read_as_author?(parse, text_name)
+    return false if parse.rank == "Group"
+    return false if Name.ranks_below_genus.include?(parse.rank)
+
+    Name.parse_name(text_name)&.author.present?
   end
 
   def admin_rank_approved?(in_rank)

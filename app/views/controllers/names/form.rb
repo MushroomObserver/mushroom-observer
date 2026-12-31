@@ -13,28 +13,57 @@ module Views::Controllers::Names
     prop :approved_rank, _Nilable(String), default: nil
     prop :completion_conflicts,
          _Array(::NameCompletion::Suggestion::Conflict)
+    # Whether a new Name's details panel starts open. An existing Name's
+    # details are always shown, without a panel.
+    prop :details_expanded, _Boolean, default: false
 
     def view_template
       super do
         render_approved_rank_field
         render_completion_conflicts
-        render_admin_locked_checkbox if in_admin_mode?
+        render_name_section
 
-        if !@model.locked || in_admin_mode?
-          render_editable_fields
+        if @model.new_record?
+          render_details_panel
         else
-          render_locked_fields
+          render_details
         end
-
-        render_citation_field
-        render_misspelling_fields if show_misspelling_fields?
-        render_notes_field
 
         submit(button_text, center: true)
       end
     end
 
     private
+
+    def editable?
+      !@model.locked || in_admin_mode?
+    end
+
+    def render_name_section
+      if editable?
+        render_text_name_field
+        Help(content: :form_names_detailed_help.l)
+      else
+        render_locked_fields
+      end
+    end
+
+    def render_details_panel
+      Panel(id: "name_details", collapsible: true,
+            collapse_target: "#name_details_inner",
+            expanded: @details_expanded) do |panel|
+        panel.with_heading { plain(:form_names_more_details.l) }
+        panel.with_body(collapse: true) { render_details }
+      end
+    end
+
+    def render_details
+      render_admin_locked_checkbox if in_admin_mode?
+      render_editable_details if editable?
+      render_citation_field
+      render_misspelling_fields if show_misspelling_fields?
+      render_notes_field
+    end
 
     def render_approved_rank_field
       return unless @approved_rank
@@ -83,13 +112,10 @@ module Views::Controllers::Names
                               wrap_class: "mt-3 mb-3")
     end
 
-    def render_editable_fields
-      Help(content: :form_names_detailed_help.l)
-
-      render_icn_id_field
+    def render_editable_details
       render_rank_and_status_fields
-      render_text_name_field
       render_author_field
+      render_icn_id_field
     end
 
     def render_icn_id_field
@@ -134,10 +160,10 @@ module Views::Controllers::Names
 
     def render_locked_fields
       div(class: "mb-3") do
-        render_locked_rank_field
-        render_locked_status_field
         render_locked_text_name_field
         render_locked_author_field
+        render_locked_rank_field
+        render_locked_status_field
         Help(content: :show_name_locked.tp)
       end
     end
@@ -215,7 +241,10 @@ module Views::Controllers::Names
     end
 
     def rank_options
-      Name.all_ranks.reverse.map { |r| [rank_as_string(r), r] }
+      ranks = Name.all_ranks.reverse.map { |r| [rank_as_string(r), r] }
+      return ranks unless @model.new_record?
+
+      [[:form_names_rank_from_name.l, ""], *ranks]
     end
 
     def status_options
@@ -224,7 +253,7 @@ module Views::Controllers::Names
     end
 
     def show_misspelling_fields?
-      !@misspelling.nil? && (in_admin_mode? || !@model.locked)
+      !@misspelling.nil? && editable?
     end
 
     def form_action
