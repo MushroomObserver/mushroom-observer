@@ -28,8 +28,9 @@ class NamesControllerCreateTest < FunctionalTestCase
     end
     assert_select("#name_details_inner.collapse", { count: 1 },
                   "Details should be in a collapsible panel")
-    assert_select("#name_details_inner.#{Components::Collapsible::EXPANDED_CLASS}",
-                  { count: 0 }, "Details should start hidden")
+    assert_select(
+      "#name_details_inner.#{Components::Collapsible::EXPANDED_CLASS}",
+      { count: 0 }, "Details should start hidden")
     assert_select("select#name_deprecated") do
       assert_select("option[selected]", text: :accepted.ti)
     end
