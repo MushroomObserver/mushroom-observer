@@ -212,6 +212,39 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert_not_predicate(row, :conflict?)
   end
 
+  # The same person written another way: saving would change nothing.
+  def test_a_row_saying_what_the_observation_holds_matches
+    @obs.update!(collector: "Scott Shapiro")
+    row = row_for(build(fields: { "Collector" => "S. Shapiro" }),
+                  "Collector")
+
+    assert_predicate(row, :matches?)
+    assert_not_predicate(row, :conflict?)
+    assert_not(row.default_use?)
+  end
+
+  def test_a_row_that_would_change_the_observation_does_not_match
+    @obs.update!(collector: "Someone Else")
+    row = row_for(build(fields: { "Collector" => "Scott Shapiro" }),
+                  "Collector")
+
+    assert_not_predicate(row, :matches?)
+  end
+
+  def test_a_matching_locality_stays_in_the_table
+    review = build(fields: { "Location" => @obs.where })
+
+    assert_predicate(review.location_row, :matches?)
+    assert_includes(review.rows_to_show, review.location_row)
+  end
+
+  def test_a_changing_locality_gets_a_section
+    review = build(fields: { "Location" => "Albion, California, USA" })
+
+    assert_not_predicate(review.location_row, :matches?)
+    assert_not_includes(review.rows_to_show, review.location_row)
+  end
+
   def test_blank_rows_never_tick
     row = row_for(build(fields: { "Collector" => "" }), "Collector")
 

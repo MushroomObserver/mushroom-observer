@@ -95,7 +95,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     # Editable: the model's reading is a starting point, and a reviewer
     # correcting it is the whole point of the step.
     def render_extracted_cell(row)
-      if row.editable
+      if row.editable && !row.matches?
         render_extracted_input(row)
       else
         plain(row.extracted.to_s)
@@ -132,7 +132,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     # silent, since the box is free text and someone will eventually
     # write a herbarium number in it.
     def render_inat_flag(row)
-      return unless row.inat_row?
+      return unless row.inat_row? && !row.matches?
 
       checkbox_field("inat", checked: model.inat_code,
                              label: :field_slip_extract_inat.l)
@@ -176,7 +176,9 @@ module Views::Controllers::Images::FieldSlipExtracts
     # The code row's tick is an attach, not a field write, so it says
     # so -- everything else gets a bare box under the "Save" header.
     def render_use_cell(row)
-      if row.savable
+      if row.matches?
+        small { plain(:field_slip_extract_matches.l) }
+      elsif row.savable
         checkbox_field("use[#{row.field}]", checked: row.default_use?,
                                             label: use_label(row))
       elsif row.code_row?
@@ -209,7 +211,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     # what the slip read.
     def render_location_section
       row = model.location_row
-      return if row.nil? || row.blank?
+      return if row.nil? || row.blank? || !row.own_section?
 
       panel = Components::Panel.new(id: "field_slip_extract_location")
       render(panel) { |p| p.with_body { render_location_fields(row) } }
@@ -259,8 +261,9 @@ module Views::Controllers::Images::FieldSlipExtracts
       # passed straight to it is discarded rather than rendered.
       Panel(id: "field_slip_extract_name") do |p|
         p.with_body do
+          next render_proposed_name(row) if model.name_proposed
+
           render_name_field(row)
-          render_name_proposed_note
           render_name_feedback if @name_feedback.present?
           render_name_use(row)
           render_vote_field
@@ -287,13 +290,20 @@ module Views::Controllers::Images::FieldSlipExtracts
                           type: :name, value: row.extracted,
                           label: :field_slip_extract_id.l,
                           help: :field_slip_extract_id_help.l,
-                          help_collapse: true, help_placement: :above,
-                          wrap_class: model.name_proposed ? "mb-1" : nil)
+                          help_collapse: true, help_placement: :above)
+    end
+
+    # Proposing it again would only add a second Naming or reset the
+    # reviewer's vote, so the read is shown without a tick box.
+    def render_proposed_name(row)
+      div do
+        strong { plain(append_colon(:field_slip_extract_id.l)) }
+        plain(row.extracted.to_s)
+      end
+      render_name_proposed_note
     end
 
     def render_name_proposed_note
-      return unless model.name_proposed
-
       div do
         small do
           plain(:field_slip_extract_name_already_proposed.l(
@@ -304,12 +314,11 @@ module Views::Controllers::Images::FieldSlipExtracts
     end
 
     # Ticked by default only when the ID already resolves to a name MO
-    # holds and is not proposed yet. An unrecognized one -- "Lumpy
-    # Bracket" -- starts clear, so creating a Name is always something
-    # the reviewer chose to do.
+    # holds. An unrecognized one -- "Lumpy Bracket" -- starts clear, so
+    # creating a Name is always something the reviewer chose to do.
     def render_name_use(row)
       checkbox_field("use[#{row.field}]",
-                     checked: model.name_known && !model.name_proposed,
+                     checked: model.name_known,
                      label: :field_slip_extract_propose.l)
     end
 

@@ -19,10 +19,16 @@ class FormObject::FieldSlipReview < FormObject::Base
     # Both sides present and different. Marked in the table so the eye
     # lands on it, but NOT unticked -- see `default_use?`.
     def conflict?
-      return false if blank? || !savable || current.to_s.strip.empty?
+      return false if blank? || !savable || !changes
+      return false if current.to_s.strip.empty?
 
       current.to_s.strip != extracted.to_s.strip
     end
+
+    # The read says what the Observation already holds, perhaps written
+    # another way ("TFE" for its ID-by User), so saving it does nothing
+    # and the form offers no tick box.
+    def matches? = savable && !changes && suggested_from.nil?
 
     # A value ticks when it would change the Observation (`changes`, from
     # FieldSlip::ReadScore), conflicts included: on the Observations this
@@ -37,10 +43,11 @@ class FormObject::FieldSlipReview < FormObject::Base
     def inat_row? = role == :inat
     def code_row? = role == :code
 
-    # Both get their own labelled section rather than a table cell: an
+    # Both get a labelled section rather than a table cell: an
     # autocompleter only renders its dropdown and hidden id field when
-    # it has a real label.
-    def own_section? = name_row? || location_row?
+    # it has a label. A matching locality needs no autocompleter, so it
+    # stays in the table.
+    def own_section? = name_row? || (location_row? && !matches?)
   end
 
   attribute :rows, default: -> { [] }

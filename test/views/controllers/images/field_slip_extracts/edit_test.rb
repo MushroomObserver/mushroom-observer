@@ -140,19 +140,25 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_includes(html, "Someone Else")
     end
 
-    # Saving a value the Observation already holds changes nothing, so it
-    # starts clear.
-    def test_agreeing_row_is_not_marked_and_starts_clear
+    # Saving a value the Observation already holds, even written another
+    # way, changes nothing, so the row says so and offers no tick box.
+    def test_agreeing_rows_say_so_and_offer_no_tick
       @obs.update!(collector: "Scott Shapiro")
 
-      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+      html = render_page(fields: { "Collector" => "S. Shapiro",
+                                   "Location" => @obs.where })
 
-      assert_html(html, "input[name='use[Collector]']")
-      assert_no_html(html, "input[name='use[Collector]'][checked]")
+      assert_no_html(html, "input[name='use[Collector]']")
+      assert_no_html(html, "input[name='value[Collector]']")
+      assert_no_html(html, "input[name='use[Location]']")
+      assert_no_html(html, "#field_slip_extract_location")
       assert_no_html(html, ".field-slip-extract-conflict")
+      matches = Nokogiri::HTML(html).css("td small").map(&:text)
+      assert_equal(2, matches.count(:field_slip_extract_matches.l))
     end
 
-    def test_an_id_already_proposed_says_so_and_starts_clear
+    # Ticking it would add a second Naming or reset the reviewer's vote.
+    def test_an_id_already_proposed_says_so_and_offers_no_tick
       name = names(:coprinus_comatus)
       Naming.create!(observation: @obs, name: name, user: @obs.user)
 
@@ -162,8 +168,9 @@ module Views::Controllers::Images::FieldSlipExtracts
                   text: :field_slip_extract_name_already_proposed.l(
                     name: name.text_name
                   ))
-      assert_html(html, "input[name='use[ID]']")
-      assert_no_html(html, "input[name='use[ID]'][checked]")
+      assert_no_html(html, "input[name='use[ID]']")
+      assert_no_html(html, "[name='value[ID]']")
+      assert_no_html(html, "select[name='vote']")
     end
 
     def test_an_id_with_another_ending_names_the_naming_proposed
