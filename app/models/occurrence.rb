@@ -57,9 +57,11 @@ class Occurrence < AbstractModel
   # to an Occurrence's membership needs this: the Observations share
   # their Namings, so each must show the consensus of all of them.
   def recalculate_consensus!(user = nil, email: true)
-    # Callers often loaded the members before changing them; the
-    # calculation reaches this association through the inverse.
-    observations.reset
+    # Callers often loaded the members before changing them, and the
+    # calculation reaches this association through the inverse. A query
+    # rather than a lazy load works when the Occurrence came from a
+    # strict-loading Observation.
+    association(:observations).target = observations.scope.to_a
     obs = observations.naming_includes.first
     return unless obs
 

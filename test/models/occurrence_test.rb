@@ -42,6 +42,15 @@ class OccurrenceTest < UnitTestCase
     assert_equal(0, enqueued_mail_count)
   end
 
+  def test_recalculate_consensus_from_a_strict_loading_observation
+    create_occurrence(@obs1, @obs2)
+    occ = Observation.strict_loading.includes(:occurrence).
+          find(@obs1.id).occurrence
+    assert(occ.strict_loading?)
+    occ.recalculate_consensus!(email: false)
+    assert_shared_consensus(occ)
+  end
+
   def test_create_occurrence
     occ = create_occurrence(@obs1, @obs2)
     assert(occ.persisted?)
