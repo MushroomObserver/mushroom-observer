@@ -54,6 +54,9 @@ class FormObject::FieldSlipReview < FormObject::Base
   # The Location the written abbreviation obviously means, when the
   # project is already using exactly one that matches.
   attribute :location_suggestion, default: nil
+  # The Location the Observation is at now, when it has one rather
+  # than only a place name.
+  attribute :current_location, default: nil
   # Whether the template's iNat-codes field holds an iNaturalist
   # observation id.
   attribute :inat_code, default: false
@@ -71,6 +74,7 @@ class FormObject::FieldSlipReview < FormObject::Base
     new(name_known: name_known?(extract, template, user),
         name_proposed: score.proposed_name,
         location_suggestion: extract.location_suggestion,
+        current_location: observation.location,
         inat_code: suggestion.present? || template.inat_code?(
           extract.value_for(template.inat_codes_field)
         ),
