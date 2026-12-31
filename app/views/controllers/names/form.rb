@@ -42,9 +42,22 @@ module Views::Controllers::Names
     def render_name_section
       if editable?
         render_text_name_field
+        render_lookup_help
       else
         render_locked_fields
       end
+    end
+
+    def render_lookup_help
+      if @model.new_record?
+        p(class: "mb-3") { :form_names_name_only_help.l }
+      elsif lookup_fills_blanks?
+        p(class: "mb-3") { :form_names_leave_blank_help.l }
+      end
+    end
+
+    def lookup_fills_blanks?
+      @model.incomplete? && ::IndexFungorum::NameMatcher.applicable?(@model)
     end
 
     def render_details_panel
@@ -122,8 +135,7 @@ module Views::Controllers::Names
                  label: :form_names_icn_id,
                  inline: true,
                  size: 8,
-                 wrap_class: "my-3",
-                 help: :form_names_identifier_help.l)
+                 wrap_class: "my-3")
     end
 
     def render_rank_and_status_fields

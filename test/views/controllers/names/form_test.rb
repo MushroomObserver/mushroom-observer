@@ -20,7 +20,6 @@ module Views::Controllers::Names
       # Help and fields
       assert_html(html, "input[name='name[icn_id]']")
       assert_includes(html, :form_names_icn_id.l)
-      assert_includes(html, :form_names_identifier_help.l)
 
       # Rank select
       assert_html(html, "select[name='name[rank]']")
@@ -80,6 +79,9 @@ module Views::Controllers::Names
         assert_html(html, "#name_details_inner [name='name[#{field}]']")
       end
       assert_no_html(html, "#name_details_inner [name='name[text_name]']")
+      assert_html(html, "p", text: :form_names_name_only_help.l)
+      assert_no_html(html, "#name_details_inner p",
+                     text: :form_names_name_only_help.l)
       assert_no_html(html, "#name_details_inner button[type='submit']")
       assert_no_html(html, "#name_details_inner.#{expanded_class}")
       assert_html(html, "option[value=''][selected]",
@@ -112,7 +114,32 @@ module Views::Controllers::Names
       assert_equal("name[text_name]", visible_field_names(html).first,
                    "Name should be the first field")
       assert_no_html(html, "#name_details")
+      assert_no_html(html, "p", text: :form_names_name_only_help.l)
       assert_no_html(html, "select[name='name[rank]'] option[value='']")
+    end
+
+    def test_edit_form_lookup_help
+      help = :form_names_leave_blank_help.l
+      name = names(:coprinus_comatus)
+      name.assign_attributes(icn_id: 1, author: "Author", citation: "Citation")
+      html = render_form(model: name, name_string: name.text_name)
+      assert_no_html(html, "p", "Complete Name should not show lookup help",
+                     text: help)
+
+      name.citation = ""
+      html = render_form(model: name, name_string: name.text_name)
+      assert_html(html, "p", text: help)
+
+      name.author = "sensu Author"
+      html = render_form(model: name, name_string: name.text_name)
+      assert_no_html(html, "p", "Name MO won't look up should not show help",
+                     text: help)
+
+      name.author = "Author"
+      name.locked = true
+      html = render_form(model: name, name_string: name.text_name)
+      assert_no_html(html, "p", "Locked Name should not show lookup help",
+                     text: help)
     end
 
     def test_locked_form

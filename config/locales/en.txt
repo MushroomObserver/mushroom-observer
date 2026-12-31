@@ -1478,10 +1478,11 @@
   # names/_form_name
   form_names_locked: Lock this name so users cannot change name, author or rank?
   form_names_text_name: Scientific Name
+  form_names_name_only_help: "Preferred: enter only [:form_names_text_name], then press [:create.ti]. (MO looks up [:authority.ti], [:citation.ti] and [:form_names_icn_id].)"
+  form_names_leave_blank_help: "Preferred: leave [:authority.ti], [:citation.ti] or [:form_names_icn_id] blank to have MO look it up when you press [:save_edits.ti]."
   form_names_more_details: More details (optional)
   form_names_rank_from_name: Determined from Scientific Name
   form_names_icn_id: Identifier
-  form_names_identifier_help: "Preferably include the <a href=\"https://www.indexfungorum.org/\">Index Fungorum</a> Registration Identifier or <a href=\"https://www.mycobank.org/\">MycoBank</a> #."
   form_names_misspelling: This name is misspelt.
   form_names_misspelling_it_should_be: It should be
   form_names_taxonomic_notes: Notes on Taxonomy
