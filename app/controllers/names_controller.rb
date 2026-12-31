@@ -585,7 +585,7 @@ class NamesController < ApplicationController
   end
 
   # Did user leave Rank blank on the Create form.
-  # (Edit form has no blank choice,;edit must include a rank.)
+  # (Edit form has no blank choice; edit must include a rank.)
   def rank_from_name?(in_rank)
     in_rank.nil? && @name.new_record?
   end
