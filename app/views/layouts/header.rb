@@ -22,10 +22,14 @@
 # `TopNav`), and the type-filter row renders inline with the pager
 # via `IndexPaginationNav`'s `:type_filters` slot (see
 # `Views::FullPageBase::IndexNav#add_type_filters`).
+#
+# `data-content-pane-target="header"` lets content-pane_controller.js
+# hide this element while its pane is open, replacing it visually with
+# `Images::Reuse::Index::Pane::Header`.
 module Views::Layouts
   class Header < Views::Base
     def view_template
-      header(id: "header") do
+      header(id: "header", data: { "content-pane-target": "header" }) do
         render(PageTitle.new) if controller.action_name != "index"
       end
     end

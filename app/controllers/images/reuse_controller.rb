@@ -88,7 +88,8 @@ module Images
     # `format.turbo_stream` is the Reuse pane opened from any form
     # (content-pane_controller.js's `open`/`refresh` fetches) -- same
     # query/pagination, rendered without page chrome, inserted before
-    # `#footer` instead of a full-page visit.
+    # `#content` (the header stand-in) and `#footer` (the grid)
+    # instead of a full-page visit.
     def render_index_view
       respond_to do |format|
         format.html { render(index_view) }
@@ -104,20 +105,37 @@ module Images
       )
     end
 
-    # Removing any already-open pane before inserting the new one
-    # covers both the first open (no-op remove) and a refresh
+    # Removing any already-open pane/header before inserting the new
+    # ones covers both the first open (no-op remove) and a refresh
     # (pagination/all-users change) -- no need to tell the two apart.
     def pane_update_stream
       [turbo_stream.remove("reuse_panel"),
-       turbo_stream.before("footer", pane_component)]
+       turbo_stream.remove("content_pane_header"),
+       turbo_stream.before("content", pane_header_component),
+       turbo_stream.before("footer", pane_body_component)]
     end
 
-    def pane_component
+    def pane_header_component
+      Views::Controllers::Images::Reuse::Index::Pane::Header.new(
+        target: @target
+      )
+    end
+
+    def pane_body_component
       Views::Controllers::Images::Reuse::Index::Pane.new(
         target: @target, user: @user,
         pagination_data: @pagination_data, objects: @objects,
-        all_users: all_users?, request_url: request.original_url
+        all_users: all_users?, request_url: request.original_url,
+        checked_image_ids: checked_image_ids
       )
+    end
+
+    # The calling form's current good_image_ids (already-attached
+    # images plus ones staged this session), threaded through by
+    # content-pane_controller.js so the pane can pre-check the
+    # matching boxes.
+    def checked_image_ids
+      params[:good_image_ids].to_s.split.map(&:to_i)
     end
 
     def render_invalid_image_id

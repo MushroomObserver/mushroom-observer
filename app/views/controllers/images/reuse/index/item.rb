@@ -13,6 +13,9 @@ module Views::Controllers::Images::Reuse
     prop :all_users, _Boolean, default: false
     prop :multi_select, _Boolean, default: false
     prop :pane_mode, _Boolean, default: false
+    # Pre-checks the multi-select checkbox when this image is already
+    # staged (or already attached) to `@target` -- see Index::Grid.
+    prop :checked, _Boolean, default: false
 
     # `sizing: true` wraps thumbnail+body in `.panel-sizing`, the div
     # grid-table_controller.js measures per row to equalize card
@@ -82,10 +85,11 @@ module Views::Controllers::Images::Reuse
     def render_select_checkbox
       proxy = ::Components::ApplicationForm::FieldProxy.new(nil, "image_ids")
       render(::Components::ApplicationForm::CheckboxField.new(
-               proxy, wrapper_options: { label: :image_reuse_select.l }
+               proxy, wrapper_options: { label: :image_reuse_select.l,
+                                         wrap_class: "my-1" }
              )) do |cb|
-        cb.option(@image.id,
-                  data: { action:
+        cb.option(@image.id, checked: @checked,
+                             data: { action:
                             "change->form-images--reuse-selections#toggle" })
       end
     end

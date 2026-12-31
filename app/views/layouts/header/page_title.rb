@@ -87,7 +87,7 @@ module Views::Layouts
                              "title_bar_left_col")) do
         div(class: SHOW_TITLE_CLASSES) do
           render_id_badge
-          h1(class: "h3 page-title mt-1 mb-2", id: "title") do
+          h1(class: "page-title", id: "title") do
             trusted_html(content_for(:title))
           end
           render_title_bar_cta

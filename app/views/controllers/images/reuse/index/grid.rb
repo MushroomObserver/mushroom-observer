@@ -25,6 +25,10 @@ module Views::Controllers::Images::Reuse
     # Inline pagination links need the full request URL. Only
     # meaningful when `render_pagination` is true.
     prop :request_url, _Nilable(::String), default: nil
+    # Ids already staged into the caller's carousel (or already
+    # attached, for an edit form's existing images) -- pre-checks the
+    # matching checkbox. See Images::ReuseController#checked_image_ids.
+    prop :checked_image_ids, _Array(::Integer), default: -> { [] }
 
     def view_template
       unless multi_select?
@@ -110,7 +114,8 @@ module Views::Controllers::Images::Reuse
       render(Index::Item.new(
                image: image, target: @target, user: @user,
                all_users: @all_users, multi_select: multi_select?,
-               pane_mode: pane_mode?
+               pane_mode: pane_mode?,
+               checked: @checked_image_ids.include?(image.id)
              ))
     end
   end

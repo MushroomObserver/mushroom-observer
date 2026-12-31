@@ -12,7 +12,6 @@ module Views::Layouts
       lang = Language.for_locale(I18n.locale)
       return unless lang && (!lang.official || Language.tracking_usage?)
 
-      hr
       render_translators_credit(lang) unless lang.official
       render_translation_links if Language.tracking_usage?
     end

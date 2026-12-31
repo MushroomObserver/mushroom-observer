@@ -371,12 +371,12 @@ export default class BaseImageUploadController extends Controller {
 
   itemTargetConnected(itemElement) {
     itemElement.dataset.formImagesItem = "connected";
+    this.sortCarousel();
     if (itemElement.dataset.imageStatus == "good") {
       this.registerReuseIfNeeded(itemElement);
       return;
     }
 
-    this.sortCarousel();
     // Attach a reference to the dom element to the item object so we can
     // populate the item object as well as the element
     const item = this.findFileStoreItem(itemElement);
@@ -399,7 +399,10 @@ export default class BaseImageUploadController extends Controller {
 
   thumbnailTargetConnected(thumbElement) {
     thumbElement.dataset.formImagesThumbnail = "connected";
-    if (thumbElement.dataset.imageStatus == "good") return;
+    if (thumbElement.dataset.imageStatus == "good") {
+      this.sortCarousel();
+      return;
+    }
 
     // Attach it to the FileStore item if there is one,
     const item = this.findFileStoreItem(thumbElement);

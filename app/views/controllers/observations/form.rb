@@ -164,8 +164,8 @@ module Views::Controllers::Observations
     def render_images_details_panel
       render(images_details_panel) do |panel|
         panel.with_heading { "#{:images.ti} + #{:show_observation_details.l}" }
-        render_upload_body(panel)
         render_images_body(panel)
+        render_upload_body(panel)
         render_details_body(panel)
       end
     end
@@ -180,14 +180,15 @@ module Views::Controllers::Observations
     end
 
     def render_upload_body(panel)
-      panel.with_body(collapse: true, id: "observation_upload") do
+      panel.with_body(collapse: true, classes: "border-top",
+                      id: "observation_upload") do
         render(Upload.new(form: self, good_images: @good_images,
                           observation: model))
       end
     end
 
     def render_images_body(panel)
-      panel.with_body(collapse: true, classes: "p-0 border-top",
+      panel.with_body(collapse: true, classes: "p-0",
                       id: "observation_images") do
         render(Components::Form::UploadGallery.new(
                  images: @good_images,

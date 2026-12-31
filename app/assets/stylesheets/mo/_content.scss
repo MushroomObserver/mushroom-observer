@@ -30,13 +30,7 @@
 // interest eyes
 // --------------------------------------------------
 
-// Same size for the state indicator and the two clickable icons --
-// matches #top_nav .top_nav_icon_button .mo-icon's 1.5em scale. These
-// use the shared .mo-icon class (see _icons.scss) rather than their
-// own sizing; .btn:not(.btn-link) .mo-icon doesn't apply here since
-// these buttons are .btn-link, so this needs its own explicit rule.
-// Visual weight is the wrapping Button's job now (variant/.disabled),
-// not a bigger raster image.
+// Same size for the state indicator and the two clickable icons
 .interest-eyes .mo-icon {
   width: 1.5em;
   height: 1.5em;
@@ -46,25 +40,13 @@
 // style tweaks
 // --------------------------------------------------
 
-// Indents every line of a paragraph EXCEPT the first -- e.g. a
-// wrapped "Kingdom: Fungi" classification row should have its
-// continuation line align under "Fungi", not restart at the margin.
-// The `hanging` keyword does this directly (indents all lines but
-// the first) -- opt this onto the specific `<p>` that wants it, not
-// an ancestor selector. The old approach (`.name-section p { padding-
-// left: 1em; text-indent: -1em; }`) applied to every `<p>` inside any
-// panel merely marked `panel_class: "name-section"` -- almost none of
-// which wanted a hanging indent -- and needed two separate resets
-// elsewhere (`.obs-notes .textile p`, `.glyphicon`) to undo the leak.
+// Indents every line of a paragraph EXCEPT the first
 .hanging-indent {
   margin: 0;
   text-indent: 1em hanging;
 }
 
 // Views::FullPageBase::Title#render_name_line's id-badge/name line.
-// padding-left, not text-indent: hanging -- every line this wraps to
-// needs the same indent, the first included, since the line has no
-// shared label text for only the continuation lines to align under.
 .title-name-line {
   display: inline-flex;
   align-items: center;
@@ -78,7 +60,9 @@ ul.tight-list {
   padding-left: 1em;
 }
 
-.h3.page-title {
+.page-title {
+  @extend .mt-1;
+  @extend .mb-2;
   font-size: 18px;
 
   small {

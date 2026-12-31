@@ -14,6 +14,12 @@ module Views::Controllers::Images::EXIFGeocode
         html,
         'turbo-frame[data-geocode*=\'"lat":45.5231\']'
       )
+      # Stimulus target, not turbo:frame-load -- a Turbo Stream
+      # `replace` doesn't fire that event (see EXIFGeocodeJob).
+      assert_html(
+        html,
+        'turbo-frame[data-form-images--exif-target="geocodeFrame"]'
+      )
       assert_html(html, ".exif_lat_wrapper:not(.d-none)")
       assert_html(html, "button.use_exif_btn:not(.d-none)")
       # data-exif-date must be JSON matching form-exif_controller.js's

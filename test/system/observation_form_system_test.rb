@@ -672,6 +672,38 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     within("#observation_form") { click_commit }
     assert_selector("body.observations__show", wait: 10)
     assert_not_includes(new_obs.reload.image_ids, pasadena_img.id)
+
+    # Reusing an image loads its EXIF the same way a saved image does
+    # -- the geocode frame behind "Use this info" is delivered via
+    # EXIFGeocodeJob either way, so a reused image needs no separate
+    # wait condition. Checked on a fresh visit, after the save above,
+    # since "Use this info" also writes the observation's location
+    # fields and there's nothing left in this test to save afterward.
+    visit(edit_observation_path(new_obs.id))
+    assert_selector("body.observations__edit")
+
+    reused_image = Image.create!(user: user, content_type: "image/jpeg",
+                                 original_name: "geotagged.jpg")
+    click_link(:image_attachment_reuse.l)
+    assert_selector("#reuse_panel")
+    within("#box_#{reused_image.id}") do
+      check("image_ids_#{reused_image.id}")
+    end
+    assert_selector("#carousel_item_#{reused_image.id}", visible: :all,
+                                                         wait: 5)
+    find_by_id("content_pane_close").click
+
+    find("#carousel_thumbnail_#{reused_image.id}").click
+    reused_item = find("#carousel_item_#{reused_image.id}", visible: :all)
+    within(reused_item) do
+      wait_for_exif_geocode_broadcast(reused_image, lat: GEOTAGGED_EXIF[:lat],
+                                                    visible: :all)
+      # The button's label span sits at its click coordinates, which
+      # Cuprite treats as an overlap -- same workaround as the
+      # carousel-indicator clicks above.
+      find(".use_exif_btn").trigger("click")
+    end
+    assert_image_date_copied_to_obs(GEOTAGGED_EXIF)
   end
 
   def test_post_edit_and_destroy_with_details_and_location

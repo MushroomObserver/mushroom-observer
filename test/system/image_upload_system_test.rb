@@ -358,7 +358,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
   def test_glossary_term_reuse_checkbox_toggles_carousel_immediately
     term = glossary_terms(:no_images_glossary_term)
     assert_empty(term.images)
-    image = images(:in_situ_image)
+    image = images(:commercial_inquiry_image)
 
     login!(users(:rolf))
     visit(edit_glossary_term_path(term))
@@ -375,6 +375,59 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     within("#box_#{image.id}") { uncheck("image_ids_#{image.id}") }
     assert_no_selector("#carousel_item_#{image.id}", visible: :all, wait: 5)
     assert_field("glossary_term[good_image_ids]", with: "", type: :hidden)
+
+    assert_empty(term.reload.images)
+  end
+
+  # Picking a second reuse checkbox must not leave the carousel with
+  # two simultaneously-"active" slides (they stack via the carousel's
+  # negative-margin CSS, so both would show through each other) or
+  # leave the thumbnails nav hidden -- base_controller.js's
+  # itemTargetConnected/thumbnailTargetConnected used to skip
+  # sortCarousel() entirely for reuse-picked ("good") items.
+  def test_glossary_term_reuse_checkbox_multiselect_carousel_state
+    term = glossary_terms(:no_images_glossary_term)
+    assert_empty(term.images)
+    image1 = images(:commercial_inquiry_image)
+    image2 = images(:disconnected_coprinus_comatus_image)
+
+    login!(users(:rolf))
+    visit(edit_glossary_term_path(term))
+    assert_selector("body.glossary_terms__edit")
+
+    click_link(:image_attachment_reuse.l)
+    assert_selector("#reuse_panel")
+
+    within("#box_#{image1.id}") { check("image_ids_#{image1.id}") }
+    assert_selector("#carousel_item_#{image1.id}", visible: :all, wait: 5)
+    within("#box_#{image2.id}") { check("image_ids_#{image2.id}") }
+    assert_selector("#carousel_item_#{image2.id}", visible: :all, wait: 5)
+
+    assert_field("glossary_term[good_image_ids]",
+                 with: "#{image1.id} #{image2.id}", type: :hidden)
+    # Class state, not rendering, is what's checked here -- the pane
+    # overlay hides #content (and the carousel inside it) while it's
+    # open, so a `visible: true` check would see nothing either way.
+    assert_selector(".carousel-item.active", count: 1, visible: :all)
+    assert_no_selector("#added_thumbnails.d-none", visible: :all)
+
+    # A checkbox's checked state doesn't persist across a pane
+    # close/reopen (each open is a fresh server render), so unchecking
+    # has to happen in the pane session check() ran in.
+    within("#box_#{image1.id}") { uncheck("image_ids_#{image1.id}") }
+    assert_no_selector("#carousel_item_#{image1.id}", visible: :all, wait: 5)
+    assert_field("glossary_term[good_image_ids]", with: image2.id.to_s,
+                                                  type: :hidden)
+    assert_selector(".carousel-item.active", count: 1, visible: :all)
+    assert_selector("#added_thumbnails.d-none", visible: :all)
+
+    # Closing the pane confirms the carousel renders correctly once
+    # it's back on screen, not just that the classes were right while
+    # hidden behind the pane.
+    find_by_id("content_pane_close").click
+    assert_selector(".carousel-item.active", count: 1)
+    assert_no_selector("#carousel_item_#{image1.id}")
+    assert_selector("#carousel_item_#{image2.id}.active")
 
     assert_empty(term.reload.images)
   end

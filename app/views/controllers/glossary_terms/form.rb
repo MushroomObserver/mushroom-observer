@@ -92,8 +92,8 @@ module Views::Controllers::GlossaryTerms
     def render_image_management
       render(images_panel) do |panel|
         panel.with_heading { :images.ti }
-        render_upload_body(panel)
         render_carousel_body(panel)
+        render_upload_body(panel)
       end
     end
 
@@ -107,7 +107,8 @@ module Views::Controllers::GlossaryTerms
     end
 
     def render_upload_body(panel)
-      panel.with_body(collapse: true, id: "glossary_term_upload") do
+      panel.with_body(collapse: true, classes: "border-top",
+                      id: "glossary_term_upload") do
         render(Components::Form::ImageAddUI.new(
                  target: model, upload_controller: UPLOAD_CONTROLLER
                ))
@@ -119,7 +120,7 @@ module Views::Controllers::GlossaryTerms
     end
 
     def render_carousel_body(panel)
-      panel.with_body(collapse: true, classes: "p-0 border-top",
+      panel.with_body(collapse: true, classes: "p-0",
                       id: "glossary_term_images_carousel") do
         render(Components::Form::UploadGallery.new(
                  user: @user,

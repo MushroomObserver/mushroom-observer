@@ -181,7 +181,7 @@ module Views::Layouts
     end
 
     def render_footer
-      div(id: "footer", class: "hidden-print") do
+      div(id: "footer", class: "hidden-print p-card border-top") do
         render(Views::Layouts::TranslatorsCredit.new)
       end
     end

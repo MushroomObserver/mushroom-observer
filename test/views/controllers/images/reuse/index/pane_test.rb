@@ -10,12 +10,11 @@ module Views::Controllers::Images::Reuse
       @obs = observations(:minimal_unknown_obs)
     end
 
-    def test_renders_grid_with_reuse_selections_wiring_and_title_row
+    def test_renders_grid_with_reuse_selections_wiring
       image = images(:in_situ_image)
       html = render_pane(objects: [image])
 
       assert_html(html, "#reuse_panel")
-      assert_html(html, "strong", text: :image_reuse_modal_title_multi.l)
       assert_html(
         html,
         "[data-controller~='form-images--reuse-selections']" \
@@ -24,7 +23,6 @@ module Views::Controllers::Images::Reuse
       )
       assert_html(html, "#box_#{image.id}")
       assert_html(html, "input[type='checkbox'][value='#{image.id}']")
-      assert_html(html, "[data-action='content-pane#close']")
       # The thumbnail itself is a plain preview -- "Use"/the checkbox
       # above is the only way to pick an image.
       assert_no_html(html, "a.stretched-link")
@@ -44,7 +42,6 @@ module Views::Controllers::Images::Reuse
 
       assert_no_html(html, "a.stretched-link")
       assert_html(html, "[data-action='click->content-pane#stage:prevent']")
-      assert_html(html, "strong", text: :image_reuse_modal_title.l)
     end
 
     def test_renders_all_users_toggle_and_inline_pagination
