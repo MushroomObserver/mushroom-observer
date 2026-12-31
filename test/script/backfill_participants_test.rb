@@ -11,6 +11,8 @@ class BackfillParticipantsTest < UnitTestCase
     @other = observations(:detailed_unknown_obs)
     @other.update_columns(collector_user_id: dick.id)
     ObservationParticipant.where(observation: [@own, @other]).delete_all
+    stub_request(:get, %r{api\.inaturalist\.org/v1/users/}).
+      to_return(status: 404)
   end
 
   def test_dry_run_writes_nothing
@@ -86,6 +88,28 @@ class BackfillParticipantsTest < UnitTestCase
 
     assert_users_equal(dick, by_handle.reload.collector_user)
     assert_nil(several.reload.collector_user_id)
+  end
+
+  def test_apply_builds_a_participant_from_a_slip_handle
+    slips = [observations(:coprinus_comatus_obs),
+             observations(:agaricus_campestris_obs)]
+    slips.each do |obs|
+      obs.update_columns(collector: "Steven Bergey", collector_user_id: nil,
+                         notes: { Other_Codes: "inat @mushycarrots 387213088" })
+    end
+    ObservationParticipant.where(observation: slips).delete_all
+    stub_request(:get, %r{v1/users/mushycarrots}).to_return(
+      body: { results: [{ login: "mushycarrots",
+                          name: "Steven Bergey" }] }.to_json
+    )
+
+    assert_includes(run_script, "@mushycarrots => create \"Steven Bergey\"")
+    run_script("--apply")
+
+    participant = Participant.find_by(inat_username: "mushycarrots")
+    assert_equal("Steven Bergey", participant.name)
+    assert_equal([participant],
+                 slips.first.observation_participants.map(&:participant))
   end
 
   def test_progress_and_unknown_args

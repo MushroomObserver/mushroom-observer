@@ -90,6 +90,16 @@ class Participant < AbstractModel
     participant
   end
 
+  # collector text => [observation ids], for Observations whose
+  # collector is text with no Participant linked yet.
+  def self.unlinked_collector_texts
+    Observation.where(collector_user_id: nil).
+      where.not(collector: [nil, ""]).
+      where.not(id: ObservationParticipant.collected.select(:observation_id)).
+      order(:id).pluck(:collector, :id).
+      group_by(&:first).transform_values { |rows| rows.map(&:last) }
+  end
+
   # Of several candidates, the one linked to the most Observations.
   def self.most_observed(candidates)
     counts = ObservationParticipant.where(participant: candidates).

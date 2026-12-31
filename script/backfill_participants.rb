@@ -8,8 +8,10 @@
 # name, the collector text already linked to them, and Project aliases
 # that all name the same User. Last, collector text with no link whose
 # letters match one User's spelling ("keara_giannotti",
-# "@Keara-Giannotti (iNat)") is linked to that User. Other text is
-# left as text until someone confirms who it is. Safe to re-run:
+# "@Keara-Giannotti (iNat)") is linked to that User, and an iNat handle
+# written on slips beside one collector name, once iNat confirms it,
+# joins that name in a Participant (see Participant::SlipHandles).
+# Other text is left as text until someone confirms who it is. Safe to re-run:
 # existing Participants, spellings and links are kept.
 #
 # A link's source is "owner default" where the collector is the
@@ -160,13 +162,7 @@ class ParticipantBackfill
 
     private
 
-    def unlinked
-      Observation.where(collector_user_id: nil).
-        where.not(collector: [nil, ""]).
-        where.not(id: ObservationParticipant.collected.select(:observation_id)).
-        order(:id).pluck(:collector, :id).
-        group_by(&:first).transform_values { |rows| rows.map(&:last) }
-    end
+    def unlinked = Participant.unlinked_collector_texts
   end
 
   USAGE = "Usage: bin/rails runner script/backfill_participants.rb [--apply]"
@@ -190,20 +186,25 @@ class ParticipantBackfill
 
   def run
     puts(@apply ? "APPLYING changes." : "DRY RUN.")
+    backfill_collectors
+    backfill_identifiers
+    @spellings = UserSpellings.new
+    backfill_spellings
+    backfill_key_links
+    backfill_slip_handles
+    summarize
+  end
+
+  private
+
+  def backfill_collectors
     user_ids = collector_user_ids
     puts("#{user_ids.size} Users are named as collectors.")
     User.where(id: user_ids).order(:id).each_with_index do |user, index|
       backfill(user)
       progress(index + 1, user_ids.size)
     end
-    backfill_identifiers
-    @spellings = UserSpellings.new
-    backfill_spellings
-    backfill_key_links
-    summarize
   end
-
-  private
 
   def collector_user_ids
     Observation.where.not(collector_user_id: nil).distinct.
@@ -322,6 +323,34 @@ class ParticipantBackfill
     end
   end
 
+  # iNat handles written on slips beside a collector name; see
+  # Participant::SlipHandles.
+  def backfill_slip_handles
+    @handles = Hash.new(0)
+    @handle_linked = 0
+    matcher = Participant::SlipHandles.new
+    matcher.results.sort_by(&:handle).each do |result|
+      @handles[result.action] += 1
+      puts(describe_handle(result))
+      next if result.action == :review
+
+      @handle_linked += result.obs_ids.size
+      matcher.apply(result) if @apply
+    end
+  end
+
+  def describe_handle(result)
+    ids = result.obs_ids
+    if result.action == :review
+      return "@#{result.handle}: review, #{result.note} " \
+             "(Observations #{ids.first(10).join(", ")})"
+    end
+
+    "@#{result.handle} => #{result.action} #{result.name.inspect}, " \
+      "spellings #{result.spellings.join(" / ")}, " \
+      "#{ids.size} Observations to link"
+  end
+
   def progress(done, total)
     return unless (done % PROGRESS_EVERY).zero?
 
@@ -337,6 +366,9 @@ class ParticipantBackfill
          "#{@apply ? "added" : "add"} #{@spelled} spellings and " \
          "#{@apply ? "linked" : "link"} #{@key_linked} Observations " \
          "by spelling.")
+    puts("Slip handles: #{@handles[:create]} new Participants, " \
+         "#{@handles[:user] + @handles[:participant]} existing, " \
+         "#{@handle_linked} Observations, #{@handles[:review]} to review.")
     return if @apply
 
     puts("Dry run - nothing written. To apply: " \
