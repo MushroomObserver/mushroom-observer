@@ -163,16 +163,29 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_predicate(score({ "Collector" => "Dorothy Smullen" }), :matches?)
   end
 
-  def test_an_id_by_the_project_knows_settles_itself
+  # Initials can be misread as someone else's ("DPW" as "DHW").
+  def test_an_id_by_the_project_knows_needs_a_person
     project = projects(:eol_project)
     project.add_observation(@obs)
     ProjectAlias.create!(project: project, name: "DHW", target: mary)
     read = score({ "ID By" => "DHW" })
 
+    assert_not(read.settles_itself?)
+    read.settle!
+
+    assert_not(read.extract.reload.reviewed?)
+    assert_nil(@obs.reload.notes[:Field_Slip_ID_By])
+  end
+
+  def test_a_value_written_another_way_settles_and_is_kept
+    @obs.update_columns(collector: "Dorothy C. Smullen (dcs)")
+    read = score({ "Collector" => "D. Smullen" })
+
+    assert_equal({ "Collector" => :format }, kinds(read))
     assert_predicate(read, :settles_itself?)
     read.settle!
 
-    assert_equal(mary.textile_name, @obs.reload.notes[:Field_Slip_ID_By])
+    assert_equal("Dorothy C. Smullen (dcs)", @obs.reload.collector)
     assert_predicate(read.extract.reload, :reviewed?)
     assert_nil(read.extract.reviewed_by)
   end
@@ -222,8 +235,9 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     @obs.update_columns(name_id: names(:coprinus_comatus).id)
     read = score({ "ID" => "Coprinus comata" })
 
-    assert_equal({ "ID" => :near }, kinds(read))
+    assert_equal({ "ID" => :format }, kinds(read))
     assert_equal("Coprinus comatus", read.proposed_name)
+    assert_predicate(read, :settles_itself?)
 
     other = score({ "ID" => "Coprinus comatulus" })
 
