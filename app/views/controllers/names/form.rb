@@ -42,7 +42,6 @@ module Views::Controllers::Names
     def render_name_section
       if editable?
         render_text_name_field
-        Help(content: :form_names_detailed_help.l)
       else
         render_locked_fields
       end

@@ -1477,7 +1477,6 @@
 
   # names/_form_name
   form_names_locked: Lock this name so users cannot change name, author or rank?
-  form_names_detailed_help: For detailed help see <a href="https://docs.google.com/document/d/1xOEIAGzb2NoGfeC1QMvVmwtWK-gYyZqKkt7yKv61WY0" target="_new">Names in Mushroom Observer</a>.
   form_names_text_name: Scientific Name
   form_names_more_details: More details (optional)
   form_names_rank_from_name: Determined from Scientific Name

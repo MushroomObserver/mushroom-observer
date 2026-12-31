@@ -18,7 +18,6 @@ module Views::Controllers::Names
       assert_html(html, "button[type='submit']", text: :create.ti)
 
       # Help and fields
-      assert_includes(html, :form_names_detailed_help.l)
       assert_html(html, "input[name='name[icn_id]']")
       assert_includes(html, :form_names_icn_id.l)
       assert_includes(html, :form_names_identifier_help.l)
