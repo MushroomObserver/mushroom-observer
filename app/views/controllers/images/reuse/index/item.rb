@@ -25,7 +25,9 @@ module Views::Controllers::Images::Reuse
         Panel(sizing: true) do |panel|
           panel.with_thumbnail { render_thumbnail }
           panel.with_body { render_body }
-          panel.with_footer(classes: "log-footer") { render_action }
+          panel.with_footer(classes: "log-footer text-center") do
+            render_action
+          end
         end
       end
     end
@@ -86,7 +88,9 @@ module Views::Controllers::Images::Reuse
       proxy = ::Components::ApplicationForm::FieldProxy.new(nil, "image_ids")
       render(::Components::ApplicationForm::CheckboxField.new(
                proxy, wrapper_options: { label: :image_reuse_select.l,
-                                         wrap_class: "my-1" }
+                                         wrap_class: "my-1",
+                                         label_row_class:
+                                           "justify-content-center" }
              )) do |cb|
         cb.option(@image.id, checked: @checked,
                              data: { action:

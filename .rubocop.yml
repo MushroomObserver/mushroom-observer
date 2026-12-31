@@ -47,6 +47,7 @@ require:
   - ./lib/rubocop/cop/mo/redundant_tag_in_selector
   - ./lib/rubocop/cop/mo/self_status_outside_invalid_method
   - ./lib/rubocop/cop/mo/status_kwarg_outside_invalid_method
+  - ./lib/rubocop/cop/mo/undeclared_wrapper_option
   - ./lib/rubocop/cop/mo/unguarded_params_to_prop
 
 AllCops:
@@ -548,6 +549,18 @@ MO/StatusKwargOutsideInvalidMethod:
   Enabled: true
   Include:
     - "app/controllers/**/*.rb"
+
+MO/UndeclaredWrapperOption:
+  Description: >-
+    A field class under app/components/application_form/ reads
+    wrapper_options[:key] for a key not declared in its own
+    self.wrapper_options_keys or the shared base set -- it will be
+    dropped silently by field_helpers.rb's generic *_field helper
+    instead of reaching the field. See
+    lib/rubocop/cop/mo/undeclared_wrapper_option.rb.
+  Enabled: true
+  Include:
+    - "app/components/application_form/*_field.rb"
 
 MO/UnguardedParamsToProp:
   Description: >-

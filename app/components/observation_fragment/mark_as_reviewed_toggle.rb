@@ -31,20 +31,14 @@ class Components::ObservationFragment::MarkAsReviewedToggle <
   end
 
   def view_template
-    div(class: "d-inline form-group form-inline") do
-      checkbox_field(:reviewed,
-                     label: reviewed_text,
-                     label_class: label_class_value,
-                     label_position: :before,
-                     wrap_class: "d-inline",
-                     id: checkbox_id,
-                     # The checkbox is already nested inside this
-                     # label, so an explicit `for=` pointing at the
-                     # (deduped, but still shared) id isn't needed.
-                     label_for: nil,
-                     class: "mx-3",
-                     data: checkbox_data)
-    end
+    checkbox_field(:reviewed,
+                   label: reviewed_text,
+                   label_class: label_class_value,
+                   wrap_class: "d-inline",
+                   label_row_class: "justify-content-center",
+                   id: checkbox_id,
+                   label_for: nil,
+                   data: checkbox_data)
   end
 
   def around_template

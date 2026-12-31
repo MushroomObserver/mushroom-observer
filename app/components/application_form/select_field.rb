@@ -17,6 +17,11 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     attr_reader :wrapper_options
 
+    # width: :auto is specific to SelectField -- shrinks to content width.
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS + [:width]
+    end
+
     def initialize(field, collection:, wrapper_options: {}, **attributes)
       # Upstream Superform 0.7 renamed `collection:` to `options:` and
       # deprecated passing `attributes:` as a keyword. Spread instead.

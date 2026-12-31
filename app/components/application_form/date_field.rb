@@ -21,6 +21,11 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     attr_reader :field, :attributes, :wrapper_options
 
+    # year_only: is specific to DateField -- skips day/month selects.
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS + [:year_only]
+    end
+
     def initialize(field, wrapper_options: {}, **attributes)
       super()
       @field = field

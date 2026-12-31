@@ -23,6 +23,11 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     attr_reader :wrapper_options, :field, :attributes
 
+    # value:/text: are specific to ReadOnlyField -- the displayed text.
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS + [:value, :text]
+    end
+
     def initialize(field, wrapper_options: {}, **attributes)
       super()
       @field = field

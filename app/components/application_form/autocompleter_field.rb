@@ -29,6 +29,10 @@ class Components::ApplicationForm < Superform::Rails::Form
                 :hidden_data, :extra_controller_data, :extra_data,
                 :custom_controller_id, :map_outlet
 
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS
+    end
+
     def initialize(field, type:, textarea: false, **options)
       super(field)
       @autocompleter_type = type
