@@ -94,6 +94,7 @@ class API2
       )
       obs.update!(occurrence: occ)
       Occurrence.touch_primary(occ, exclude: [obs], user: @user)
+      occ.recalculate_consensus!(@user)
     end
 
     def must_have_edit_permission!(obj)

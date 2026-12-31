@@ -103,6 +103,7 @@ class Observation::Companion
       companion.update!(occurrence: occurrence)
       Occurrence.log_observation_added([companion], @user)
       occurrence.recompute_has_specimen!
+      occurrence.recalculate_consensus!(@user)
       make_primary(companion)
     else
       Occurrence.create_manual(companion, [@reflection, companion], @user)

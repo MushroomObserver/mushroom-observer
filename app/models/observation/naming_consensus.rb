@@ -303,8 +303,10 @@ class Observation
     # and confidence. Also initiates the email blast to interested parties.
     # `user` attributes the resulting observation/naming updates and is
     # excluded from consensus-change notification recipients - nil means
-    # no acting user (e.g. a system-triggered recalculation).
-    def calc_consensus(user = nil)
+    # no acting user (e.g. a system-triggered recalculation). `email: false`
+    # logs a changed consensus without mailing anyone, for repairs.
+    def calc_consensus(user = nil, email: true)
+      @email = email
       reload_namings_and_votes!
       calculator = ::Observation::ConsensusCalculator.new(@namings)
       best, best_val = calculator.calc(user)
@@ -365,7 +367,8 @@ class Observation
       return unless old != best
 
       @consensus_changed = true if obs.id == @observation.id
-      obs.reload.announce_consensus_change(old, best, current_user)
+      obs.reload.announce_consensus_change(old, best, current_user,
+                                           email: @email != false)
     end
 
     def init_vote_table

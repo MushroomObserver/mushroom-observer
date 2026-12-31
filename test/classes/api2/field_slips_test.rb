@@ -94,6 +94,7 @@ class API2::FieldSlipsTest < UnitTestCase
     assert_api_pass(params)
     obs.reload
     assert_equal(slip.id, obs.field_slip_id)
+    assert_shared_consensus(slip.occurrence)
     assert_operator(primary.reload.log_updated_at, :>, 1.minute.ago,
                     "The primary moves up in Activity order")
   end

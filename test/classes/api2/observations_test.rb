@@ -432,6 +432,7 @@ class API2::ObservationsTest < UnitTestCase
     obs = fs.occurrence.observations.where.not(id: primary.id).
           find_by(user: rolf)
     assert_not_nil(obs, "Cannot find the posted Observation")
+    assert_shared_consensus(fs.occurrence)
     assert_operator(primary.reload.log_updated_at, :>, 1.minute.ago,
                     "The primary moves up in Activity order")
   end

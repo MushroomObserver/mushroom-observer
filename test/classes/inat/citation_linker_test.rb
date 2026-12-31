@@ -52,6 +52,7 @@ class Inat::CitationLinkerTest < UnitTestCase
     occurrence = @native.reload.occurrence
     assert_equal(occurrence, @copy.reload.occurrence)
     assert_equal(@native.id, occurrence.primary_observation_id)
+    assert_shared_consensus(occurrence)
     assert_includes(@project.observations.reload, @copy)
     assert_equal([[INAT_ID, :already_linked, @copy.id]], rows(linker.plan))
   end
@@ -67,6 +68,7 @@ class Inat::CitationLinkerTest < UnitTestCase
 
     assert_equal(@native.reload.occurrence, other.reload.occurrence)
     assert_equal(@native.occurrence, @copy.reload.occurrence)
+    assert_shared_consensus(@native.occurrence)
   end
 
   def test_a_copy_holding_another_slip_is_left_for_review
