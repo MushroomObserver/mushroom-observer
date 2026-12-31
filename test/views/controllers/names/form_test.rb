@@ -153,7 +153,8 @@ module Views::Controllers::Names
                name_string: name_string,
                misspelling: misspelling,
                correct_spelling: correct_spelling,
-               approved_rank: approved_rank
+               approved_rank: approved_rank,
+               completion_conflicts: []
              ))
     end
   end

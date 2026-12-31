@@ -265,10 +265,75 @@ maybe_pause_before_start() {
     echo "Continuing."
 }
 
+# Pending OS updates and a pending reboot are cheapest to take during a
+# deploy: this runs once the queues are drained and the maintenance
+# page is up, and stopping here leaves both that way through the
+# restart, so running the deploy again afterwards finishes it. mo has
+# no sudo for apt or reboot, so this only reports and asks.
+check_host_maintenance() {
+    local pending reboot_pkgs
+    pending=$(apt list --upgradable 2>/dev/null | tail -n +2 | cut -d/ -f1)
+    if [ -f /var/run/reboot-required ]; then
+        reboot_pkgs=$(sort -u /var/run/reboot-required.pkgs 2>/dev/null |
+                          tr '\n' ' ')
+        reboot_pkgs=${reboot_pkgs:-unknown packages}
+    fi
+    [ -n "$pending" ] || [ -n "$reboot_pkgs" ] || return 0
+
+    echo ""
+    echo "This server has maintenance waiting:"
+    if [ -n "$pending" ]; then
+        echo "  $(echo "$pending" | wc -l | tr -d ' ') package update(s):" \
+             $pending
+    fi
+    if [ -n "$reboot_pkgs" ]; then
+        echo "  A restart, required by: $reboot_pkgs"
+    fi
+    echo ""
+    echo "To do it first, stop here. The maintenance page stays up and the"
+    echo "queues stay paused. Then run:"
+    echo ""
+    echo "  exit                   # back to your account; mo has no sudo"
+    if [ -n "$pending" ]; then
+        echo "  sudo apt update"
+        echo "  sudo apt upgrade"
+    fi
+    echo "  sudo reboot"
+    echo ""
+    echo "  # after the restart, log back in:"
+    echo "  systemctl is-active nginx mysql puma solidqueue"
+    echo "  sudo su mo"
+    echo "  cd /var/web/mo"
+    echo "  script/deploy.sh       # finishes the deploy and takes the page down"
+    echo ""
+    echo "All four services should say active; the site stays behind the"
+    echo "maintenance page until the deploy finishes."
+    echo ""
+    if [ ! -t 0 ]; then
+        echo "No terminal to ask on; continuing with the deploy."
+        return 0
+    fi
+    printf "Stop the deploy to do this first? [Y/n] "
+    read -r answer
+    case "$answer" in
+        n|N|no|NO)
+            echo "Continuing without the maintenance."
+            ;;
+        *)
+            # Keep the maintenance page up through the restart.
+            trap - EXIT INT TERM
+            echo "Deploy stopped. The maintenance page is up and the queues"
+            echo "are paused until script/deploy.sh is run again."
+            exit 0
+            ;;
+    esac
+}
+
 if [ "$(git branch | grep '^\*')" != "* main" ]; then
     echo Please switch to main branch.
     exit 1
 fi
+
 
 echo Fetching latest from origin... && git fetch --tags origin
 if [ $? -ne 0 ]; then
@@ -378,6 +443,8 @@ if ! cp public/maintenance.html.tmpl public/maintenance.html; then
     exit 1
 fi
 trap 'rm -f public/maintenance.html' EXIT INT TERM
+
+check_host_maintenance
 
 echo Stopping puma to update code... && sudo service puma stop
 

@@ -67,8 +67,11 @@ class ScoreSlipReads
     scores = []
     reads.find_each.with_index do |extract, index|
       progress(index)
+      next unless extract.observation
+
       score = FieldSlip::ReadScore.new(extract)
-      scores << score if extract.observation
+      score.score # scored here, so the progress lines count the scoring
+      scores << score
     end
     scores.sort_by { |score| -score.score }
   end

@@ -240,4 +240,16 @@ class Name::FormatTest < UnitTestCase
     name.author = "(A, B & C) D, E & F, sp. nov."
     assert_equal("(A et al.) D et al.", name.send(:brief_author))
   end
+
+  def test_citation_url
+    url = "https://www.biodiversitylibrary.org/page/4335134"
+
+    assert_equal(url, Name.citation_url("\"Syst. Mycol. 2: 25\":#{url} (1822)"),
+                 "A Textile link should give its URL")
+    assert_equal(url, Name.citation_url("Syst. Mycol. 2: 25. #{url}."),
+                 "A bare URL should lose trailing punctuation")
+    assert_nil(Name.citation_url("Syst. Mycol. 2: 25 (1822)"),
+               "A citation without a link has no URL")
+    assert_nil(Name.citation_url(nil), "A blank citation has no URL")
+  end
 end

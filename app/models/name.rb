@@ -282,6 +282,7 @@ class Name < AbstractModel
   include Resolve
   include PropagateGenericClassifications
   include Notify
+  include Completion
   include Interested
   include Spelling
   include Merge

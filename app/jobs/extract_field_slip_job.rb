@@ -76,9 +76,9 @@ class ExtractFieldSlipJob < ApplicationJob
     FieldSlipExtract.fail!(image: image, user: user, error: error.message)
   end
 
-  # A read that would change nothing on its Observation, or only add
-  # what is safe to add without a person (see ReadScore#settle!), is
-  # settled here and stays off the Slip Review list.
+  # A read that would change nothing on its Observation (see
+  # ReadScore#settles_itself?) is settled here and stays off the Slip
+  # Review list.
   def settle_if_safe(extract)
     FieldSlip::ReadScore.new(extract.reload).settle!
   end

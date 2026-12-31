@@ -9,6 +9,8 @@ module Views::Controllers::Names
     prop :name_string, _Nilable(String), default: nil
     prop :misspelling, _Boolean, default: false
     prop :correct_spelling, _Nilable(String), default: nil
+    prop :completion_conflicts,
+         _Array(::NameCompletion::Suggestion::Conflict)
 
     def view_template
       add_edit_title(@name, user: @user)
@@ -21,7 +23,8 @@ module Views::Controllers::Names
       render(Form.new(
                @name, user: @user, name_string: @name_string,
                       misspelling: @misspelling,
-                      correct_spelling: @correct_spelling
+                      correct_spelling: @correct_spelling,
+                      completion_conflicts: @completion_conflicts
              ))
     end
   end

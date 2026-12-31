@@ -80,6 +80,14 @@ To deploy to production:
      cd /var/web/mo
      script/deploy.sh
 
+   If the server has OS updates waiting or needs a restart, the deploy
+   says so once the queues are drained and the maintenance page is up,
+   prints the commands, and asks whether to stop and do them first. mo
+   has no sudo for apt or reboot, so they run from your account.
+   Stopping leaves the maintenance page up and the queues paused
+   through the restart; running script/deploy.sh again afterwards
+   finishes the deploy and takes the page down.
+
    The deploy tags the release with the pre-release's tag name,
    inserts the Article rows below the Article's table header, and then
    replaces the first line of the site banner with one of:
