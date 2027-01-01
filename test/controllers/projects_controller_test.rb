@@ -414,6 +414,20 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_equal(image, project.image)
   end
 
+  def test_create_project_logs_reused_image_as_reused
+    title = "Project With A Reused Image"
+    image = images(:disconnected_coprinus_comatus_image)
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_match(/log_image_reused/, project.rss_log.notes)
+    assert_no_match(/log_image_created/, project.rss_log.notes)
+  end
+
   # Images::Uploadable#find_existing_new_attached_image applies edited
   # copyright/license/notes to the deferred image's record, confirming
   # it's not a no-op when there's no new file.
