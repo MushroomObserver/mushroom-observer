@@ -2708,6 +2708,7 @@
   field_slip_extract_empty: (empty)
   field_slip_extract_replacing: will be replaced
   field_slip_extract_check_only: cross-check only
+  field_slip_extract_matches: matches the observation
   field_slip_extract_vote: Confidence for the proposed name
   field_slip_extract_id: ID written on the slip
   field_slip_extract_propose: Propose this as a name for the observation
