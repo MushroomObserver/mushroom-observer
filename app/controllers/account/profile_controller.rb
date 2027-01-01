@@ -9,10 +9,14 @@ module Account
     def edit
       @user.place_name ||= @user.location&.display_name(@user)
       # A reuse pick redirects here with image_id, staged the same
-      # as a fresh upload. Reset drops back with no image_id.
-      @image_id_staged = params[:image_id].present?
+      # as a fresh upload. Reset drops back with no image_id. A
+      # stale or tampered id that doesn't resolve leaves the user's
+      # current image alone, rather than clearing it.
+      staged_image = Image.safe_find(params[:image_id]) if
+        params[:image_id].present?
+      @image_id_staged = staged_image.present?
       @show_reset_link = @image_id_staged && @user.image.present?
-      @user.image = Image.safe_find(params[:image_id]) if @image_id_staged
+      @user.image = staged_image if staged_image
       render_edit_view
     end
 

@@ -97,6 +97,20 @@ module Projects
                     "Reset link should be offered")
     end
 
+    # A stale/tampered image_id that doesn't resolve to any Image
+    # must leave the project's current banner alone, not clear it.
+    def test_show_stale_image_id_does_not_clear_current_image
+      assert_not_nil(@project.image, "Test needs a project with an image")
+      login(@admin.login)
+      get(:show, params: { project_id: @project.id,
+                           image_id: "999999999" })
+
+      assert_response(:success)
+      assert_select("input[name='project[image_id]'][value=?]",
+                    @project.image_id.to_s)
+      assert_select("a", text: :image_reset_pick.l, count: 0)
+    end
+
     def test_show_requires_login
       get(:show, params: { project_id: @project.id })
 

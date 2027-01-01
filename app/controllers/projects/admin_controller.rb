@@ -12,12 +12,7 @@ module Projects
       return must_be_project_admin!(@project.id) unless
         @project.is_admin?(@user)
 
-      # A reuse pick redirects here with image_id, staged the same
-      # as a fresh upload. Reset drops back with no image_id.
-      @image_id_staged = params[:image_id].present?
-      @show_reset_link = @image_id_staged && @project.image.present?
-      @project.image = Image.safe_find(params[:image_id]) if
-        @image_id_staged
+      stage_reused_image
       compute_form_ivars
       render(Views::Controllers::Projects::Admin::Show.new(
                project: @project, user: @user,
@@ -36,6 +31,18 @@ module Projects
     def must_be_project_admin!(id)
       flash_error(:change_member_status_denied.t)
       redirect_to(project_path(id))
+    end
+
+    # A reuse pick redirects here with image_id, staged the same as
+    # a fresh upload. Reset drops back with no image_id. A stale or
+    # tampered id that doesn't resolve leaves the project's current
+    # image alone, rather than clearing it.
+    def stage_reused_image
+      staged_image = Image.safe_find(params[:image_id]) if
+        params[:image_id].present?
+      @image_id_staged = staged_image.present?
+      @show_reset_link = @image_id_staged && @project.image.present?
+      @project.image = staged_image if staged_image
     end
 
     # Mirror the ivars and helpers ProjectsController#edit sets up so

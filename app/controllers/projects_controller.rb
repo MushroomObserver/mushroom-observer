@@ -93,9 +93,11 @@ class ProjectsController < ApplicationController
     @project = Project.new
     # A reuse pick redirects here with image_id, staged the same
     # as a fresh upload. Reset drops back with no image_id.
-    @image_id_staged = params[:image_id].present?
+    staged_image = Image.safe_find(params[:image_id]) if
+      params[:image_id].present?
+    @image_id_staged = staged_image.present?
     @show_reset_link = @image_id_staged && @project.image.present?
-    @project.image = Image.safe_find(params[:image_id]) if @image_id_staged
+    @project.image = staged_image if staged_image
     @project_dates_any = true
     render_new_view
   end

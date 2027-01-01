@@ -63,6 +63,20 @@ module Account
                     "Reset link should be offered")
     end
 
+    # A stale/tampered image_id that doesn't resolve to any Image
+    # must leave the user's current image alone, not clear it.
+    def test_edit_stale_image_id_does_not_clear_current_image
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      login("rolf")
+
+      get(:edit, params: { image_id: "999999999" })
+
+      assert_response(:success)
+      assert_select("input[name='user[image_id]'][value=?]",
+                    rolf.image_id.to_s)
+      assert_select("a", text: :image_reset_pick.l, count: 0)
+    end
+
     # Without a linked iNat account, the Danger Zone offers to link one.
     def test_danger_zone_without_inat_account
       rolf.update!(inat_username: nil)
