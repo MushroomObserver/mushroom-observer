@@ -53,6 +53,21 @@ class NamesControllerCompletionTest < FunctionalTestCase
     params.merge(id: name.id)
   end
 
+  # Index Fungorum's Amanita muscaria records, without a protologue link.
+  def stub_if_without_link
+    { "NameSearch" => "name_search_amanita_muscaria",
+      "NameByKey" => "name_by_key_amanita_muscaria" }.each do |path, file|
+      body = index_fungorum_xml(file).gsub(%r{<CORRECTION>.*</CORRECTION>}, "")
+      stub_request(:get, %r{fungus\.asmx/#{path}}).
+        to_return(status: 200, body:)
+    end
+  end
+
+  # Index Fungorum's citation with the user's link.
+  def linked_citation
+    muscaria_record.citation.sub(%r{https?://\S+}, "https://example.com/page/1")
+  end
+
   def override_emails
     ActionMailer::Base.deliveries.select do |mail|
       mail.subject.include?("Index Fungorum values overridden")
@@ -231,6 +246,76 @@ class NamesControllerCompletionTest < FunctionalTestCase
     assert_redirected_to(name_path(name.id))
     assert_equal(stored, name.reload.citation,
                  "A citation the user left alone should be kept")
+  end
+
+  def test_edit_accepts_a_citation_link_index_fungorum_lacks
+    stub_if_without_link
+    name = stored_name
+    params = update_params(name, author: muscaria_record.author)
+    params[:name][:citation] = linked_citation
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      put(:update, params:)
+    end
+    name.reload
+
+    assert_redirected_to(name_path(name.id))
+    assert_equal(linked_citation, name.citation,
+                 "The typed citation should be saved without a question")
+    assert_equal(muscaria_record.record_number, name.icn_id,
+                 "The blank identifier should still be filled")
+    assert_empty(override_emails, "The webmaster should not be told")
+  end
+
+  def test_edit_asks_about_a_citation_without_a_link
+    stub_if_without_link
+    name = stored_name
+    params = update_params(name, author: muscaria_record.author)
+    params[:name][:citation] = "Somewhere 1: 1 (1900)"
+
+    put(:update, params:)
+
+    assert_unprocessable
+    assert_select("input[name='completion[citation]'][value='mine']",
+                  { count: 1 }, "The typed citation should be offered")
+  end
+
+  def test_edit_asks_about_a_linked_citation_with_different_text
+    stub_if_without_link
+    name = stored_name
+    params = update_params(name, author: muscaria_record.author)
+    year = muscaria_record.year
+    params[:name][:citation] = linked_citation.sub(year, year.next)
+
+    put(:update, params:)
+
+    assert_unprocessable
+    assert_select("input[name='completion[citation]'][value='mine']",
+                  { count: 1 }, "The typed citation should be offered")
+  end
+
+  def test_edit_asks_when_both_citations_have_links
+    name = stored_name
+    params = update_params(name, author: muscaria_record.author)
+    params[:name][:citation] = linked_citation
+
+    put(:update, params:)
+
+    assert_unprocessable
+    assert_select("input[name='completion[citation]'][value='mine']",
+                  { count: 1 }, "The typed citation should be offered")
+  end
+
+  def test_create_accepts_a_citation_link_index_fungorum_lacks
+    stub_if_without_link
+    params = create_params
+    params[:name][:citation] = linked_citation
+
+    post(:create, params:)
+
+    assert(created_name, "The Name should be created without a question")
+    assert_equal(linked_citation, created_name.citation,
+                 "The typed citation should be saved")
   end
 
   def test_edit_of_other_fields_fills_an_incomplete_name

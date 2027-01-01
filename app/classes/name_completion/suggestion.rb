@@ -101,7 +101,18 @@ class NameCompletion::Suggestion
     case field
     when :author then IndexFungorum::NameMatcher.same_author?(auto, mine)
     when :icn_id then auto.to_s == mine.to_s
-    else auto.to_s.squish == mine.to_s.squish
+    when :citation then same_citation?(auto, mine)
     end
+  end
+
+  # Accept a link the user added to IF's citation.
+  def same_citation?(auto, mine)
+    [mine.squish, without_links(mine)].include?(auto.squish)
+  end
+
+  # Keep the text of a Textile link; drop a bare URL.
+  def without_links(citation)
+    citation.gsub(%r{"([^"]+)":https?://\S+}, '\1').
+      gsub(%r{https?://\S+}, "").squish
   end
 end
