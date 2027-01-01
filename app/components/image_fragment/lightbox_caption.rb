@@ -92,7 +92,8 @@ class Components::ImageFragment::LightboxCaption < Components::Base
   def render_obs_when_where_who
     ul(class: "list-unstyled mb-0") do
       ObservationFragment(type: :when, obs: @obs)
-      ObservationFragment(type: :where, obs: @obs, user: @user)
+      ObservationFragment(type: :where, obs: @obs, user: @user,
+                          show_vague_notice: false)
       ObservationFragment(type: :where_gps, obs: @obs, user: @user)
       ObservationFragment(type: :who, obs: @obs, user: @user)
     end

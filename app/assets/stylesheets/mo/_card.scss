@@ -1,0 +1,98 @@
+//
+// Bootstrap 4 card styling
+// --------------------------------------------------
+
+.card {
+  // .grid-box (mo/_grid_box.scss) resets this to 0 and puts the
+  // margin on its <li> instead -- see that rule's comment for why.
+  margin-bottom: $grid-gutter-width;
+  color: $card-color;
+
+  .table-responsive {
+    border-color: transparent;
+  }
+  .border-top {
+    border-top: 1px solid $card-border-color;
+  }
+  .border-bottom {
+    border-bottom: 1px solid $card-border-color;
+  }
+}
+
+// .card-header shares $card-spacer-y with .card-body/.card-footer,
+// but a heading needs less vertical room than a body of content.
+.card-header {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+// Spaces multiple heading-link items (Components::Panel's
+// heading_links slot) apart -- without this, two icon links with no
+// margin between them touch.
+.card-header-icons {
+  gap: 0.75em;
+}
+
+// Bootstrap's .card-title default is margin-bottom: $card-spacer-y,
+// spacing a title from following card-body content. MO's .card-header
+// titles have nothing to space from within the header, so a heading
+// carrying this class (h3.card-title, h4.card-title, etc.) needs it
+// zeroed.
+.card-title {
+  margin-bottom: 0;
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+@each $breakpoint in map-keys($grid-breakpoints) {
+  @include media-breakpoint-up($breakpoint) {
+    $infix: breakpoint-infix($breakpoint, $grid-breakpoints);
+
+    .p#{$infix}-card {
+      padding: $card-spacer-y $card-spacer-x;
+    }
+
+    .px#{$infix}-card {
+      padding-left: $card-spacer-x;
+      padding-right: $card-spacer-x;
+    }
+
+    .py#{$infix}-card {
+      padding-top: $card-spacer-y;
+      padding-bottom: $card-spacer-y;
+    }
+  }
+}
+
+// Card padding for list-group-flush, which appears within cards
+// generally. Set directly rather than `@extend .p-card` -- its
+// `!important` would block a later `.p-0` on a specific item.
+.list-group-flush .list-group-item {
+  padding: $card-spacer-x;
+}
+
+// Bootstrap's `.card > .list-group { border-bottom: inherit; }` only
+// zeroes that border when the list-group is the card's last child --
+// a flush list followed by a card-footer (e.g. the namings panel)
+// still gets it, doubling with the last item's bottom border. A
+// flush list has no outer border, wherever it sits in the card.
+.card > .list-group-flush {
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.list-group-item {
+  .card,
+  .card-img,
+  .card-img-top {
+    border-radius: 0;
+  }
+}
+
+.list-group-item.none-yet {
+  display: none;
+
+  &:only-child {
+    display: block;
+  }
+}

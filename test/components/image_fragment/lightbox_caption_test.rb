@@ -75,27 +75,16 @@ class ImageFragmentLightboxCaptionTest < ComponentTestCase
     assert_includes(html, :show_observation_gps_hidden.l)
   end
 
-  # When the location's bounding box is large enough that
-  # `Location#vague?` is true, a vague-location notice is rendered.
-  def test_renders_vague_location_notice
+  # The lightbox caption has no room for this aside, even when the
+  # location's bounding box is large enough that `Location#vague?`
+  # is true -- see `Components::ObservationFragment::Where`.
+  def test_does_not_render_vague_location_notice
     obs = observations(:minimal_unknown_obs)
     obs.update(location: locations(:burbank))
     obs.location.stub(:vague?, true) do
       html = render_caption(obs: obs)
 
-      assert_includes(html, :show_observation_vague_location.l)
-    end
-  end
-
-  # Vague-notice text is extended with an "improve" hint when the
-  # current user IS the observer.
-  def test_renders_vague_location_improvement_hint_for_owner
-    obs = observations(:minimal_unknown_obs)
-    obs.update(location: locations(:burbank))
-    obs.location.stub(:vague?, true) do
-      html = render_caption(user: obs.user, obs: obs)
-
-      assert_includes(html, :show_observation_improve_location.l)
+      assert_not_includes(html, :show_observation_vague_location.l)
     end
   end
 

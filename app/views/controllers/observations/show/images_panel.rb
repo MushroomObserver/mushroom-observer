@@ -4,7 +4,10 @@
 # to show the observation's images vertically as a list (not the
 # carousel rendered on the main obs show page — that's
 # `Components::ImageGallery`, rendered directly from
-# `observations/show.rb`).
+# `observations/show.rb`). Each image is its Panel (thumbnail +
+# body, the same shape `Components::Grid::Box` uses) inside a flush
+# `ListGroup` row, with its bottom margin zeroed so the cards stack
+# without a gap.
 #
 # Each image gets an `InteractiveImage` plus the copyright notice
 # (when the photographer ≠ obs owner) and the image's notes
@@ -37,34 +40,45 @@ class Views::Controllers::Observations::Show::ImagesPanel < Views::Base
     return if @images.none?
 
     ListGroup(flush: true, class: "text-center") do |list|
-      @images.each { |image| list.item { render_image_content(image) } }
+      @images.each do |image|
+        list.item(class: "p-0") do
+          render_image_card(image)
+        end
+      end
+    end
+  end
+
+  def render_image_card(image)
+    Panel(class: "mb-0") do |panel|
+      panel.with_thumbnail { render_image(image) }
+      panel.with_body { render_image_notes(image) }
     end
   end
 
   # Pre-Phlex this was sorted with the thumbnail first; the
   # caller now does the sort (or supplies `images_sorted`).
-  def render_image_content(image)
+  def render_image(image)
     InteractiveImage(
       user: @user,
       image: image,
       image_link: image.show_link_args.merge(obs: @obs.id),
-      original: true,
       is_set: true,
-      votes: true
+      votes: true,
+      full_width: true,
+      show_filename_row: false
     )
-    render_image_notes(image)
   end
 
   def render_image_notes(image)
     show_copyright = image.copyright_holder != @obs.user.legal_name
     has_notes = image.notes.present?
-    return unless show_copyright || has_notes
 
-    div(class: "text-center") do
-      render_copyright(image) if show_copyright
-      br if show_copyright && has_notes
-      trusted_html(image.notes.tl.truncate_html(300)) if has_notes
+    p(class: "mb-2") do
+      render(Components::Image::OriginalFilenameRow.new(image: image))
     end
+    render_copyright(image) if show_copyright
+    br if show_copyright && has_notes
+    trusted_html(image.notes.tl.truncate_html(300)) if has_notes
   end
 
   def render_copyright(image)

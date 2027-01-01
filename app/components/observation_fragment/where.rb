@@ -6,13 +6,16 @@
 class Components::ObservationFragment::Where < Components::Base
   prop :obs, ::Observation
   prop :user, _Nilable(::User), default: nil
+  # The lightbox caption has no room for this aside -- see
+  # `Components::ImageFragment::LightboxCaption`.
+  prop :show_vague_notice, _Boolean, default: true
 
   def view_template
     li(class: "obs-where hanging-indent") do
       trusted_html(append_colon(where_label))
       render_location
     end
-    render_vague_notice
+    render_vague_notice if @show_vague_notice
   end
 
   private

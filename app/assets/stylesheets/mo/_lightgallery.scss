@@ -3,18 +3,28 @@
 // --------------------------------------------------
 
 .lg-sub-html {
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
   text-align: left;
   margin-left: auto;
   margin-right: auto;
-  max-width: $screen-md-min;
+  max-width: breakpoint-min(lg);
   font-size: $font-size-base;
+
+  // `$headings-color` is mapped to `$BODY_TEXT_COLOR` for the rest of
+  // the site -- override it back here so a caption's headings pick up
+  // this element's light color instead.
+  h1, h2, h3, h4, h5, h6,
+  .h1, .h2, .h3, .h4, .h5, .h6 {
+    color: inherit;
+  }
 
   .badge-id {
     color: $white;
     border-color: $white;
 
     &.badge-xl {
-      font-size: $font-size-large;
+      font-size: $font-size-lg;
     }
 
     &:hover,
