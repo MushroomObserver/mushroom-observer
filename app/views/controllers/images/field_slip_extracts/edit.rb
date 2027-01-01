@@ -197,7 +197,7 @@ module Views::Controllers::Images::FieldSlipExtracts
 
     def render_slip_photo
       InteractiveImage(image: @extract.image, user: @user, votes: false,
-                       class: "mb-3")
+                       link_new_tab: true, class: "mb-3")
     end
 
     def render_form
