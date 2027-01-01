@@ -272,6 +272,33 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert(review.inat_code)
   end
 
+  def test_an_unbroken_misplaced_inat_number_is_ticked
+    review = build(fields: { "Notes" => "Photo 386905304" })
+    row = row_for(review, "Other Codes")
+
+    assert_equal("386905304", row.extracted)
+    assert_equal("Notes", row.suggested_from)
+    assert(row.default_use?)
+  end
+
+  def test_a_misplaced_inat_number_in_groups_of_three_is_ticked_joined
+    row = row_for(build(fields: { "Notes" => "387 307 044" }), "Other Codes")
+
+    assert_equal("387307044", row.extracted)
+    assert(row.default_use?)
+  end
+
+  def test_a_misplaced_inat_number_already_stored_is_no_change
+    @obs.update_columns(
+      notes: { Other_Codes: FieldSlipNotesBuilder.inat_link("386905304") }
+    )
+    row = row_for(build(fields: { "Notes" => "Photo 386905304" }),
+                  "Other Codes")
+
+    assert_not(row.changes)
+    assert_not(row.default_use?)
+  end
+
   def test_no_suggestion_beside_a_read_of_the_inat_field_or_from_dates
     assert_nil(row_for(build(fields: { "Notes" => "Photo 3873/4240",
                                        "Other Codes" => "DNA 12" }),
@@ -279,6 +306,27 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert_nil(row_for(build(fields: { "Date" => "2026/07/30",
                                        "Notes" => "phone 555 123 4567" }),
                        "Other Codes").suggested_from)
+  end
+
+  def test_a_date_in_notes_is_no_inat_number
+    review = build(fields: { "Notes" => "Seen 2026-08-15, photo 386905304" })
+
+    assert_equal("386905304", row_for(review, "Other Codes").extracted)
+    assert_nil(row_for(build(fields: { "Notes" => "Seen 2026/08/15" }),
+                       "Other Codes").suggested_from)
+  end
+
+  def test_an_unbroken_date_like_number_is_offered
+    row = row_for(build(fields: { "Notes" => "20260815" }), "Other Codes")
+
+    assert_equal("20260815", row.extracted)
+  end
+
+  def test_no_suggestion_from_an_id_date
+    review = build(template: "dbg", fields: { "ID Date" => "2026-08-15" })
+
+    assert_nil(row_for(review, "iNaturalist").suggested_from)
+    assert_not(review.inat_code)
   end
 
   # ---------- DBG template ----------

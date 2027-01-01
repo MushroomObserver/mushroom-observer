@@ -105,12 +105,21 @@ module Views::Controllers::Images::FieldSlipExtracts
       render_confidence(row)
     end
 
+    def suggestion_note(row)
+      tag = if row.default_use?
+              :field_slip_extract_inat_suggested_ticked
+            else
+              :field_slip_extract_inat_suggested
+            end
+      tag.l(field: row.suggested_from)
+    end
+
     def render_suggestion_source(row)
       return unless row.suggested_from
 
       div do
         small do
-          plain(:field_slip_extract_inat_suggested.l(field: row.suggested_from))
+          plain(suggestion_note(row))
         end
       end
     end
@@ -166,11 +175,16 @@ module Views::Controllers::Images::FieldSlipExtracts
 
     # The iNat row's stored value is a Textile link
     # (`FieldSlipNotesBuilder.inat_link`), not plain text -- every other
-    # row's `current` is a plain string or number.
+    # row's `current` is a plain string or number. Rendered as a link
+    # opening a new tab, so the reviewer keeps the form.
     def render_current_value(row, current)
-      return trusted_html(current.t) if row.inat_row?
+      return plain(current) unless row.inat_row?
+      return trusted_html(current.t) unless
+        FieldSlipNotesBuilder.inat_link?(current)
 
-      plain(current)
+      code = FieldSlipNotesBuilder.inat_code(current)
+      Link(type: :external, content: "iNat #{code}",
+           path: "#{FieldSlipNotesBuilder::INAT_OBSERVATION_URL}#{code}")
     end
 
     # The code row's tick is an attach, not a field write, so it says

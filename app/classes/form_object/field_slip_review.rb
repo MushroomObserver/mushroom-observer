@@ -29,8 +29,12 @@ class FormObject::FieldSlipReview < FormObject::Base
     # serves, the existing values are mostly the create form's defaults
     # (today's date, the owner as collector, the Project's catch-all
     # Location), and both values stay on screen. A value moved from
-    # another field (`suggested_from`) is a guess and starts clear.
-    def default_use? = savable && present? && suggested_from.nil? && changes
+    # another field (`suggested_from`) starts clear unless it is an
+    # unbroken iNat id: a separator in it may be a misread digit.
+    def default_use?
+      savable && present? && changes &&
+        (suggested_from.nil? || UNBROKEN_INAT_ID.match?(extracted.to_s))
+    end
 
     def name_row? = role == :name
     def location_row? = role == :location
@@ -66,6 +70,14 @@ class FormObject::FieldSlipReview < FormObject::Base
   # outside its box. A longer run of digits is something else.
   MISPLACED_INAT_ID =
     %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
+  UNBROKEN_INAT_ID = /\A\d{8,9}\z/
+  # "2026-08-15" or "2026/08/15" is a date; an unbroken 20260815 may
+  # still be an iNat id.
+  DATE_SHAPED = %r{\A(?:19|20)\d\d([-/])(?:0[1-9]|1[0-2])
+                   \1(?:0[1-9]|[12]\d|3[01])\z}x
+  # A common way of writing a long number ("387 307 044"), so the spaces
+  # are no misread digits.
+  GROUPED_INAT_ID = /\A\d{2,3}(?: \d{3}){2}\z/
 
   def self.build(extract:, observation:, user: nil)
     template = extract.template
@@ -108,32 +120,50 @@ class FormObject::FieldSlipReview < FormObject::Base
         attachable_code }
   end
 
-  # The iNat row shows the misplaced id unticked and as read, since a
-  # separator in it may be a misread digit ("3873/4240" was 387314240).
+  # The iNat row shows the misplaced id as read, since a separator in it
+  # may be a misread digit ("3873/4240" was 387314240), unless it is
+  # grouped in threes, which is shown joined up.
   def self.with_suggestion(rows, suggestion)
     return rows unless suggestion
 
+    value = suggestion[:value]
+    value = value.delete(" ") if GROUPED_INAT_ID.match?(value)
     rows.map do |row|
       next row unless row.inat_row?
 
-      row.with(extracted: suggestion[:value],
-               suggested_from: suggestion[:field])
+      row.with(extracted: value, suggested_from: suggestion[:field],
+               changes: stored_inat_code(row.current) != value)
     end
+  end
+
+  # The Observation may hold the iNat id as the link the save writes.
+  def self.stored_inat_code(current)
+    FieldSlipNotesBuilder.inat_code(current.to_s.strip)
   end
 
   # Only offered while the iNat field itself reads blank, so nothing the
   # slip says there is ever displaced. Looks in the fields that land in
-  # the notes: dates and coordinates hold digit runs of their own.
+  # the notes, other than dates: dates and coordinates hold digit runs
+  # of their own, and an ISO date ("2026-08-15") reads as eight digits,
+  # so one written in another field is passed over too.
   def self.misplaced_inat_id(extract, template)
     return nil if extract.value_for(template.inat_codes_field).present?
 
     template.fields.each do |field, target|
-      next unless target.to_s.start_with?("notes.")
+      next unless searched_for_inat_id?(field, target)
 
-      raw = extract.value_for(field).to_s[MISPLACED_INAT_ID]
+      raw = inat_id_in(extract.value_for(field))
       return { field: field, value: raw } if raw
     end
     nil
+  end
+
+  def self.searched_for_inat_id?(field, target)
+    target.to_s.start_with?("notes.") && !field.match?(/\bdate\b/i)
+  end
+
+  def self.inat_id_in(text)
+    text.to_s.scan(MISPLACED_INAT_ID).find { |raw| !DATE_SHAPED.match?(raw) }
   end
 
   # Ticking the read code applies it. That does something in three
