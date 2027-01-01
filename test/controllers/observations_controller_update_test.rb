@@ -1357,6 +1357,27 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_equal(original_notes, image.reload.notes)
   end
 
+  # attach_good_images (inside try_to_upload_images, well before the
+  # save) persists a reuse/upload immediately -- an invalid field_code
+  # caught afterward must not leave that image attached.
+  def test_update_invalid_field_slip_code_does_not_attach_new_image
+    obs = observations(:detailed_unknown_obs)
+    image = images(:disconnected_coprinus_comatus_image)
+    assert_not_includes(obs.image_ids, image.id, "premise: photo is new")
+    login(obs.user.login)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            good_image_ids: (obs.image_ids + [image.id]).join(" ")
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_not_includes(obs.reload.image_ids, image.id)
+  end
+
   # `validate_field_slip` rejects both of these before the save, so the
   # post-save branches only fire when the slip changed underneath us
   # between validation and application. A real race can't be staged, so

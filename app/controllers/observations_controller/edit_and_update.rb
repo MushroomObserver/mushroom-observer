@@ -137,10 +137,8 @@ module ObservationsController::EditAndUpdate
     normalize_observation_param
     init_update
     apply_observation_changes
-    reload_edit_form and return if @any_errors
-
-    update_field_slip_or_flag_error
-    reload_edit_form and return if @any_errors
+    update_field_slip_or_flag_error unless @any_errors
+    rollback_and_reload_edit_form and return if @any_errors
 
     # Only once nothing above has failed -- a removed image otherwise
     # stays detached, and an edited good_image's fields otherwise
@@ -251,6 +249,16 @@ module ObservationsController::EditAndUpdate
     @any_errors = true if @bad_images.any?
   end
 
+  # attach_good_images persists each attachment immediately, ahead of
+  # the validations below it -- a later failure must not leave that
+  # attachment behind. @good_images stays as-is, so the picked image
+  # still shows on the reloaded form and re-attaches on resubmit.
+  def rollback_newly_attached_images
+    (@observation.image_ids - @image_ids_before_update).each do |id|
+      @observation.remove_image(Image.safe_find(id) || next)
+    end
+  end
+
   def try_to_update_observation_if_there_are_changes
     return unless @dubious_where_reasons.blank? && @observation.changed?
 
@@ -281,6 +289,13 @@ module ObservationsController::EditAndUpdate
       return
     end
     @any_errors = true
+  end
+
+  # A validation failure elsewhere must not leave a just-staged
+  # reuse/upload attached -- see rollback_newly_attached_images.
+  def rollback_and_reload_edit_form
+    rollback_newly_attached_images
+    reload_edit_form
   end
 
   def reload_edit_form
