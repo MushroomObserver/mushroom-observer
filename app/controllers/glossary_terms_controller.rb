@@ -82,6 +82,7 @@ class GlossaryTermsController < ApplicationController
     return reload_form("new") unless @glossary_term.save
 
     attach_good_images
+    persist_good_image_edits!
     redirect_to(glossary_term_path(@glossary_term.id))
   end
 
@@ -94,6 +95,7 @@ class GlossaryTermsController < ApplicationController
 
     detach_removed_images
     attach_good_images
+    persist_good_image_edits!
     redirect_to(glossary_term_path(@glossary_term.id))
   end
 

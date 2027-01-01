@@ -143,9 +143,11 @@ module ObservationsController::EditAndUpdate
     reload_edit_form and return if @any_errors
 
     # Only once nothing above has failed -- a removed image otherwise
-    # stays detached even when a later validation (field slip, project
+    # stays detached, and an edited good_image's fields otherwise
+    # persist, even when a later validation (field slip, project
     # conflicts) sends the user back to fix the form.
     detach_removed_images
+    persist_good_image_edits!
     update_projects
     update_species_lists
     redirect_to_observation_or_create_location

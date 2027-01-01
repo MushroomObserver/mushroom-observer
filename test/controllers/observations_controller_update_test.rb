@@ -1334,6 +1334,29 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_includes(obs.reload.image_ids, image.id)
   end
 
+  # persist_good_image_edits! must not run until every validation in
+  # `update` has passed -- an invalid field_code here is caught after
+  # apply_observation_changes, so an edited good_image's notes must
+  # not persist on this failed submission.
+  def test_update_invalid_field_slip_code_does_not_persist_good_image_edit
+    obs = observations(:detailed_unknown_obs)
+    image = images(:turned_over_image)
+    assert_includes(obs.image_ids, image.id)
+    original_notes = image.notes
+    login(obs.user.login)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            good_image: { image.id.to_s => { notes: "Edited notes" } }
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_equal(original_notes, image.reload.notes)
+  end
+
   # `validate_field_slip` rejects both of these before the save, so the
   # post-save branches only fire when the slip changed underneath us
   # between validation and application. A real race can't be staged, so

@@ -18,9 +18,10 @@ module Images
 
     # Images already uploaded or attached, not yet confirmed.
     # good_image_ids tracks them across requests; the upload
-    # controller fills it in as each upload succeeds. Also applies
+    # controller fills it in as each upload succeeds. Also stages
     # per-image field edits submitted in the good_image[<id>][...]
-    # namespace.
+    # namespace, for persist_good_image_edits! to apply once the
+    # parent record has saved.
     def update_good_images
       ids = params.dig(good_images_param_key, :good_image_ids) || ""
       @good_images = ids.split.filter_map { |id| Image.safe_find(id.to_i) }
@@ -31,7 +32,7 @@ module Images
         args = params.dig(good_images_param_key, :good_image, image.id.to_s)
         next unless args
 
-        update_good_image_edit(image, args)
+        stage_good_image_edit(image, args)
       end
     end
 
@@ -44,12 +45,12 @@ module Images
       ids.split.to_set(&:to_i)
     end
 
-    def update_good_image_edit(image, args)
+    def stage_good_image_edit(image, args)
       image.current_user = @user
       image.attributes = args.permit(permitted_image_args)
       return unless good_image_edit_changed?(image)
 
-      save_good_image_edit(image)
+      (@pending_good_image_edits ||= []) << image
     end
 
     def good_image_edit_changed?(image)
@@ -60,12 +61,15 @@ module Images
         image.original_name_changed?
     end
 
-    def save_good_image_edit(image)
-      image.updated_at = Time.zone.now
-      if image.save
-        flash_notice(:runtime_image_updated_notes.t(id: image.id))
-      else
-        flash_object_errors(image)
+    # Call only after the parent record has saved.
+    def persist_good_image_edits!
+      (@pending_good_image_edits || []).each do |image|
+        image.updated_at = Time.zone.now
+        if image.save
+          flash_notice(:runtime_image_updated_notes.t(id: image.id))
+        else
+          flash_object_errors(image)
+        end
       end
     end
 

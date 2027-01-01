@@ -583,6 +583,39 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert(term.reload.images.member?(image))
   end
 
+  def test_update_glossary_term_edits_good_image_metadata
+    term = glossary_terms(:conic_glossary_term)
+    image = images(:conic_image)
+    params = changes_to_conic.merge
+    params[:glossary_term][:good_image] =
+      { image.id.to_s => { notes: "Edited notes" } }
+    login
+
+    post(:update, params: params)
+
+    assert_redirected_to(glossary_term_path(term.id))
+    assert_equal("Edited notes", image.reload.notes)
+  end
+
+  # An edited good_image's fields must not persist when the rest of
+  # the submission fails validation -- the duplicate-name failure
+  # here must leave conic_image's notes unchanged.
+  def test_update_glossary_term_duplicate_name_does_not_persist_good_image_edit
+    image = images(:conic_image)
+    original_notes = image.notes
+    existing_name = GlossaryTerm.where.not(name: "Conic").first.name
+    params = changes_to_conic.merge
+    params[:glossary_term][:name] = existing_name
+    params[:glossary_term][:good_image] =
+      { image.id.to_s => { notes: "Edited notes" } }
+    login
+
+    post(:update, params: params)
+
+    assert_flash(:glossary_error_duplicate_name)
+    assert_equal(original_notes, image.reload.notes)
+  end
+
   # ***** destroy *****
   def test_destroy_glossary_term_lacking_images
     term = glossary_terms(:no_images_glossary_term)
