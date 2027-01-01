@@ -313,6 +313,13 @@ module Views::Controllers::Images::FieldSlipExtracts
                   text: "iNat 386905304")
     end
 
+    def test_the_slip_photo_opens_its_image_page_in_a_new_tab
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      path = routes.image_path(@image.id)
+      assert_html(html, "a[href=\"#{path}\"][target=\"_blank\"]")
+    end
+
     def test_no_inat_flag_without_other_codes
       html = render_page(fields: { "Collector" => "Scott Shapiro" })
 
