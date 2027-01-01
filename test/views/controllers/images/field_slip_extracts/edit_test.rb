@@ -292,6 +292,17 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_no_html(html, "input[name='inat'][checked]")
     end
 
+    def test_the_observations_inat_link_opens_a_new_tab
+      @obs.update_columns(
+        notes: { Other_Codes: FieldSlipNotesBuilder.inat_link("386905304") }
+      )
+      html = render_page(fields: { "Other Codes" => "386905304" })
+
+      url = "#{FieldSlipNotesBuilder::INAT_OBSERVATION_URL}386905304"
+      assert_html(html, "a[href=\"#{url}\"][target=\"_blank\"]",
+                  text: "iNat 386905304")
+    end
+
     def test_no_inat_flag_without_other_codes
       html = render_page(fields: { "Collector" => "Scott Shapiro" })
 

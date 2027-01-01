@@ -166,11 +166,16 @@ module Views::Controllers::Images::FieldSlipExtracts
 
     # The iNat row's stored value is a Textile link
     # (`FieldSlipNotesBuilder.inat_link`), not plain text -- every other
-    # row's `current` is a plain string or number.
+    # row's `current` is a plain string or number. Rendered as a link
+    # opening a new tab, so the reviewer keeps the form.
     def render_current_value(row, current)
-      return trusted_html(current.t) if row.inat_row?
+      return plain(current) unless row.inat_row?
+      return trusted_html(current.t) unless
+        FieldSlipNotesBuilder.inat_link?(current)
 
-      plain(current)
+      code = FieldSlipNotesBuilder.inat_code(current)
+      Link(type: :external, content: "iNat #{code}",
+           path: "#{FieldSlipNotesBuilder::INAT_OBSERVATION_URL}#{code}")
     end
 
     # The code row's tick is an attach, not a field write, so it says
