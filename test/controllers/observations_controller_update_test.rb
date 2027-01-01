@@ -1312,6 +1312,28 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
                  "Observation should remain unchanged")
   end
 
+  # detach_removed_images must not run until every validation in
+  # `update` has passed -- an invalid field_code here is caught after
+  # apply_observation_changes, so an image dropped from good_image_ids
+  # must stay attached on this failed submission.
+  def test_update_invalid_field_slip_code_does_not_detach_removed_image
+    obs = observations(:detailed_unknown_obs)
+    image = images(:turned_over_image)
+    assert_includes(obs.image_ids, image.id)
+    login(obs.user.login)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            good_image_ids: (obs.image_ids - [image.id]).join(" ")
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_includes(obs.reload.image_ids, image.id)
+  end
+
   # `validate_field_slip` rejects both of these before the save, so the
   # post-save branches only fire when the slip changed underneath us
   # between validation and application. A real race can't be staged, so

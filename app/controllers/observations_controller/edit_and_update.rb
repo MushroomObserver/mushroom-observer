@@ -142,6 +142,10 @@ module ObservationsController::EditAndUpdate
     update_field_slip_or_flag_error
     reload_edit_form and return if @any_errors
 
+    # Only once nothing above has failed -- a removed image otherwise
+    # stays detached even when a later validation (field slip, project
+    # conflicts) sends the user back to fix the form.
+    detach_removed_images
     update_projects
     update_species_lists
     redirect_to_observation_or_create_location
@@ -176,7 +180,6 @@ module ObservationsController::EditAndUpdate
     validate_place_name
     validate_projects
     validate_field_slip
-    detach_removed_images
     try_to_upload_images
     # After try_to_upload_images, like Create -- a reused or freshly
     # uploaded image isn't in @observation.images until attach_good_images
