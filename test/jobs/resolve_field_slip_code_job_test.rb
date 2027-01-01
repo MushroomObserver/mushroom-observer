@@ -46,6 +46,19 @@ class ResolveFieldSlipCodeJobTest < ActiveJob::TestCase
     assert_nil(@obs.reload.occurrence)
   end
 
+  def test_an_import_copy_joins_the_occurrence_of_an_in_use_slip
+    native = observations(:coprinus_comatus_obs)
+    native.update!(occurrence: nil)
+    native.field_slip = FieldSlip.find_or_create_by_code("OPEN-0902",
+                                                         native.user)
+    native.save!
+    @obs.update!(reflected_at: Time.zone.now)
+
+    perform_reading("OPEN-0902")
+
+    assert_equal(native.reload.occurrence, @obs.reload.occurrence)
+  end
+
   # The code named a slip already in use elsewhere, so nothing attached
   # here -- no read is chained.
   def test_no_chain_when_the_slip_does_not_attach
@@ -80,6 +93,15 @@ class ResolveFieldSlipCodeJobTest < ActiveJob::TestCase
     end
 
     assert_nil(@obs.reload.occurrence)
+  end
+
+  # An earlier read that failed left nothing behind to protect.
+  def test_reads_past_an_earlier_failed_read
+    FieldSlipExtract.fail!(image: @image, user: @user, error: "timeout")
+
+    perform_reading("OPEN-0219")
+
+    assert_equal("OPEN-0219", @obs.reload.field_slip.code)
   end
 
   # A provider failure is logged, not raised, so the job does not wedge

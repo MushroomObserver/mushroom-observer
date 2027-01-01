@@ -29,7 +29,8 @@ class ListFormSystemTest < ApplicationSystemTestCase
     assert_field("list_members_id", with: "#{name2.id},#{name1.id}",
                                     type: :hidden)
     @browser.keyboard.type(:return)
-    sleep(1)
+    field = find_field("list_members")
+    field.ancestor(".dropdown").assert_matches_selector(".closed", wait: 2)
     @browser.keyboard.type(:return)
     @browser.keyboard.type("Stereum hirs")
     assert_selector(".auto_complete") # wait
@@ -59,8 +60,7 @@ class ListFormSystemTest < ApplicationSystemTestCase
       with: "Agaricus campestris\nCoprinus comatus\nStereum hirsutum"
     )
     assert_field("list_members", with: /Agaricus campestris/)
-    sleep(1)
     assert_field("list_members_id", with: "#{name2.id},#{name1.id},#{name3.id}",
-                                    type: :hidden)
+                                    type: :hidden, wait: 3)
   end
 end

@@ -29,10 +29,7 @@ class Inat
     # this order, so the newest one read is where the next cycle
     # resumes if this one stopped early.
     def updated_at
-      value = @result["updated_at"]
-      return nil if value.blank?
-
-      Time.zone.parse(value.to_s)
+      time(@result["updated_at"])
     end
 
     def lat
@@ -67,7 +64,12 @@ class Inat
 
       { id: ident["id"], taxon_id: taxon["id"], name: taxon["name"].to_s,
         ancestor_ids: Array(taxon["ancestor_ids"]),
-        provisional: taxon["provisional"] == true }
+        provisional: taxon["provisional"] == true,
+        created_at: time(ident["created_at"]) }
+    end
+
+    def time(value)
+      value.blank? ? nil : Time.zone.parse(value.to_s)
     end
 
     # iNat writes a point as "lat,lng" in `location`. An obscured

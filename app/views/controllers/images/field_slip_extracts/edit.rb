@@ -12,17 +12,109 @@ module Views::Controllers::Images::FieldSlipExtracts
     # needs a Name created or disambiguated before it can be proposed.
     prop :name_feedback, _Nilable(Hash), default: nil
     prop :given_name, _Nilable(String), default: nil
+    prop :context, _Nilable(::FieldSlip::ReviewContext), default: nil
 
     def view_template
       add_page_title(:field_slip_extract_title.t(id: @observation.id))
       container_class(:full)
 
+      render_claim
       render_flags
+      render_observation_links
       render_main_row
       render_provenance
     end
 
     private
+
+    # Whether the slip landed in the right Occurrence is checked on the
+    # Observations, so they are one click away.
+    def render_observation_links
+      p(class: "mb-3") do
+        render_back_link
+        Link(type: :get, name: :field_slip_extract_observation_link.l,
+             target: permanent_observation_path(@observation.id),
+             new_tab: true)
+        render_sibling_links
+        render_aliases_link
+      end
+    end
+
+    # Every reviewer gets it: the aliases also work on the form for
+    # someone who can't edit them.
+    def render_aliases_link
+      project = @context&.project || @observation.field_slip&.project
+      return unless project
+
+      plain(" | ")
+      Link(type: :get, name: :project_aliases.ti,
+           target: project_aliases_path(project_id: project.id),
+           new_tab: true)
+    end
+
+    def render_back_link
+      return unless @context&.from_list?
+
+      Link(type: :get, name: :field_slip_review_back.l,
+           target: project_field_slip_review_items_path(
+             @context.project.id, page: @context.page
+           ))
+      plain(" | ")
+    end
+
+    # Someone else's claim is a warning, not a lock: it lapses by itself,
+    # and the save still goes through. The viewer's own claim can be let go.
+    def render_claim
+      claim = @context&.claim
+      return unless claim
+
+      if @context.claimed_by_other?
+        Alert(level: :warning) { plain(claim_text(claim)) }
+      else
+        render_own_claim(claim)
+      end
+    end
+
+    def render_own_claim(claim)
+      project = @context.release_project
+      div(class: "mb-3") do
+        plain(claim_text(claim))
+        render_release(project) if project
+      end
+    end
+
+    def render_release(project)
+      whitespace
+      Button(type: :delete, name: :field_slip_review_release.l, size: :sm,
+             icon: nil, confirm: false, danger: false,
+             target: project_field_slip_claim_path(
+               project.id, @context.claim.id, page: @context.page
+             ))
+    end
+
+    def claim_text(claim)
+      :field_slip_review_claimed_by.l(
+        user: claim.user.login, time: claim.expires_at.strftime("%H:%M")
+      )
+    end
+
+    def render_sibling_links
+      siblings = sibling_ids
+      return if siblings.empty?
+
+      whitespace
+      plain("| #{:field_slip_extract_same_occurrence.l}")
+      whitespace
+      siblings.each_with_index do |id, index|
+        plain(", ") if index.positive?
+        Link(type: :get, name: id.to_s, target: permanent_observation_path(id),
+             new_tab: true)
+      end
+    end
+
+    def sibling_ids
+      @observation.occurrence&.observation_ids.to_a.sort - [@observation.id]
+    end
 
     # The strongest signal that this image is not this observation's
     # slip: the printed code the model read is not the code attached.
@@ -84,24 +176,35 @@ module Views::Controllers::Images::FieldSlipExtracts
       return unless project
 
       Link(type: :get, name: :field_slip_extract_add_alias.l,
-           target: new_project_alias_path(project_id: project.id))
+           target: new_project_alias_path(project_id: project.id),
+           new_tab: true)
     end
 
+    # The form comes first, so it leads on a narrow screen: the photo
+    # is only needed now and then to settle a value.
     def render_main_row
       Row do
-        div(class: left_column_class_for(:four_eight)) { render_slip_photo }
-        div(class: right_column_class_for(:four_eight)) { render_form }
+        div(class: Components::Column.classes_for(xs: 12, md: 7, lg: 8)) do
+          render_form
+        end
+        div(class: Components::Column.classes_for(xs: 12, md: 5, lg: 4)) do
+          render_slip_photo
+          render(Edit::NamePanels.new(groups: @extract.observation_groups,
+                                      user: @user))
+        end
       end
     end
 
     def render_slip_photo
-      InteractiveImage(image: @extract.image, user: @user, votes: false)
+      InteractiveImage(image: @extract.image, user: @user, votes: false,
+                       class: "mb-3")
     end
 
     def render_form
       render(Form.new(image: @extract.image, extract: @extract,
                       approved_name: (@given_name if @name_feedback.present?),
                       name_feedback: @name_feedback,
+                      context: @context,
                       review: FormObject::FieldSlipReview.build(
                         extract: @extract, observation: @observation,
                         user: @user

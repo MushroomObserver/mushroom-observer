@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Sub-tab navigation for the project Admin tab. Renders Details /
-# N Members / N Aliases / Field Slips, plus External Sites for a site
-# admin, as Bootstrap tabs below the main tab bar. The current
+# N Members / N Aliases / Field Slips / External Sites, as Bootstrap
+# tabs below the main tab bar. The current
 # sub-tab is highlighted; the main Admin tab stays selected via the
 # parent banner's current_tab.
 #
@@ -23,8 +23,7 @@ module Views::Controllers::Projects
         class: class_names(ProjectNavs::SUBTAB_INDENT,
                            ProjectNavs::SUBTAB_VERTICAL_MARGINS),
         current: @current_subtab,
-        tabs: ::Tab::Project::AdminSubtabs.new(project: @project,
-                                               site_admin: in_admin_mode?)
+        tabs: ::Tab::Project::AdminSubtabs.new(project: @project)
       )
     end
   end

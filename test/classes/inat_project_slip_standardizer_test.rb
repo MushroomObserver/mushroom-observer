@@ -55,6 +55,7 @@ class InatProjectSlipStandardizerTest < UnitTestCase
     native = native_with_slip(:coprinus_comatus_obs, code: "OPEN-9001",
                                                      citing: inat_id)
     obs = import_obs(:detailed_unknown_obs)
+    native.update_column(:log_updated_at, 1.year.ago)
 
     standardizer.standardize(obs, inat_id: inat_id)
 
@@ -64,6 +65,8 @@ class InatProjectSlipStandardizerTest < UnitTestCase
     assert_equal(native.id, obs.occurrence.primary_observation_id,
                  "The native member stays the occurrence's primary")
     assert_includes(@project.observations.reload, obs)
+    assert_operator(native.log_updated_at, :>, 1.minute.ago,
+                    "The primary moves up in Activity order (#5840)")
   end
 
   def native_with_voucher(fixture, code:, voucher:)

@@ -122,10 +122,9 @@ class Views::Controllers::Observations::Show::MatchingObservationsPanelTest <
     )
   end
 
-  # The current observation isn't a link, so its badge shouldn't be
-  # either -- only siblings get the interactive copy-to-clipboard
-  # button form.
-  def test_only_sibling_badges_are_interactive
+  # The current Observation's name is not a link, but its ID copies
+  # like every sibling's.
+  def test_every_id_badge_copies
     occurrence = occurrences(:occ_field_slip_one)
     current = occurrence.primary_observation
     sibling = add_sibling_to(occurrence)
@@ -133,8 +132,10 @@ class Views::Controllers::Observations::Show::MatchingObservationsPanelTest <
     html = render(panel_with(obs: current, siblings: [sibling],
                              occurrence: occurrence))
 
-    assert_html(html, ".badge-id", text: current.id.to_s)
-    assert_html(html, "button.badge-id", text: sibling.id.to_s)
+    [current, sibling].each do |obs|
+      assert_html(html, "button.badge-id[data-action='clipboard#copy']",
+                  text: obs.id.to_s)
+    end
   end
 
   def test_occurrence_primary_gets_star_icon

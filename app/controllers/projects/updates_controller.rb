@@ -18,8 +18,9 @@ module Projects
       render(Views::Controllers::Projects::Updates::Index.new(
                project: @project, user: @user, results: results,
                show_excluded: show_excluded?,
-               inat_site: inat_import_site,
-               inat_candidates: inat_candidates
+               unreviewed_ids: unreviewed_ids(results[:observations]),
+               unreviewed_count: unreviewed_count,
+               candidate_count: candidate_count
              ))
     end
 
@@ -28,15 +29,17 @@ module Projects
     # The job answers by replacing the count on the page, which keeps
     # the request off iNat and the grid where it was.
     def refresh_count
-      site = inat_import_site
+      site = inat_site || start_inat_site
       return head(:not_found) unless site
 
       look_up_targets_first(site)
       InatCandidateCountJob.count_later(site)
-      flash_notice(:project_updates_count_refreshing.t)
       respond_to do |format|
-        format.turbo_stream { render(turbo_stream: turbo_stream_flash_update) }
-        format.html { redirect_to(updates_path) }
+        format.turbo_stream { render(turbo_stream: count_status_update) }
+        format.html do
+          flash_notice(:project_updates_count_refreshing.t)
+          redirect_to(updates_path)
+        end
       end
     end
 
@@ -54,6 +57,28 @@ module Projects
       end
     end
 
+    # Says a coordinator has looked at an Observation that arrived
+    # unattended. The row leaves the page, the way an added
+    # candidate does (#5853).
+    def review_observation
+      obs = Observation.safe_find(params[:id])
+      return head(:not_found) unless obs
+
+      @project.mark_observation_reviewed(obs)
+      render_footer_update(obs)
+    end
+
+    # Clears the review queue: members are marked reviewed, and the
+    # candidates listed beside them are added, already reviewed.
+    def review_all
+      count = @project.mark_reviewed(
+        Observation.project_unreviewed(@project).pluck(:id)
+      ) + bulk_add_candidates(Observation.project_new_candidates(@project))
+      flash_notice(:project_updates_reviewed_all.t(count: count))
+      redirect_to(project_updates_path(project_id: @project.id,
+                                       **filter_query_params))
+    end
+
     # Single observation exclude via Turbo.
     def exclude_observation
       obs = Observation.safe_find(params[:id])
@@ -68,8 +93,7 @@ module Projects
     # Bulk add all observations on the current filtered list, including
     # occurrence members the list hides behind their primary.
     def add_all
-      count = bulk_add_candidates(Observation.public_send(query_attr,
-                                                          @project))
+      count = bulk_add_candidates(add_all_scope)
       flash_notice(:project_updates_added_all.t(count: count))
       redirect_to(project_updates_path(project_id: @project.id,
                                        **filter_query_params))
@@ -93,20 +117,36 @@ module Projects
       project_updates_path(project_id: @project.id, **filter_query_params)
     end
 
-    # The iNat row a project may import from, which is what the count
-    # counts. A project with no such row has no count and no button.
-    def inat_import_site
-      return @inat_import_site if defined?(@inat_import_site)
-
-      @inat_import_site = @project.project_external_sites.importing.
-                          find_by(external_site: ExternalSite.inaturalist)
+    # Not a flash: nothing would take a flash down when the count
+    # lands, and this goes with the region the count replaces.
+    def count_status_update
+      turbo_stream.update(
+        Views::Controllers::Projects::Candidates::STATUS_ID,
+        view_context.tag.p(:project_updates_count_refreshing.t,
+                           class: "mt-2 text-muted")
+      )
     end
 
-    def inat_candidates
-      site = inat_import_site
-      return nil unless site
+    # The iNat row the count counts. Not narrowed to importing rows:
+    # a row with no count is not importing, and it is the one with a
+    # count to ask for.
+    def inat_site
+      return @inat_site if defined?(@inat_site)
 
-      Inat::CandidateCount.for(project_site: site)
+      @inat_site = @project.project_external_sites.
+                   find_by(external_site: ExternalSite.inaturalist)
+    end
+
+    # A project with constraints can be counted before anyone has saved
+    # its External Sites form, and the count is stored on this row.
+    # Settings left at their defaults, so the form keeps whatever the
+    # admin has typed and not yet saved.
+    def start_inat_site
+      site = @project.project_external_sites.
+             new(external_site: ExternalSite.inaturalist)
+      return unless site.configured? && site.save
+
+      @inat_site = site
     end
 
     # A count waits on every target having a saved iNat lookup, so a
@@ -127,8 +167,10 @@ module Projects
       @updates_query ||= create_query(:Observation, query_attr => @project.id)
     end
 
+    # One list: what is waiting to be added, and what arrived
+    # unattended and has had nobody look at it (#5853).
     def query_attr
-      show_excluded? ? :project_excluded : :project_new_candidates
+      show_excluded? ? :project_excluded : :project_review_queue
     end
 
     def build_index_results
@@ -164,6 +206,15 @@ module Projects
       redirect_to(project_path(@project))
     end
 
+    # Excluded rows are not candidates, so Add All on that list
+    # adds them back; otherwise it adds what is waiting to be
+    # added, which the review queue holds alongside members.
+    def add_all_scope
+      return Observation.project_excluded(@project) if show_excluded?
+
+      Observation.project_new_candidates(@project)
+    end
+
     def render_footer_update(obs)
       respond_to do |format|
         format.turbo_stream do
@@ -197,6 +248,31 @@ module Projects
 
     def bulk_add_candidates(scope)
       @project.bulk_add_observations(scope.pluck(:id))
+    end
+
+    # The excluded list shows neither count.
+    def unreviewed_count
+      return 0 if show_excluded?
+
+      @unreviewed_count ||=
+        Observation.project_unreviewed(@project).count
+    end
+
+    def candidate_count
+      return 0 if show_excluded?
+
+      @candidate_count ||=
+        Observation.project_new_candidates(@project).count
+    end
+
+    # Which rows on this page of the list are members waiting to
+    # be looked at rather than candidates waiting to be added.
+    def unreviewed_ids(observations)
+      ids = observations.map(&:id)
+      return [] if ids.empty?
+
+      Observation.project_unreviewed(@project).where(id: ids).
+        reorder(nil).pluck(:id)
     end
 
     def add_candidate_members(obs)

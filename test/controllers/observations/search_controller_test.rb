@@ -734,6 +734,17 @@ module Observations
       )
     end
 
+    def test_create_with_lacks_notes_fields_converts_spaces
+      login
+      params = { lacks_notes_fields: "Trees Shrubs\nOdor" }
+      post(:create, params: { query_observations: params })
+
+      assert_search_redirected_to(
+        controller: "/observations",
+        params: { lacks_notes_fields: %w[Trees_Shrubs Odor] }
+      )
+    end
+
     # ------- Server Handling of Long Inputs (POST method) -------
     # These tests prove that when a long input reaches the server (e.g. if
     # client-side JS validation fails or is bypassed), the server rejects

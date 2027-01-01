@@ -12,28 +12,25 @@
 # controller's read a straight lookup against the extract's template.
 class FormObject::FieldSlipReview < FormObject::Base
   Row = Data.define(:field, :extracted, :current, :confidence, :savable,
-                    :editable, :role) do
+                    :editable, :role, :suggested_from, :changes) do
     # Nothing to decide when the model read nothing.
     def blank? = extracted.to_s.strip.empty?
 
     # Both sides present and different. Marked in the table so the eye
     # lands on it, but NOT unticked -- see `default_use?`.
     def conflict?
-      return false if blank? || current.to_s.strip.empty?
+      return false if blank? || !savable || current.to_s.strip.empty?
 
       current.to_s.strip != extracted.to_s.strip
     end
 
-    # Everything the model read ticks. Conflicts used to start clear, on
-    # the reasoning that applying the form shouldn't overwrite what a
-    # person entered -- but on the observations this exists for, the
-    # "existing" values are the form's own defaults: today's date, the
-    # owner's name as collector, the project's catch-all location (289
-    # of project 404's 401 observations sit on it). Guarding those made
-    # the common case three clicks per slip to undo defaults nobody
-    # chose. Reviewers read every row anyway, and both values stay on
-    # screen, so the decision is still in front of them.
-    def default_use? = savable && present?
+    # A value ticks when it would change the Observation (`changes`, from
+    # FieldSlip::ReadScore), conflicts included: on the Observations this
+    # serves, the existing values are mostly the create form's defaults
+    # (today's date, the owner as collector, the Project's catch-all
+    # Location), and both values stay on screen. A value moved from
+    # another field (`suggested_from`) is a guess and starts clear.
+    def default_use? = savable && present? && suggested_from.nil? && changes
 
     def name_row? = role == :name
     def location_row? = role == :location
@@ -51,35 +48,92 @@ class FormObject::FieldSlipReview < FormObject::Base
   # the name tick box: a known name is safe to propose unreviewed, an
   # unknown one is an explicit decision to create something.
   attribute :name_known, default: false
+  # The Naming on the Observation the ID as read names, when it names
+  # one, so proposing it again would change nothing.
+  attribute :name_proposed, default: nil
   # The Location the written abbreviation obviously means, when the
   # project is already using exactly one that matches.
   attribute :location_suggestion, default: nil
+  # The Location the Observation is at now, when it has one rather
+  # than only a place name.
+  attribute :current_location, default: nil
   # Whether the template's iNat-codes field holds an iNaturalist
   # observation id.
   attribute :inat_code, default: false
 
+  # Eight or nine digits read into some other field, which the reading
+  # may have broken up ("Photo 3873/4240"): probably an iNat id written
+  # outside its box. A longer run of digits is something else.
+  MISPLACED_INAT_ID =
+    %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
+
   def self.build(extract:, observation:, user: nil)
     template = extract.template
+    suggestion = misplaced_inat_id(extract, template)
+    score = FieldSlip::ReadScore.new(extract)
     new(name_known: name_known?(extract, template, user),
+        name_proposed: score.proposed_name,
         location_suggestion: extract.location_suggestion,
-        inat_code: template.inat_code?(
+        current_location: observation.location,
+        inat_code: suggestion.present? || template.inat_code?(
           extract.value_for(template.inat_codes_field)
         ),
-        rows: rows_for(extract, template, observation))
+        rows: with_suggestion(rows_for(extract, template, observation,
+                                       changing_fields(score)),
+                              suggestion))
   end
 
-  def self.rows_for(extract, template, observation)
+  # The fields whose read would change the Observation: anything
+  # ReadScore finds other than the same value written another way.
+  def self.changing_fields(score)
+    score.differences.reject { |diff| diff.kind == :format }.map(&:field)
+  end
+
+  def self.rows_for(extract, template, observation, changing)
     attachable = code_attachable?(extract, template, observation)
     template.fields.map do |field, target|
       code = field == template.code_field
       Row.new(field: field, extracted: extract.value_for(field),
-              current: current_value(observation, target),
+              current: current_value(observation, target, code: code),
               confidence: extract.confidence_for(field),
-              savable: !target.nil? || (code && attachable),
-              editable: !target.nil? || field == template.name_field ||
-                        (code && attachable),
-              role: role_for(template, field))
+              **write_flags(template, field, target, code && attachable),
+              role: role_for(template, field), suggested_from: nil,
+              changes: code || changing.include?(field))
     end
+  end
+
+  def self.write_flags(template, field, target, attachable_code)
+    { savable: !target.nil? || attachable_code,
+      editable: !target.nil? || field == template.name_field ||
+        attachable_code }
+  end
+
+  # The iNat row shows the misplaced id unticked and as read, since a
+  # separator in it may be a misread digit ("3873/4240" was 387314240).
+  def self.with_suggestion(rows, suggestion)
+    return rows unless suggestion
+
+    rows.map do |row|
+      next row unless row.inat_row?
+
+      row.with(extracted: suggestion[:value],
+               suggested_from: suggestion[:field])
+    end
+  end
+
+  # Only offered while the iNat field itself reads blank, so nothing the
+  # slip says there is ever displaced. Looks in the fields that land in
+  # the notes: dates and coordinates hold digit runs of their own.
+  def self.misplaced_inat_id(extract, template)
+    return nil if extract.value_for(template.inat_codes_field).present?
+
+    template.fields.each do |field, target|
+      next unless target.to_s.start_with?("notes.")
+
+      raw = extract.value_for(field).to_s[MISPLACED_INAT_ID]
+      return { field: field, value: raw } if raw
+    end
+    nil
   end
 
   # Ticking the read code applies it. That does something in three
@@ -129,8 +183,10 @@ class FormObject::FieldSlipReview < FormObject::Base
   end
 
   # What the observation holds today for the column or notes key this
-  # slip field maps to. nil for the review-only fields.
-  def self.current_value(observation, target)
+  # slip field maps to, or its attached slip for the code field. nil for
+  # the other review-only fields.
+  def self.current_value(observation, target, code: false)
+    return observation.field_slip&.code if code
     return nil if target.nil?
 
     key = target.to_s

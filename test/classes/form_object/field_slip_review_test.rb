@@ -70,6 +70,19 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert_not(row.savable)
   end
 
+  def test_code_row_shows_the_attached_slip
+    code = @obs.field_slip&.code
+    assert_not_nil(code, "premise: fixture has a slip")
+
+    same = row_for(build(fields: { "Field Slip Code" => code }),
+                   "Field Slip Code")
+    other = row_for(build(fields: { "Field Slip Code" => "NEMF-10222" }),
+                    "Field Slip Code")
+
+    assert_equal(code, same.current)
+    assert_not(other.conflict?, "an attached slip is not replaced")
+  end
+
   # A slip-less observation's code row becomes the attach control: the
   # background job usually attached already, so reaching review without
   # a slip means a case needing human judgment.
@@ -247,6 +260,25 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
   def test_inat_flag_rides_on_the_templates_own_field
     assert(row_for(build(fields: { "Other Codes" => "1" }),
                    "Other Codes").inat_row?)
+  end
+
+  def test_a_misplaced_inat_number_is_offered_unticked
+    review = build(fields: { "Notes" => "Photo 3873/4240" })
+    row = row_for(review, "Other Codes")
+
+    assert_equal("3873/4240", row.extracted)
+    assert_equal("Notes", row.suggested_from)
+    assert_not(row.default_use?)
+    assert(review.inat_code)
+  end
+
+  def test_no_suggestion_beside_a_read_of_the_inat_field_or_from_dates
+    assert_nil(row_for(build(fields: { "Notes" => "Photo 3873/4240",
+                                       "Other Codes" => "DNA 12" }),
+                       "Other Codes").suggested_from)
+    assert_nil(row_for(build(fields: { "Date" => "2026/07/30",
+                                       "Notes" => "phone 555 123 4567" }),
+                       "Other Codes").suggested_from)
   end
 
   # ---------- DBG template ----------

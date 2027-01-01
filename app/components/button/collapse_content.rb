@@ -20,12 +20,11 @@ module Components::Button::CollapseContent
 
   def collapse_content
     if bare_toggle?
-      render_collapse_icon(DEFAULT_ICON, @icon_title || :close.ti)
-      render_collapse_icon(DEFAULT_ACTIVE_ICON,
-                           @active_icon_title || :open.ti, active: true)
+      render_collapse_icon(DEFAULT_ICON)
+      render_collapse_icon(DEFAULT_ACTIVE_ICON, active: true)
     else
-      render_collapse_icon(@icon, @icon_title)
-      render_collapse_icon(@active_icon, @active_icon_title, active: true)
+      render_collapse_icon(@icon)
+      render_collapse_icon(@active_icon, active: true)
     end
     render_toggle_text
   end
@@ -51,18 +50,12 @@ module Components::Button::CollapseContent
     @open_text || @closed_text || @name
   end
 
-  def render_collapse_icon(icon, title, active: false)
+  def render_collapse_icon(icon, active: false)
     return unless icon
 
     render(Components::Icon.new(
              type: icon,
-             class: class_names(@icon_class, ("active-icon" if active)),
-             title: title || single_label,
-             data: if @tooltip_placement
-                     { placement: @tooltip_placement }
-                   else
-                     {}
-                   end
+             class: class_names(@icon_class, ("active-icon" if active))
            ))
   end
 

@@ -1,5 +1,102 @@
 # Changelog
 
+## 2026-12-31 (deploy-2026-12-31-13-00)
+
+- Keep only a cleaned dump after `db/download_checkpoint` ([PR5933](https://github.com/MushroomObserver/mushroom-observer/pull/5933), @mo-nathan)
+- Offer OS updates and a restart during `script/deploy.sh` ([PR5934](https://github.com/MushroomObserver/mushroom-observer/pull/5934), @mo-nathan)
+- Remove the StackShare `techstack.md` and `techstack.yml` ([PR5935](https://github.com/MushroomObserver/mushroom-observer/pull/5935), @mo-nathan)
+- Bump terser from 1.2.8 to 1.2.9 ([PR5948](https://github.com/MushroomObserver/mushroom-observer/pull/5948), @app/dependabot)
+- Bump image_processing from 2.3.1 to 2.3.3 ([PR5947](https://github.com/MushroomObserver/mushroom-observer/pull/5947), @app/dependabot)
+- Bump puma from 8.1.4 to 8.2.1 ([PR5946](https://github.com/MushroomObserver/mushroom-observer/pull/5946), @app/dependabot)
+- Bump RedCloth from 4.3.4 to 4.4.0 ([PR5944](https://github.com/MushroomObserver/mushroom-observer/pull/5944), @app/dependabot)
+- Report progress while `script/score_slip_reads.rb` scores ([PR5932](https://github.com/MushroomObserver/mushroom-observer/pull/5932), @mo-nathan)
+- Bump google-cloud-storage from 1.63.0 to 1.63.1 ([PR5945](https://github.com/MushroomObserver/mushroom-observer/pull/5945), @app/dependabot)
+- Complete new and edited Names ([PR5907](https://github.com/MushroomObserver/mushroom-observer/pull/5907), @JoeCohen)
+- Show proposed Names and more links on the slip review page ([PR5949](https://github.com/MushroomObserver/mushroom-observer/pull/5949), @mo-nathan)
+- Settle slip reads that change nothing; stop filling a known ID By ([PR5936](https://github.com/MushroomObserver/mushroom-observer/pull/5936), @mo-nathan)
+- Recalculate the shared consensus whenever an Occurrence gains members ([PR5952](https://github.com/MushroomObserver/mushroom-observer/pull/5952), @mo-nathan)
+
+## 2026-12-28 (deploy-2026-12-28-13-00)
+
+- Bump arel_extensions from 2.5.0 to 2.6.0 ([PR5921](https://github.com/MushroomObserver/mushroom-observer/pull/5921), @app/dependabot)
+- Bump prawn-svg from 1.0.0 to 1.1.0 ([PR5922](https://github.com/MushroomObserver/mushroom-observer/pull/5922), @app/dependabot)
+- Bump image_processing from 2.3.0 to 2.3.1 ([PR5923](https://github.com/MushroomObserver/mushroom-observer/pull/5923), @app/dependabot)
+- Bump debug from 1.11.2 to 1.13.0 ([PR5924](https://github.com/MushroomObserver/mushroom-observer/pull/5924), @app/dependabot)
+- Bump webmock from 5.1.0 to 5.1.1 ([PR5925](https://github.com/MushroomObserver/mushroom-observer/pull/5925), @app/dependabot)
+- Stop Project and Species List pages loading all their Observations ([PR5911](https://github.com/MushroomObserver/mushroom-observer/pull/5911), @mo-nathan)
+- Make `Query#results(limit:)` fetch only that many records ([PR5915](https://github.com/MushroomObserver/mushroom-observer/pull/5915), @mo-nathan)
+- Speed up Name pages: index Name lookups, count in the database ([PR5914](https://github.com/MushroomObserver/mushroom-observer/pull/5914), @mo-nathan)
+- Let the model read pick the Field Slip for every slip photo ([PR5916](https://github.com/MushroomObserver/mushroom-observer/pull/5916), @mo-nathan)
+- Add comment placement rule to shared Claude config ([PR5930](https://github.com/MushroomObserver/mushroom-observer/pull/5930), @JoeCohen)
+- Add a Slip Review tab, score slip reads, and make iNat imports more efficient ([PR5909](https://github.com/MushroomObserver/mushroom-observer/pull/5909), @mo-nathan)
+
+## 2026-12-21 (deploy-2026-12-21-13-00)
+
+- Keep the start date in an automatic iNat import's search ([PR5897](https://github.com/MushroomObserver/mushroom-observer/pull/5897), @mo-nathan)
+- Show the iNat count that lands while the External Sites tab is reloading ([PR5899](https://github.com/MushroomObserver/mushroom-observer/pull/5899), @mo-nathan)
+- Let an observer destroy a sequence another user added ([PR5893](https://github.com/MushroomObserver/mushroom-observer/pull/5893), @AlanRockefeller)
+- Move an Occurrence up in Activity when an Observation joins it ([PR5903](https://github.com/MushroomObserver/mushroom-observer/pull/5903), @mo-nathan)
+- Add an Analytics tab to Projects ([PR5901](https://github.com/MushroomObserver/mushroom-observer/pull/5901), @mo-nathan)
+- Link imported iNat Observations to the foray Observation that holds their Field Slip ([PR5906](https://github.com/MushroomObserver/mushroom-observer/pull/5906), @mo-nathan)
+
+## 2026-12-18 (deploy-2026-12-18-13-00)
+
+- Bump webmock from 4.3.0 to 5.1.0 ([PR5883](https://github.com/MushroomObserver/mushroom-observer/pull/5883), @app/dependabot)
+- Bump mini_magick from 5.4.0 to 5.4.1 ([PR5884](https://github.com/MushroomObserver/mushroom-observer/pull/5884), @app/dependabot)
+- Bump cuprite from 0.21 to 1.0 ([PR5885](https://github.com/MushroomObserver/mushroom-observer/pull/5885), @app/dependabot)
+- Bump debug from 1.11.1 to 1.11.2 ([PR5886](https://github.com/MushroomObserver/mushroom-observer/pull/5886), @app/dependabot)
+- Bump xmlrpc from 0.3.5 to 0.3.6 ([PR5887](https://github.com/MushroomObserver/mushroom-observer/pull/5887), @app/dependabot)
+- Block shell function definitions in Bash commands ([PR5882](https://github.com/MushroomObserver/mushroom-observer/pull/5882), @mo-nathan)
+- Ignore placeholders in iNat DNA fields when importing and syncing ([PR5873](https://github.com/MushroomObserver/mushroom-observer/pull/5873), @JoeCohen)
+- Publish a nightly image manifest and a Python fetcher for bulk Image downloads ([PR5889](https://github.com/MushroomObserver/mushroom-observer/pull/5889), @mo-nathan)
+- Report data field and location changes in project alerts, and stop misattributing non-identification edits ([PR5890](https://github.com/MushroomObserver/mushroom-observer/pull/5890), @mo-nathan)
+- Find notes fields whose names contain a quote or backslash in `has_notes_fields` ([PR5891](https://github.com/MushroomObserver/mushroom-observer/pull/5891), @mo-nathan)
+- Copy the current Observation's ID in the Matching Observations panel ([PR5892](https://github.com/MushroomObserver/mushroom-observer/pull/5892), @mo-nathan)
+- Add Observations to a Project without being asked, and review them on the Unreviewed tab ([PR5877](https://github.com/MushroomObserver/mushroom-observer/pull/5877), @mo-nathan)
+
+## 2026-12-14 (deploy-2026-12-14-13-00)
+
+- Route field help text through `with_help`, not `with_append` ([PR5867](https://github.com/MushroomObserver/mushroom-observer/pull/5867), @nimmolo)
+- Quiet the two jobs that write four fifths of `job.log` ([PR5874](https://github.com/MushroomObserver/mushroom-observer/pull/5874), @mo-nathan)
+- Keep an Observation's stored place name in step with its Location ([PR5875](https://github.com/MushroomObserver/mushroom-observer/pull/5875), @mo-nathan)
+- Repair only the rows that need it in `UpdateBoxAreaAndCenterColumnsJob` ([PR5876](https://github.com/MushroomObserver/mushroom-observer/pull/5876), @mo-nathan)
+
+## 2026-12-11 (deploy-2026-12-11-13-00)
+
+- Bump webmock from 4.0.0 to 4.3.0 ([PR5859](https://github.com/MushroomObserver/mushroom-observer/pull/5859), @app/dependabot)
+- Bump rubyzip from 3.7.0 to 3.7.1 ([PR5856](https://github.com/MushroomObserver/mushroom-observer/pull/5856), @app/dependabot)
+- Bump puma from 8.1.3 to 8.1.4 ([PR5857](https://github.com/MushroomObserver/mushroom-observer/pull/5857), @app/dependabot)
+- Bump image_processing from 2.2.1 to 2.3.0 ([PR5858](https://github.com/MushroomObserver/mushroom-observer/pull/5858), @app/dependabot)
+- Move Button/Link tooltip `title:` off the decorative icon, onto the trigger ([PR5838](https://github.com/MushroomObserver/mushroom-observer/pull/5838), @nimmolo)
+- Fix system test flakiness exposed by removing sleep; drop parallel workers to 2 ([PR5854](https://github.com/MushroomObserver/mushroom-observer/pull/5854), @nimmolo)
+- Restore the random seed after string_extensions_test.rb's `srand` calls ([PR5863](https://github.com/MushroomObserver/mushroom-observer/pull/5863), @nimmolo)
+- Drop the one-time iNaturalist import reassignment script ([PR5849](https://github.com/MushroomObserver/mushroom-observer/pull/5849), @mo-nathan)
+- Keep a logged Observation lockable so an automatic import standardizes it ([PR5851](https://github.com/MushroomObserver/mushroom-observer/pull/5851), @mo-nathan)
+- Bump google-cloud-storage from 1.62.2 to 1.63.0 ([PR5855](https://github.com/MushroomObserver/mushroom-observer/pull/5855), @app/dependabot)
+- Send the iNaturalist import digest once a run, and alert on repeat email ([PR5862](https://github.com/MushroomObserver/mushroom-observer/pull/5862), @mo-nathan)
+
+## 2026-12-08 (deploy-2026-12-08-16-11)
+
+- Fix automatic iNaturalist project importer ([PR5846](https://github.com/MushroomObserver/mushroom-observer/pull/5846), @mo-nathan)
+
+## 2026-12-08 (deploy-2026-12-08-13-00)
+
+- Refactor `Checklist` to use `Query::Names` and redirect "site checklist" to Names index ([PR5815](https://github.com/MushroomObserver/mushroom-observer/pull/5815), @nimmolo)
+- Fix flaky grid-box reviewed-toggle click in `HelpIdentifySystemTest` ([PR5819](https://github.com/MushroomObserver/mushroom-observer/pull/5819), @nimmolo)
+- Bump webmock from 3.38.0 to 4.0.0 ([PR5822](https://github.com/MushroomObserver/mushroom-observer/pull/5822), @app/dependabot)
+- Bump cuprite from 0.20.1 to 0.21 ([PR5823](https://github.com/MushroomObserver/mushroom-observer/pull/5823), @app/dependabot)
+- Bump prawn-manual_builder from 0.5.0 to 0.6.0 ([PR5825](https://github.com/MushroomObserver/mushroom-observer/pull/5825), @app/dependabot)
+- Bump prawn from 2.4.0 to 2.5.0 ([PR5824](https://github.com/MushroomObserver/mushroom-observer/pull/5824), @app/dependabot)
+- Bump puma from 8.1.2 to 8.1.3 ([PR5826](https://github.com/MushroomObserver/mushroom-observer/pull/5826), @app/dependabot)
+- WIP - backport more changes from BS4 cutover ([PR5809](https://github.com/MushroomObserver/mushroom-observer/pull/5809), @nimmolo)
+- Serve search from FULLTEXT indexes, cache its results, and run two threads per worker ([PR5829](https://github.com/MushroomObserver/mushroom-observer/pull/5829), @mo-nathan)
+- Hand off only broad test runs in `.claude/rules/testing.md` ([PR5830](https://github.com/MushroomObserver/mushroom-observer/pull/5830), @mo-nathan)
+- Move Observations off Location whose box no longer contains them ([PR5779](https://github.com/MushroomObserver/mushroom-observer/pull/5779), @JoeCohen)
+- Store the iNat candidate count on `project_external_sites`, show it on the Updates tab ([PR5821](https://github.com/MushroomObserver/mushroom-observer/pull/5821), @mo-nathan)
+- Write PR summaries for a reviewer, not a reader of the diff ([PR5835](https://github.com/MushroomObserver/mushroom-observer/pull/5835), @mo-nathan)
+- Import a project's iNaturalist candidates from the ten-minute cycle ([PR5833](https://github.com/MushroomObserver/mushroom-observer/pull/5833), @mo-nathan)
+- Write a PR body in the present tense ([PR5842](https://github.com/MushroomObserver/mushroom-observer/pull/5842), @mo-nathan)
+
 ## 2026-11-30 (deploy-2026-11-30-13-00)
 
 - Add sequence URLs to raw Observation download ([PR5797](https://github.com/MushroomObserver/mushroom-observer/pull/5797), @JoeCohen)

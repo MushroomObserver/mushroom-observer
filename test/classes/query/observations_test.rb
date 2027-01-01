@@ -164,6 +164,37 @@ class Query::ObservationsTest < UnitTestCase
                  :Observation, notes_has: "Growing")
   end
 
+  def test_observation_occurrence_filters
+    assert_query(Observation.occurrence_has_slip_collector.order_by_default,
+                 :Observation, occurrence_has_slip_collector: true)
+    assert_query(Observation.occurrence_has_lat_lng(false).order_by_default,
+                 :Observation, occurrence_has_lat_lng: false)
+    assert_query(Observation.occurrence_has_images(false).order_by_default,
+                 :Observation, occurrence_has_images: false)
+    assert_query(
+      Observation.occurrence_has_herbarium_records.order_by_default,
+      :Observation, occurrence_has_herbarium_records: true
+    )
+    assert_query(Observation.occurrence_has_sequences.order_by_default,
+                 :Observation, occurrence_has_sequences: true)
+    assert_query(
+      Observation.occurrence_lacks_notes_fields(%w[substrate]).
+        order_by_default,
+      :Observation, occurrence_lacks_notes_fields: %w[substrate]
+    )
+    assert_query(
+      Observation.occurrence_has_specific_site(false).order_by_default,
+      :Observation, occurrence_has_specific_site: false
+    )
+  end
+
+  def test_observation_lacks_notes_fields
+    assert_query(
+      Observation.lacks_notes_fields(%w[substrate cap]).order_by_default,
+      :Observation, lacks_notes_fields: %w[substrate cap]
+    )
+  end
+
   def test_observation_has_notes_fields
     # the single version
     assert_query(

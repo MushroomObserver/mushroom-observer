@@ -134,6 +134,18 @@ class InatImport < ApplicationRecord
     where(user: ids)
   }
 
+  # The record a project's automatic imports reuse, which is what
+  # tells a project admin turning them off whether one is running.
+  # Told from an import they start by hand by having no iNat
+  # username of its own (#5853), and from an import of the records a
+  # foray Observation cites (Inat::CitedImport) by listing no iNat ids.
+  scope :automatic_for, lambda { |project|
+    where(project_id: project, inat_username: nil,
+          import_others: true, inat_ids: [nil, ""])
+  }
+
+  scope :running, -> { where(state: "Importing") }
+
   scope :stuck, lambda {
     where(state: "Importing", ended_at: nil).
       where(updated_at: ...STUCK_THRESHOLD.ago)
@@ -161,6 +173,14 @@ class InatImport < ApplicationRecord
     # specific ID list, or a URL query. Without any of these, import_all
     # would fetch all fungal/slime-mold observations across all iNat users.
     inat_username.present? || inat_ids.present? || inat_url.present?
+  end
+
+  # The record the ten-minute cycle reuses for a project, told from
+  # an import a person started by its having no iNat account of its
+  # own. What it brings in arrives with nobody watching, so it
+  # arrives unreviewed (#5853).
+  def automatic?
+    inat_username.blank? && import_others?
   end
 
   def job_pending?
@@ -224,8 +244,15 @@ class InatImport < ApplicationRecord
     update!(unlicensed_image_events: unlicensed_image_events + [event])
   end
 
+  # MAX_IMPORTABLE bounds one run. A project's import limit is what the
+  # project allows altogether, so it is read against what this record
+  # has ever brought in: a project's automatic import resumes across
+  # cycles, each cycle a run with its own counters (#5416).
   def reached_import_cap?
-    imported_count.to_i >= MAX_IMPORTABLE
+    return true if imported_count.to_i >= MAX_IMPORTABLE
+
+    limit = project_import_limit
+    limit.present? && total_imported_count.to_i >= limit
   end
 
   # This run will never import more than MAX_IMPORTABLE, regardless of how
@@ -265,6 +292,21 @@ class InatImport < ApplicationRecord
           end
     self.response_errors += "#{msg}\n"
     save
+  end
+
+  # Whether an import under this record stamps the MO link back onto
+  # the source iNat observation. The `default` setting defers to the
+  # environment, and an unattended pass reads the same answer: the
+  # service credential it would mint exists to write that link, so
+  # where no link is written there is nothing to mint it for.
+  def writes_back?
+    return self.class.writes_back_by_default? if writeback_default?
+
+    writeback_force?
+  end
+
+  def self.writes_back_by_default?
+    !Rails.env.development?
   end
 
   # Users who can import others users' iNat observations
@@ -352,6 +394,16 @@ class InatImport < ApplicationRecord
   #########
 
   private
+
+  # A flat ceiling on what one project may take in, all-time, rather
+  # than a number the project sets for itself (#5853). An import with
+  # no project is a person importing their observations and is not
+  # capped.
+  def project_import_limit
+    return nil if project_id.blank?
+
+    Inat::Constants::IMPORT_CAP
+  end
 
   def user_import_history?
     InatImport.where(user: user).sum(:total_imported_count).to_i.positive?

@@ -29,9 +29,10 @@ module Views::Controllers::Images::FieldSlipExtracts
       )
     end
 
-    def render_page(**)
+    # `view:` holds the page's other props.
+    def render_page(view: {}, **)
       render(Edit.new(extract: extract_with(**), observation: @obs,
-                      user: @user))
+                      user: @user, **view))
     end
 
     def test_renders_a_row_per_field_read
@@ -104,6 +105,10 @@ module Views::Controllers::Images::FieldSlipExtracts
 
       assert_html(html, "input[name='use[ID]']")
       assert_no_html(html, "input[name='use[ID]'][checked]")
+      # The help is collapsed behind a (?) and opens above the text box.
+      assert_html(html, "a[aria-controls='value_ID_help']")
+      assert_html(html, "#value_ID_help.collapse + .input-group " \
+                        "input[name='value[ID]']")
     end
 
     # Pins the SELECTED option, not just the menu's presence: a
@@ -135,13 +140,43 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_includes(html, "Someone Else")
     end
 
-    def test_agreeing_row_is_not_marked_as_a_conflict
+    # Saving a value the Observation already holds changes nothing, so it
+    # starts clear.
+    def test_agreeing_row_is_not_marked_and_starts_clear
       @obs.update!(collector: "Scott Shapiro")
 
       html = render_page(fields: { "Collector" => "Scott Shapiro" })
 
-      assert_html(html, "input[name='use[Collector]'][checked]")
+      assert_html(html, "input[name='use[Collector]']")
+      assert_no_html(html, "input[name='use[Collector]'][checked]")
       assert_no_html(html, ".field-slip-extract-conflict")
+    end
+
+    def test_an_id_already_proposed_says_so_and_starts_clear
+      name = names(:coprinus_comatus)
+      Naming.create!(observation: @obs, name: name, user: @obs.user)
+
+      html = render_page(fields: { "ID" => name.text_name })
+
+      assert_html(html, "#field_slip_extract_name small",
+                  text: :field_slip_extract_name_already_proposed.l(
+                    name: name.text_name
+                  ))
+      assert_html(html, "input[name='use[ID]']")
+      assert_no_html(html, "input[name='use[ID]'][checked]")
+    end
+
+    def test_an_id_with_another_ending_names_the_naming_proposed
+      name = names(:coprinus_comatus)
+      Naming.create!(observation: @obs, name: name, user: @obs.user)
+
+      html = render_page(fields: { "ID" => "Coprinus comata" })
+
+      assert_html(html, "#field_slip_extract_name small",
+                  text: :field_slip_extract_name_already_proposed.l(
+                    name: name.text_name
+                  ))
+      assert_no_html(html, "input[name='use[ID]'][checked]")
     end
 
     def test_empty_current_value_ticks_by_default
@@ -263,6 +298,50 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_no_html(html, "input[name='inat']")
     end
 
+    # The slip read put the iNat number in Notes, broken up: it is
+    # offered in Other Codes, flagged as an iNat id, but not ticked.
+    def test_offers_a_misplaced_inat_number_unticked
+      html = render_page(fields: { "Notes" => "Photo 3873/4240" })
+
+      assert_html(html, "input[name='value[Other Codes]'][value='3873/4240']")
+      assert_html(html, "input[name='inat'][checked]")
+      assert_html(html, "input[name='use[Other Codes]']")
+      assert_no_html(html, "input[name='use[Other Codes]'][checked]")
+      assert_html(html, "small",
+                  text: :field_slip_extract_inat_suggested.l(field: "Notes"))
+    end
+
+    # ---------- links ----------
+
+    def test_links_the_observation_and_its_occurrence_siblings
+      other = observations(:coprinus_comatus_obs)
+      slip = FieldSlip.find_or_create_by_code("OPEN-0990", @user)
+      [@obs, other].each do |obs|
+        obs.update_column(:occurrence_id, nil)
+        obs.update!(field_slip: slip)
+      end
+
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      own = routes.permanent_observation_path(@obs.id)
+      sibling = routes.permanent_observation_path(other.id)
+      assert_html(html, "a[href='#{own}']",
+                  text: :field_slip_extract_observation_link.l)
+      assert_html(html, "a[href='#{sibling}']", text: other.id.to_s)
+    end
+
+    def test_no_sibling_links_outside_an_occurrence
+      @obs.update_column(:occurrence_id, nil)
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      assert_html(html,
+                  "a[href='#{routes.permanent_observation_path(@obs.id)}']")
+      links = Nokogiri::HTML(html).css("p").find do |para|
+        para.text.include?(:field_slip_extract_observation_link.l)
+      end
+      assert_not_includes(links.text, :field_slip_extract_same_occurrence.l)
+    end
+
     # ---------- template ----------
 
     # A slip on another event's layout was seen but not read; the page
@@ -345,14 +424,158 @@ module Views::Controllers::Images::FieldSlipExtracts
     # looped on the ambiguous name.
     def test_ambiguous_name_feedback_radios_render_inside_the_form
       options = [names(:coprinus_comatus), names(:agaricus_campestris)]
-      html = render(Edit.new(
-                      extract: extract_with(fields: { "ID" => "Mycena" }),
-                      observation: @obs, user: @user, given_name: "Mycena",
-                      name_feedback: { names: options }
-                    ))
+      html = render_page(fields: { "ID" => "Mycena" },
+                         view: { given_name: "Mycena",
+                                 name_feedback: { names: options } })
 
       assert_html(html,
                   "form input[type='radio'][name='chosen_name[name_id]']")
+    end
+
+    # ---------- proposed Names ----------
+
+    def name_panels(html)
+      Nokogiri::HTML(html).css("[id^='field_slip_extract_names_']")
+    end
+
+    def propose(obs, name, vote_cache)
+      Naming.create!(observation: obs, name: name, user: @user,
+                     vote_cache: vote_cache)
+    end
+
+    def test_names_panel_lists_the_consensus_first_in_a_new_tab
+      @obs.update_column(:occurrence_id, nil)
+      @obs.namings.destroy_all
+      propose(@obs, names(:agaricus_campestris), 3)
+      consensus = names(:coprinus_comatus)
+      propose(@obs, consensus, 1)
+      @obs.update_column(:name_id, consensus.id)
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).first
+      links = panel.css("a[href^='/names/']")
+
+      assert_includes(panel.text, :observation.ti)
+      assert_equal(routes.name_path(consensus.id), links.first["href"])
+      assert_equal(2, links.size)
+      assert(links.all? { |link| link["target"] == "_blank" })
+    end
+
+    # The Observations in an Occurrence can disagree on the consensus;
+    # the primary's comes first, though it isn't the lowest id and its
+    # Naming has the lower score.
+    def test_an_occurrences_primary_supplies_the_first_name
+      occurrence = @obs.occurrence
+      other = observations(:coprinus_comatus_obs)
+      other.update_column(:occurrence_id, occurrence.id)
+      first, primary = [@obs, other].sort_by(&:id)
+      occurrence.update_column(:primary_observation_id, primary.id)
+      [first, primary].each { |obs| obs.namings.destroy_all }
+      primary_name = names(:coprinus_comatus)
+      other_name = names(:agaricus_campestris)
+      propose(primary, primary_name, 1)
+      propose(first, other_name, 3)
+      primary.update_column(:name_id, primary_name.id)
+      first.update_column(:name_id, other_name.id)
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).
+              find { |node| node["id"].end_with?("_#{primary.id}") }
+
+      assert_not_nil(panel, "No panel for the Occurrence's primary")
+      assert_equal(routes.name_path(primary_name.id),
+                   panel.at_css("a[href^='/names/']")["href"])
+    end
+
+    def test_an_observation_without_namings_says_so
+      @obs.update_column(:occurrence_id, nil)
+      @obs.namings.destroy_all
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).first
+
+      assert_includes(panel.text, :field_slip_extract_no_proposed_names.l)
+    end
+
+    def test_one_panel_per_occurrence_and_per_lone_observation
+      other = observations(:coprinus_comatus_obs)
+      other.update_column(:occurrence_id, nil)
+      ObservationImage.where(image: @image).where.not(observation: @obs).
+        delete_all
+      other.images << @image
+      occurrence = @obs.occurrence
+
+      panels = name_panels(render_page(fields: { "Collector" => "X" }))
+
+      assert_equal(2, panels.size)
+      ids = panels.pluck("id")
+      assert_includes(ids,
+                      "field_slip_extract_names_#{other.id}")
+      assert_includes(
+        ids, "field_slip_extract_names_#{occurrence.primary_observation_id}"
+      )
+      occurrence_panel = panels.find do |panel|
+        panel["id"].end_with?(occurrence.primary_observation_id.to_s)
+      end
+      occurrence.observations.each do |obs|
+        assert_includes(occurrence_panel.at_css(".panel-heading").text,
+                        obs.id.to_s)
+      end
+    end
+
+    # ---------- links ----------
+
+    def test_observation_links_open_in_a_new_tab
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      assert_html(html, "a[href='#{routes.permanent_observation_path(
+        @obs.id
+      )}'][target='_blank']",
+                  text: :field_slip_extract_observation_link.l)
+    end
+
+    def test_aliases_link_uses_the_review_queues_project
+      queue = projects(:open_membership_project)
+      context = FieldSlip::ReviewContext.new(user: @user, observation: @obs,
+                                             project: queue)
+      html = render_page(fields: { "Collector" => "X" },
+                         view: { context: context })
+
+      assert_html(html, "a[href='#{routes.project_aliases_path(
+        project_id: queue.id
+      )}'][target='_blank']", text: :project_aliases.ti)
+    end
+
+    def test_aliases_link_falls_back_to_the_slips_project
+      slip_project = @obs.field_slip.project
+
+      html = render_page(fields: { "Collector" => "X" })
+
+      assert_html(html, "a[href='#{routes.project_aliases_path(
+        project_id: slip_project.id
+      )}']")
+    end
+
+    def test_current_locality_links_to_its_location
+      html = render_page(fields: { "Location" => "Fulton, Co" })
+
+      assert_html(html, "#field_slip_extract_location a[href='#{
+        routes.location_path(@obs.location_id)
+      }'][target='_blank']", text: @obs.where)
+    end
+
+    def test_current_place_without_a_location_is_plain_text
+      @obs.update_columns(location_id: nil, where: "Somewhere, Ohio, USA")
+
+      html = render_page(fields: { "Location" => "Fulton, Co" })
+      section = Nokogiri::HTML(html).at_css("#field_slip_extract_location")
+
+      assert_includes(section.text, "Somewhere, Ohio, USA")
+      assert_empty(section.css("a[href^='/locations/']"))
+    end
+
+    def test_the_form_comes_before_the_photo
+      html = render_page(fields: { "Collector" => "X" })
+
+      assert_operator(html.index("<form"), :<,
+                      html.index("field_slip_extract_names_"))
     end
 
     private

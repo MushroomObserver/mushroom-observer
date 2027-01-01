@@ -41,7 +41,7 @@ class AccountAPIKeysSystemTest < ApplicationSystemTestCase
                       text: "New key idea")
     end
     within("#notes_#{new_api_key.id}") do
-      click_on("Edit")
+      find("[data-role='edit_api_key']").click
     end
 
     assert_selector("#edit_api_key_#{new_api_key.id}_form")
@@ -81,8 +81,7 @@ class AccountAPIKeysSystemTest < ApplicationSystemTestCase
       click_button("activate_api_key_#{unverified.id}")
     end
 
-    sleep(5)
-    assert_selector("body.api_keys__index")
+    assert_selector("body.api_keys__index", wait: 6)
     assert_flash_success(:account_api_keys_activated, notes: unverified.notes)
   end
 end

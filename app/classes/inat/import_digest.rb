@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 class Inat
-  # Builds and sends one digest email per interested user for a completed
-  # iNat import, in place of the per-naming notifications that were
-  # suppressed while the import ran (see Naming.suppress_notifications).
-  # Reuses Naming#notified_user_ids so the digest reaches exactly the users
-  # the per-naming emails would have. See #4757.
+  # Builds and sends one digest email per notified user for what a
+  # finished iNat import run brought in. Reuses Naming#notified_user_ids,
+  # so a digest reaches the users the per-naming emails would have, minus
+  # whoever started the import. See #4757.
   class ImportDigest
     def self.deliver_for(inat_import)
       new(inat_import).deliver
@@ -24,7 +23,7 @@ class Inat
     end
 
     def deliver
-      namings_by_user.each { |user, namings| deliver_one(user, namings) }
+      recipients.each { |user, namings| deliver_one(user, namings) }
     end
 
     private
@@ -66,10 +65,10 @@ class Inat
       )
     end
 
-    # { User => [Naming, ...] } for the import's namings, keyed by the users
-    # each naming would have notified, minus anyone who opted out of email.
-    def namings_by_user
-      by_uid = group_namings_by_uid
+    # { User => [Naming, ...] }, keyed by the users each naming would
+    # have notified.
+    def recipients
+      by_uid = notified_by_uid
       users = User.where(id: by_uid.keys).index_by(&:id)
       by_uid.filter_map do |uid, namings|
         user = users[uid]
@@ -77,17 +76,30 @@ class Inat
       end.to_h
     end
 
-    def group_namings_by_uid
-      by_uid = Hash.new { |hash, uid| hash[uid] = [] }
-      import_namings.each do |naming|
-        naming.notified_user_ids.each { |uid| by_uid[uid] << naming }
+    def notified_by_uid
+      import_namings.each_with_object({}) do |naming, by_uid|
+        naming.notified_user_ids.each do |uid|
+          # Namings the import wrote are not news to whoever asked for
+          # the import, and for a project's automatic import that is the
+          # importer account.
+          next if uid == @inat_import.user_id
+
+          (by_uid[uid] ||= []) << naming
+        end
       end
-      by_uid
     end
 
+    # The namings of one run, not every naming the import record holds:
+    # `Inat::ImportPass` reuses one record per project for every
+    # automatic pass. `started_at` bounds the run -- the first job of a
+    # run sets it, its continuations inherit it -- so a multi-batch
+    # import is covered once, and no start time means no run to report.
     def import_namings
+      return Naming.none unless (since = @inat_import.started_at)
+
       Naming.joins(:observation).
         where(observations: { inat_import_id: @inat_import.id }).
+        where(namings: { created_at: since.. }).
         includes(:observation, :name)
     end
   end

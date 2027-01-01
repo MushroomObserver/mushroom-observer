@@ -33,6 +33,11 @@ class Inat
     # cycle says so rather than walking iNat for a quarter of an hour.
     MAX_PAGES = 5
 
+    # An identification made while a poll is between fetching and
+    # recording is dated before that poll's alert, and is still news.
+    # One cycle's worth of slack covers it.
+    TOLD_SLACK = 10.minutes
+
     attr_reader :alerts_sent, :warnings
 
     # `page_size` and `max_pages` are arguments rather than constants
@@ -119,7 +124,7 @@ class Inat
     def alert_for(criterion, candidate)
       return nil unless criterion.matches?(candidate)
 
-      told = told_target_name(criterion, candidate)
+      told = last_told(criterion, candidate)
       return new_observation_alert(criterion, candidate) unless told
 
       activity_alert(criterion, candidate, told)
@@ -142,11 +147,13 @@ class Inat
     # follows it.
     # The message stays grouped under the watched name the project
     # was told, which is where a coordinator looks for it.
-    def activity_alert(criterion, candidate, target_name)
-      identification = criterion.activity_identification(candidate)
+    def activity_alert(criterion, candidate, told)
+      identification =
+        criterion.activity_identification(candidate,
+                                          since: told_since(told))
       return nil unless identification
 
-      record(criterion, candidate, identification, target_name)
+      record(criterion, candidate, identification, told.target_name)
     end
 
     def record(criterion, candidate, identification, target_name)
@@ -159,17 +166,21 @@ class Inat
       )
     end
 
-    # The name this project was told, and nil when it has not been told
-    # about this observation -- one lookup answers both, since a row
-    # carries no blank target_name.
+    # The last thing this project was told about this observation, and
+    # nil when it has been told nothing. It holds the name it was told
+    # and when.
     #
     # Asked of the whole ledger, not of the rows this poll wrote: an
     # import records what a watching project would have been told, and
     # a project already holding the observation hears about an edit on
     # iNaturalist as activity on it.
-    def told_target_name(criterion, candidate)
+    def last_told(criterion, candidate)
       ProjectAlert.told_about_remote(criterion.project, @site, candidate.id).
-        order(:id).last&.target_name
+        order(:id).last
+    end
+
+    def told_since(told)
+      told.alerted_at && (told.alerted_at - TOLD_SLACK)
     end
 
     # Everything identified as one of the watched taxa and touched

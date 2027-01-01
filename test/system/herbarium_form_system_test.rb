@@ -8,7 +8,6 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
     login!(rolf)
 
     visit("/herbaria/new")
-    capture_geocode_errors
     assert_selector("body.herbaria__new")
     create_herbarium_with_new_location
 
@@ -72,7 +71,6 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
     login!(rolf)
 
     visit("/herbaria/new")
-    capture_geocode_errors
 
     within("#herbarium_form") do
       # Start in normal location mode
@@ -80,7 +78,8 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
       assert_no_selector(".create", visible: :all)
 
       # Type a location and click create button to switch to location_google
-      fill_in("herbarium_place_name", with: "some new place")
+      fill_in_autocompleter("herbarium_place_name", with: "some new place",
+                                                    select_match: false)
       assert_selector(".create-button", visible: :all, wait: 5)
       btn = find(".create-button", visible: :all)
       execute_script("arguments[0].click()", btn)
@@ -89,15 +88,11 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
       assert_selector("[data-type='location_google']", wait: 5)
       assert_selector(".create", visible: :all)
 
-      # "some new place" is a deliberately unmatched string, so its
-      # geocode can settle as a rejection with no "-1" to wait on --
-      # wait for settle either way before typing a different name.
-      wait_for_geocode_settled(count: 1)
-
       # Type "burbank" - in location_google mode, this triggers Google
       # geocoding. Google returns "Burbank, Los Angeles Co., California,
       # USA" (with county) vs our database's "Burbank, California, USA".
-      fill_in("herbarium_place_name", with: "burbank")
+      fill_in_autocompleter("herbarium_place_name", with: "burbank",
+                                                    select_match: false)
 
       with_geocode_errors_on_failure do
         assert_field("herbarium_location_id", with: "-1", type: :hidden,
@@ -139,8 +134,9 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
   def create_herbarium_with_new_location
     within("#herbarium_form") do
       assert_selector("#herbarium_place_name")
-      capture_geocode_errors
-      fill_in("herbarium_place_name", with: "genohlac gard france")
+      fill_in_autocompleter("herbarium_place_name",
+                            with: "genohlac gard france",
+                            select_match: false)
 
       # Wait for create button to appear, then click via JS
       # (button text is hidden on small viewports via d-none d-md-inline,
@@ -151,10 +147,6 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
 
       # Verify autocompleter switched to location_google mode
       assert_selector("[data-type='location_google']", wait: 5)
-
-      # Wait for that switch's geocode call to settle before the
-      # input-click workaround below triggers a second one.
-      wait_for_geocode_settled(count: 1)
 
       # Trigger geocoding: `ourClick` on the input -> `scheduleRefresh`
       # -> `scheduleGoogleRefresh`. Capybara's `.click` doesn't reliably
@@ -182,54 +174,11 @@ class HerbariumFormSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # TEMP diagnostic (flakiness investigation): wraps
-  # google.maps.Geocoder#geocode so a rejected promise is recorded,
-  # not just logged -- pulled into the failure message via
-  # with_geocode_errors_on_failure (NoTestConsoleNoise strips stray
-  # console/stdout output otherwise).
-  def capture_geocode_errors
-    execute_script(<<~JS)
-      window.__geocodeErrors = window.__geocodeErrors || [];
-      window.__geocodeSettledCount = window.__geocodeSettledCount || 0;
-      (function patch() {
-        const gm = window.google && window.google.maps;
-        if (!gm || !gm.Geocoder) { setTimeout(patch, 100); return; }
-        if (gm.Geocoder.prototype.__geocodePatched) return;
-        gm.Geocoder.prototype.__geocodePatched = true;
-        const orig = gm.Geocoder.prototype.geocode;
-        gm.Geocoder.prototype.geocode = function(...args) {
-          return orig.apply(this, args).then((result) => {
-            window.__geocodeSettledCount++;
-            return result;
-          }).catch((e) => {
-            window.__geocodeErrors.push(
-              JSON.stringify({ name: e && e.name, message: e && e.message,
-                               code: e && e.code })
-            );
-            window.__geocodeSettledCount++;
-            throw e;
-          });
-        };
-      })();
-    JS
-  end
-
-  # Waits for `count` geocode() calls to settle (success or error), so
-  # an implicitly triggered geocode finishes before the next one
-  # starts. 30s, not 10s -- 10s flaked every herbarium test calling
-  # this under the full parallel system suite (101 tests, 3 Chromium
-  # workers), where the browser process is CPU-starved, not the API.
-  def wait_for_geocode_settled(count:, wait: 30)
-    Timeout.timeout(wait) do
-      loop do
-        settled = evaluate_script("window.__geocodeSettledCount") || 0
-        break if settled >= count
-
-        sleep(0.1)
-      end
-    end
-  end
-
+  # Surfaces a stub lookup failure (a missing REVERSE_GEOCODE/
+  # FORWARD_GEOCODE entry in google_maps_api_stub.js) in the
+  # assertion message -- FakeGeocoder pushes to window.__geocodeErrors
+  # on a miss, which NoTestConsoleNoise would otherwise strip as
+  # stray console output before anyone saw it.
   def with_geocode_errors_on_failure
     yield
   rescue Minitest::Assertion => e

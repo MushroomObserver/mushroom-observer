@@ -18,10 +18,8 @@ module Views::Controllers::Names
       assert_html(html, "button[type='submit']", text: :create.ti)
 
       # Help and fields
-      assert_includes(html, :form_names_detailed_help.l)
       assert_html(html, "input[name='name[icn_id]']")
       assert_includes(html, :form_names_icn_id.l)
-      assert_includes(html, :form_names_identifier_help.l)
 
       # Rank select
       assert_html(html, "select[name='name[rank]']")
@@ -35,7 +33,8 @@ module Views::Controllers::Names
       # definition order.
       doc = Nokogiri::HTML5.fragment(html)
       rank_values = doc.css("select[name='name[rank]'] option").pluck("value")
-      assert_equal(Name.all_ranks.reverse, rank_values)
+      assert_equal(["", *Name.all_ranks.reverse], rank_values,
+                   "Wrong rank choices")
 
       # Status select
       assert_html(html, "select[name='name[deprecated]']")
@@ -71,6 +70,31 @@ module Views::Controllers::Names
       assert_not_includes(html, "name[correct_spelling]")
     end
 
+    def test_new_form_starts_with_name_and_hides_the_rest
+      html = render_form(model: Name.new, name_string: "")
+
+      assert_equal("name[text_name]", visible_field_names(html).first,
+                   "Name should be the first field")
+      %w[rank deprecated author icn_id citation notes].each do |field|
+        assert_html(html, "#name_details_inner [name='name[#{field}]']")
+      end
+      assert_no_html(html, "#name_details_inner [name='name[text_name]']")
+      assert_html(html, "p", text: :form_names_name_only_help.l)
+      assert_no_html(html, "#name_details_inner p",
+                     text: :form_names_name_only_help.l)
+      assert_no_html(html, "#name_details_inner button[type='submit']")
+      assert_no_html(html, "#name_details_inner.#{expanded_class}")
+      assert_html(html, "option[value=''][selected]",
+                  text: :form_names_rank_from_name.l)
+    end
+
+    def test_new_form_with_details_expanded
+      html = render_form(model: Name.new, name_string: "",
+                         details_expanded: true)
+
+      assert_html(html, "#name_details_inner.#{expanded_class}")
+    end
+
     def test_new_form_with_name_string
       name_string = "Agaricus campestris"
       html = render_form(model: Name.new(rank: "Species"),
@@ -87,6 +111,35 @@ module Views::Controllers::Names
       assert_html(html, "button[type='submit']", text: :save_edits.ti)
       assert_html(html, "form[action='/names/#{name.id}'][method='post']")
       assert_html(html, "input[name='_method'][value='patch']")
+      assert_equal("name[text_name]", visible_field_names(html).first,
+                   "Name should be the first field")
+      assert_no_html(html, "#name_details")
+      assert_no_html(html, "p", text: :form_names_name_only_help.l)
+      assert_no_html(html, "select[name='name[rank]'] option[value='']")
+    end
+
+    def test_edit_form_lookup_help
+      help = :form_names_leave_blank_help.l
+      name = names(:coprinus_comatus)
+      name.assign_attributes(icn_id: 1, author: "Author", citation: "Citation")
+      html = render_form(model: name, name_string: name.text_name)
+      assert_no_html(html, "p", "Complete Name should not show lookup help",
+                     text: help)
+
+      name.citation = ""
+      html = render_form(model: name, name_string: name.text_name)
+      assert_html(html, "p", text: help)
+
+      name.author = "sensu Author"
+      html = render_form(model: name, name_string: name.text_name)
+      assert_no_html(html, "p", "Name MO won't look up should not show help",
+                     text: help)
+
+      name.author = "Author"
+      name.locked = true
+      html = render_form(model: name, name_string: name.text_name)
+      assert_no_html(html, "p", "Locked Name should not show lookup help",
+                     text: help)
     end
 
     def test_locked_form
@@ -99,6 +152,11 @@ module Views::Controllers::Names
       assert_html(html, "input[type='hidden'][name='name[deprecated]']")
       assert_html(html, "input[type='hidden'][name='name[text_name]']")
       assert_html(html, "input[type='hidden'][name='name[author]']")
+
+      hidden_names = Nokogiri::HTML5.fragment(html).
+                     css("input[type='hidden'][name^='name[']").pluck("name")
+      assert_equal("name[text_name]", hidden_names.first,
+                   "Name should be listed first")
 
       # Display text
       assert_includes(html, :show_name_locked.tp.as_displayed)
@@ -145,16 +203,18 @@ module Views::Controllers::Names
 
     private
 
-    def render_form(model:, name_string:, misspelling: nil,
-                    correct_spelling: nil, approved_rank: nil)
-      render(Form.new(
-               model,
-               user: @user,
-               name_string: name_string,
-               misspelling: misspelling,
-               correct_spelling: correct_spelling,
-               approved_rank: approved_rank
-             ))
+    def expanded_class
+      ::Components::Collapsible::EXPANDED_CLASS
+    end
+
+    def visible_field_names(html)
+      Nokogiri::HTML5.fragment(html).
+        css("[name^='name[']:not([type='hidden'])").pluck("name")
+    end
+
+    def render_form(model:, name_string:, **)
+      render(Form.new(model, user: @user, name_string: name_string,
+                             completion_conflicts: [], **))
     end
   end
 end

@@ -68,7 +68,7 @@ class Inat::CandidateCountTest < UnitTestCase
     @project.update!(location: locations(:burbank))
     stub_count({ "swlat" => locations(:burbank).south.to_s }, 236)
 
-    assert_equal(236, candidates_for(use_constraints: true).total)
+    assert_equal(236, candidates_for.total)
   end
 
   def test_the_constraints_narrow_a_sister_project
@@ -76,8 +76,7 @@ class Inat::CandidateCountTest < UnitTestCase
     stub_count({ "project_id" => "303327",
                  "swlat" => locations(:burbank).south.to_s }, 47)
 
-    candidates = candidates_for(remote_project_id: "303327",
-                                use_constraints: true)
+    candidates = candidates_for(remote_project_id: "303327")
 
     assert_equal(47, candidates.total)
   end
@@ -111,8 +110,7 @@ class Inat::CandidateCountTest < UnitTestCase
                  Inat::Constants::IMPORTABLE_TAXON_IDS_ARG }, 9_999)
     save_inat_lookups(project)
     site = ProjectExternalSite.create!(project: project,
-                                       external_site: @site,
-                                       use_constraints: true)
+                                       external_site: @site)
 
     candidates = Inat::CandidateCount.ask(project_site: site)
 
@@ -130,8 +128,7 @@ class Inat::CandidateCountTest < UnitTestCase
   def test_targets_with_no_saved_lookup_give_no_number
     project = projects(:rare_fungi_project)
     site = ProjectExternalSite.create!(project: project,
-                                       external_site: @site,
-                                       use_constraints: true)
+                                       external_site: @site)
 
     candidates = Inat::CandidateCount.ask(project_site: site)
 
@@ -142,21 +139,6 @@ class Inat::CandidateCountTest < UnitTestCase
     assert_nil(candidates.total, "An incomplete lookup should have no count")
     assert_not_requested(:get, inat_api_matcher("observations"))
     assert_not_requested(:get, inat_api_matcher("taxa"))
-  end
-
-  # Without the constraints, no target lookup is needed for a count.
-  def test_unfollowed_constraints_need_no_lookups
-    project = projects(:rare_fungi_project)
-    stub_count({ "project_id" => "303327" }, 338)
-    site = ProjectExternalSite.create!(project: project,
-                                       external_site: @site,
-                                       remote_project_id: "303327")
-
-    candidates = Inat::CandidateCount.ask(project_site: site)
-
-    assert_not(candidates.incomplete?,
-               "A search not following the constraints needs no lookups")
-    assert_equal(338, candidates.total, "The count should be shown")
   end
 
   def test_an_unconfigured_row_has_no_unresolved_targets

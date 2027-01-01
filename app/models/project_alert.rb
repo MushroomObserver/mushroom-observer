@@ -43,6 +43,8 @@ class ProjectAlert < AbstractModel
   belongs_to :observation, optional: true
   belongs_to :target, polymorphic: true, optional: true
 
+  serialize :edits, coder: JSON
+
   validates :kind, inclusion: { in: KINDS }
   validates :target_name, presence: true
   validate :names_what_it_alerted_on
@@ -69,16 +71,18 @@ class ProjectAlert < AbstractModel
   end
 
   # The same for an observation here, where the target is the record
-  # whose arrival said so. `proposal` is the name that arrived and
+  # whose arrival said so, or nil for one whose fields or location
+  # changed and nothing else. `proposal` is what arrived: the name,
   # whether it is a provisional code, the way `identification` carries
-  # both for a site row. Nil when this project has been told about
-  # that record already.
+  # both for a site row, and any `edits` (`ProjectAlert::Edits`).
+  # Nil when this project has been told about that record already.
   def self.record_local(project:, observation:, target:, proposal:,
                         target_name:)
     create!(project: project, observation: observation, target: target,
             name: proposal[:name], target_name: target_name,
             provisional: proposal[:provisional] == true,
             kind: local_kind_for(project, observation, target),
+            edits: proposal[:edits].presence,
             observed_on: observation.when,
             alerted_at: Time.zone.now)
   rescue ActiveRecord::RecordNotUnique
@@ -157,7 +161,7 @@ class ProjectAlert < AbstractModel
   # project's business is a watched name arriving on it, not somebody
   # talking about it.
   def self.local_kind_for(project, observation, target = nil)
-    return OTHER_ACTIVITY if target.is_a?(Comment)
+    return OTHER_ACTIVITY if target.nil? || target.is_a?(Comment)
 
     told_about(project, observation).exists? ? OTHER_ACTIVITY : NEW_OBSERVATION
   end
@@ -220,6 +224,29 @@ class ProjectAlert < AbstractModel
           remote_observation_id: id)
   end
 
+  # Whether MO holds the observation this row is about. An alert from
+  # an external site carries the site's id, so the answer is the import
+  # link rather than this row's own observation_id, which a remote row
+  # does not fill (#5831).
+  # Memoized: a digest reads it for each row, and `being_imported?`
+  # reads it again.
+  def on_mo?
+    return @on_mo if defined?(@on_mo)
+
+    @on_mo = held_by_mo?
+  end
+
+  # A project whose imports run automatically will bring the
+  # observation in, and may not have reached it yet: a cycle takes one
+  # batch per project and resumes the walk in the next one.
+  def being_imported?
+    return false if external_site_id.blank?
+    return false if on_mo?
+
+    ProjectExternalSite.auto_importing.
+      exists?(project_id: project_id, external_site_id: external_site_id)
+  end
+
   # Whichever source this came from, this is where to read it.
   def url
     return external_site&.observation_url(remote_observation_id) if
@@ -257,13 +284,12 @@ class ProjectAlert < AbstractModel
   # what was proposed; otherwise the answer is what the name did,
   # against the name this project was last told. Nil for a new
   # observation, whose message already says one arrived.
+  #
+  # Field and location edits made alongside follow, all in one row.
   def activity_phrase
     return nil unless kind == OTHER_ACTIVITY
-    return :email_project_alert_what_comment.l if target_type == "Comment"
-    return qualify(provisional_phrase, name) if provisional
-    return qualify(proposal_phrase, proposed_name) if proposal?
 
-    qualify(name_change_phrase, name)
+    [target_phrase, *edit_phrases].compact_blank.join("; ").presence
   end
 
   # What groups alerts into messages: one message per watched name per
@@ -273,6 +299,36 @@ class ProjectAlert < AbstractModel
   end
 
   private
+
+  def target_phrase
+    return nil if target_type.nil? && external_site_id.nil?
+    return :email_project_alert_what_comment.l if target_type == "Comment"
+
+    name_phrase
+  end
+
+  def name_phrase
+    return qualify(provisional_phrase, name) if provisional
+    return qualify(proposal_phrase, proposed_name) if proposal?
+
+    qualify(name_change_phrase, name)
+  end
+
+  def edit_phrases
+    Array(edits).map { |edit| ProjectAlert::Edits.phrase(edit) }
+  end
+
+  # The import link rather than a join through to the observation: the
+  # link is destroyed with its observation, so its presence is the
+  # answer and costs one query.
+  def held_by_mo?
+    return true if observation_id.present?
+    return false if external_site_id.blank? || remote_observation_id.blank?
+
+    ExternalLink.exists?(external_site_id: external_site_id,
+                         target_type: "Observation",
+                         external_id: remote_observation_id.to_s)
+  end
 
   # A code waiting to be confirmed, which is what a rare-challenge
   # coordinator acts on: iNaturalist marks the taxon provisional and
@@ -353,10 +409,18 @@ class ProjectAlert < AbstractModel
 
   # A row says what it alerted on, whichever source it came from.
   def names_what_it_alerted_on
-    return if external_site_id && remote_identification_id.present? &&
-              remote_observation_id.present?
-    return if external_site_id.nil? && observation_id && target
+    return if remote_row_complete? || local_row_complete?
 
     errors.add(:base, :project_alert_incomplete)
+  end
+
+  def remote_row_complete?
+    external_site_id && remote_identification_id.present? &&
+      remote_observation_id.present?
+  end
+
+  # One whose fields or location changed has no target.
+  def local_row_complete?
+    external_site_id.nil? && observation_id && (target || edits.present?)
   end
 end

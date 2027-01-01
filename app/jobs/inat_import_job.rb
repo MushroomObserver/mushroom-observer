@@ -22,11 +22,16 @@ class InatImportJob < ApplicationJob
   # id_above: iNat observation ID cursor — 0 for the first job,
   #   last_import_id of the previous batch for continuations.
   # continuation: true skips auth + state init (already done by first job).
+  # single_batch: true records where the walk reached instead of
+  #   enqueueing a continuation, which is how a project's automatic
+  #   import takes one batch a cycle (#5416).
   # An import mails nobody about what it brings in: whoever ran it
   # knows, and iNaturalist told a watching project there (#5721). The
   # rows are written all the same -- a watched name arriving is what a
   # later move off it reads as activity on (#5705).
-  def perform(inat_import, id_above: 0, continuation: false)
+  def perform(inat_import, id_above: 0, continuation: false,
+              single_batch: false)
+    @single_batch = single_batch
     create_ivars(inat_import)
     prepare_first_job unless continuation
     ProjectAlert::Collector.around(mail: false) do
@@ -58,7 +63,7 @@ class InatImportJob < ApplicationJob
 
   def create_ivars(inat_import)
     @inat_import = inat_import
-    log(
+    log_step(
       "InatImportJob #{inat_import.id} started, user: #{user.id}"
     )
   end
@@ -128,8 +133,27 @@ class InatImportJob < ApplicationJob
     more_pages = import_batch(parser)
     log_unlicensed_summary
     enqueue_batch_transfer
-    enqueue_continuation(parser.last_import_id) if more_pages &&
-                                                   !inat_import.reload.canceled?
+    carry_on(parser, more_pages)
+  end
+
+  # Where the rest of the walk is picked up: the job queue for an
+  # import a person started, the next cycle for a project's automatic
+  # one.
+  def carry_on(parser, more_pages)
+    return record_walk_cursor(parser, more_pages) if @single_batch
+    return unless more_pages && !inat_import.reload.canceled?
+
+    enqueue_continuation(parser.last_import_id)
+  end
+
+  # 0 once the walk has covered the project's candidates, so the next
+  # sweep starts at the beginning and reaches what has been identified
+  # since -- an observation can be identified years after its upload.
+  def record_walk_cursor(parser, more_pages)
+    cursor = more_pages ? parser.last_import_id.to_i : 0
+    inat_import.update_column(:walk_cursor, cursor)
+    @walk_cursor = cursor
+    log_step("Walk cursor at #{cursor}")
   end
 
   # One TransferImagesJob per batch, not per job -- so images go out
@@ -200,25 +224,28 @@ class InatImportJob < ApplicationJob
 
   def import_parsed_page_of_observations(parsed_page)
     log_new_page(parsed_page)
-    unless @importables_set
-      updates = { importables: parsed_page["total_results"] }
-      unless inat_import.total_importables.to_i.positive?
-        updates[:total_importables] = parsed_page["total_results"]
-      end
-      inat_import.update(updates)
-      @importables_set = true
-    end
+    record_importables(parsed_page) unless @importables_set
     observation_importer.import_page(parsed_page)
     @obs_this_job += parsed_page["results"].size
-    log("Finished importing observations on parsed page")
+    log_step("Finished importing observations on parsed page")
+  end
+
+  def record_importables(parsed_page)
+    total = parsed_page["total_results"]
+    @candidates_this_job = total
+    updates = { importables: total }
+    updates[:total_importables] = total unless
+      inat_import.total_importables.to_i.positive?
+    inat_import.update(updates)
+    @importables_set = true
   end
 
   def log_new_page(parsed_page)
-    log("Got parsed page with iNat " \
+    log_step("Got parsed page with iNat " \
       "#{parsed_page["results"].first["id"]}-" \
       "#{parsed_page["results"].last["id"]}")
-    log("Results on this page: #{parsed_page["results"].size}")
-    log("Total results: #{parsed_page["total_results"]}")
+    log_step("Results on this page: #{parsed_page["results"].size}")
+    log_step("Total results: #{parsed_page["total_results"]}")
   end
 
   def observation_importer
@@ -261,12 +288,38 @@ class InatImportJob < ApplicationJob
   end
 
   def done
-    log("Updating inat_import state to Done")
+    log_step("Updating inat_import state to Done")
     inat_import.update(state: "Done", ended_at: Time.zone.now)
+    log(pass_summary) if automatic_pass?
     send_import_digest
   end
 
-  # Send one digest per interested user for the observations this import
+  # The candidate count is what this run saw, not the record's
+  # `importables`: a pass reuses one record and writes that column
+  # only when it imports a page, so a pass iNaturalist answers with
+  # nothing would report the previous pass's figure.
+  #
+  # A project's automatic pass runs every ten minutes whether or not
+  # iNaturalist holds anything new, so for that one the step lines give
+  # way to a single `pass_summary`. An import a person started keeps
+  # them: its progress is read while it runs.
+  def log_step(message)
+    return if automatic_pass?
+
+    log(message)
+  end
+
+  def automatic_pass? = @single_batch
+
+  def pass_summary
+    "Automatic pass: #{@obs_this_job.to_i} of " \
+      "#{@candidates_this_job.to_i} candidate(s), " \
+      "#{inat_import.imported_count.to_i} imported, " \
+      "#{inat_import.ignored_already_imported_count.to_i} already on MO, " \
+      "walk cursor #{@walk_cursor.to_i}"
+  end
+
+  # Send one digest per notified user for the observations this run
   # added, replacing the per-naming notifications suppressed during import
   # (#4757). Best-effort: a digest failure must not fail/retry the job (that
   # would resend digests), so swallow and log.

@@ -66,6 +66,11 @@
           },
           {
             "type": "command",
+            "command": "test -x .claude/hooks/block_function_definitions.sh && exec .claude/hooks/block_function_definitions.sh || exit 0",
+            "timeout": 10
+          },
+          {
+            "type": "command",
             "command": "test -x .claude/hooks/block_sass_compile_check.sh && exec .claude/hooks/block_sass_compile_check.sh || exit 0",
             "timeout": 10
           },

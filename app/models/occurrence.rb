@@ -30,6 +30,11 @@ class Occurrence < AbstractModel
 
   validates :field_slip_id, uniqueness: true, allow_nil: true
 
+  # A slip written onto an existing Occurrence leaves its Observations'
+  # occurrence_id unchanged, so their own citation callback does not run.
+  after_commit :link_inat_citations, on: :update,
+                                     if: :saved_change_to_field_slip_id?
+
   scope :observations, lambda { |obs|
     obs_ids = obs.is_a?(Array) ? obs.map(&:to_i) : [obs.to_i]
     joins(:observations).where(observations: { id: obs_ids }).distinct
@@ -48,12 +53,19 @@ class Occurrence < AbstractModel
   validate :primary_observation_must_belong_to_occurrence, on: :update
   validate :observation_count_within_limits, on: :update
 
-  # Recalculate shared consensus across all observations.
-  def recalculate_consensus!(user = nil)
+  # Recalculate shared consensus across all observations. Every change
+  # to an Occurrence's membership needs this: the Observations share
+  # their Namings, so each must show the consensus of all of them.
+  def recalculate_consensus!(user = nil, email: true)
+    # Callers often loaded the members before changing them, and the
+    # calculation reaches this association through the inverse. A query
+    # rather than a lazy load works when the Occurrence came from a
+    # strict-loading Observation.
+    association(:observations).target = observations.scope.to_a
     obs = observations.naming_includes.first
     return unless obs
 
-    Observation::NamingConsensus.new(obs).calc_consensus(user)
+    Observation::NamingConsensus.new(obs).calc_consensus(user, email:)
   end
 
   # Per-key merge of the member observations' notes, for display on the
@@ -173,11 +185,13 @@ class Occurrence < AbstractModel
     check_max_observations!(selected_obs)
 
     occurrences = selected_obs.filter_map(&:occurrence).uniq
-    if occurrences.any?
-      merge_into_manual(occurrences, primary_obs, selected_obs, user)
-    else
-      build_new(primary_obs, selected_obs, user)
-    end
+    occ = if occurrences.any?
+            merge_into_manual(occurrences, primary_obs, selected_obs, user)
+          else
+            build_new(primary_obs, selected_obs, user)
+          end
+    occ.recalculate_consensus!(user)
+    occ
   end
 
   # Reject if observations belong to more than one existing occurrence.
@@ -206,6 +220,7 @@ class Occurrence < AbstractModel
       keeper.recompute_has_specimen!
     end
     log_observation_added(merged_obs, user)
+    keeper.recalculate_consensus!(user)
     keeper
   end
 
@@ -264,6 +279,16 @@ class Occurrence < AbstractModel
   private_class_method :build_new
 
   private
+
+  def link_inat_citations
+    return unless field_slip_id
+
+    observations.where(reflected_at: nil).find_each do |obs|
+      next unless Inat::CitationLinker.cites?(obs.notes)
+
+      LinkInatCitationsJob.perform_later(obs.id)
+    end
+  end
 
   def primary_observation_must_belong_to_occurrence
     return if primary_observation_id.blank?

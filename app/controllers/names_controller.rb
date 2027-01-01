@@ -2,6 +2,8 @@
 
 # rubocop:disable-next Metrics/ClassLength
 class NamesController < ApplicationController
+  include Names::CompletionValues
+
   self.create_button_in_rubric = true
 
   class RankWarning < RuntimeError; end
@@ -214,7 +216,7 @@ class NamesController < ApplicationController
     # scope, but it's outlined in app/classes/query/modules/lookup_names.rb).
     # Could select @name from those results using the original name.id, then
     # select @first_child from the rest.
-    @first_child = @children_query.results(limit: 1).first
+    @first_child = @children_query.scope.first
 
     # Possible query: Synonyms of name? Incompatible with first query.
     # Maybe use to find approved_synonyms, deprecated_synonyms, misspellings.
@@ -297,7 +299,6 @@ class NamesController < ApplicationController
 
   def init_create_name_form
     @name = Name.new
-    @name.rank = "Species"
     @name_string = ""
   end
 
@@ -328,7 +329,7 @@ class NamesController < ApplicationController
   end
 
   def render_new_view(status: :ok, **render_opts)
-    render(phlex_new_form, status: status, **render_opts)
+    render(render_new_form, status: status, **render_opts)
   end
 
   def render_edit_view(status: :ok, **render_opts)
@@ -336,15 +337,19 @@ class NamesController < ApplicationController
              name: @name, user: @user,
              name_string: @name_string,
              misspelling: @misspelling,
-             correct_spelling: @correct_spelling
+             correct_spelling: @correct_spelling,
+             completion_conflicts: @completion_conflicts || []
            ),
            status: status, **render_opts)
   end
 
-  def phlex_new_form
+  def render_new_form
     Views::Controllers::Names::New.new(
       name: @name, user: @user,
-      name_string: @name_string, approved_rank: @approved_rank
+      name_string: @name_string, approved_rank: @approved_rank,
+      completion_conflicts: @completion_conflicts || [],
+      # A returned form shows everything the user entered.
+      details_expanded: action_name != "new"
     )
   end
 
@@ -383,10 +388,13 @@ class NamesController < ApplicationController
     @name = Name.new_name_from_parsed_name(@parse)
     @name.user ||= @user
     set_unparsed_attrs
+    return render_completion_choice if completion_choice_pending?
+
     unless @name.save_with_log(@user, :log_name_updated)
       raise(:runtime_unable_to_save_changes.t)
     end
 
+    email_webmaster_completion_overrides
     flash_notice(:runtime_create_name_success.t(
                    name: @name.real_search_name(@user)
                  ))
@@ -394,19 +402,19 @@ class NamesController < ApplicationController
     redirect_to_show_name
   end
 
-  def set_unparsed_attrs
-    set_locked_if_admin
-    set_icn_id_if_unlocked_or_admin
-    @name.citation = params[:name][:citation].to_s.strip_squeeze
-    @name.notes    = params[:name][:notes].to_s.strip
+  def set_unparsed_attrs(name = @name)
+    assign_locked_if_admin(name)
+    assign_icn_id_if_unlocked_or_admin(name)
+    name.citation = params[:name][:citation].to_s.strip_squeeze
+    name.notes    = params[:name][:notes].to_s.strip
   end
 
-  def set_locked_if_admin
-    @name.locked = params[:name][:locked].to_s == "1" if in_admin_mode?
+  def assign_locked_if_admin(name)
+    name.locked = params[:name][:locked].to_s == "1" if in_admin_mode?
   end
 
-  def set_icn_id_if_unlocked_or_admin
-    @name.icn_id = params[:name][:icn_id] if editable_in_session?
+  def assign_icn_id_if_unlocked_or_admin(name)
+    name.icn_id = params[:name][:icn_id] if editable_in_session?
   end
 
   # ------
@@ -452,7 +460,10 @@ class NamesController < ApplicationController
   end
 
   def change_existing_name
+    return render_edit_completion_choice if edit_completion_choice_pending?
+
     any_changes = perform_change_existing_name
+    email_webmaster_completion_overrides
     if status_changing?
       redirect_to_approve_or_deprecate
     else
@@ -481,6 +492,7 @@ class NamesController < ApplicationController
     spelling_changed = update_correct_spelling
     set_name_author_and_rank
     set_unparsed_attrs
+    apply_completion_fills
     any_changes = if @name.changed?
                     save_name_and_flash_success
                   else
@@ -559,14 +571,37 @@ class NamesController < ApplicationController
     text_name = parsed_text_name
     author = params[:name][:author]
     in_str = Name.clean_incoming_string("#{text_name} #{author}")
-    in_rank = params[:name][:rank]
+    in_rank = params[:name][:rank].presence
     parse = Name.parse_name(in_str,
                             rank: in_rank,
                             deprecated: @name&.deprecated || false,
                             force_rank: admin_rank_approved?(in_rank))
+    if rank_from_name?(in_rank)
+      return check_rank_from_name(parse, text_name.to_s)
+    end
     return parse if parse&.rank == in_rank
 
     raise_rank_mismatch_or_invalid(text_name, in_rank, in_str)
+  end
+
+  # Did user leave Rank blank on the Create form.
+  # (Edit form has no blank choice; edit must include a rank.)
+  def rank_from_name?(in_rank)
+    in_rank.nil? && @name.new_record?
+  end
+
+  def check_rank_from_name(parse, text_name)
+    return parse if parse && !epithet_read_as_author?(parse, text_name)
+
+    raise(:runtime_rank_not_determined.t(name: text_name))
+  end
+
+  # parser reads "Amanita Pantherina" as genus Amanita with author Pantherina
+  def epithet_read_as_author?(parse, text_name)
+    return false if parse.rank == "Group"
+    return false if Name.ranks_below_genus.include?(parse.rank)
+
+    Name.parse_name(text_name)&.author.present?
   end
 
   def admin_rank_approved?(in_rank)
@@ -645,22 +680,31 @@ class NamesController < ApplicationController
     ).deliver_later
   end
 
-  # `.count` (not `.length`) deliberately: this only needs the
-  # totals, not the actual rows, so it doesn't need `@name` fetched
-  # via `Name.merge_includes`'s `.namings`/`.observations` preload
-  # (unlike `merge_names` below) — a plain COUNT query per number.
   def email_name_change_content
     :email_name_change.l(
       user: @user.login,
       old_identifier: @name.icn_id,
-      new_identifier: params[:name][:icn_id],
+      new_identifier: edited_icn_id,
+      citation_link: Name.citation_url(edited_citation) || "none",
       old: @name.real_search_name(@user),
       new: @parse.real_search_name(@user),
+      # `.count`, not `.length`: a COUNT query, without loading the rows.
       observations: @name.observations.count,
       namings: @name.namings.count,
       show_url: "#{MO.http_domain}/names/#{@name.id}",
       edit_url: "#{MO.http_domain}/names/#{@name.id}/edit"
     )
+  end
+
+  # The identifier and citation this edit saves, including any filled by
+  # completion.
+  def edited_icn_id
+    @completion_fills&.dig(:icn_id) || params[:name][:icn_id]
+  end
+
+  def edited_citation
+    @completion_fills&.dig(:citation) ||
+      params[:name][:citation].to_s.strip_squeeze
   end
 
   # -------------

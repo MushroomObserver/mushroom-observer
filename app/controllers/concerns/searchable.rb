@@ -330,10 +330,12 @@ module Searchable
     # Convert spaces to underscores in notes field names.
     # "INat notes field\nOther Field" => ["INat_notes_field", "Other_Field"]
     def normalize_notes_fields
-      return if (val = @query_params[:has_notes_fields]).blank?
+      [:has_notes_fields, :lacks_notes_fields].each do |key|
+        next if (val = @query_params[key]).blank?
 
-      @query_params[:has_notes_fields] =
-        val.split("\n").map { |f| f.strip.tr(" ", "_") }.compact_blank
+        @query_params[key] =
+          val.split("\n").map { |f| f.strip.tr(" ", "_") }.compact_blank
+      end
     end
   end
 end

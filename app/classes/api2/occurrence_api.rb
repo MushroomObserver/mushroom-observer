@@ -105,6 +105,7 @@ class API2
       )
       obs_to_add.each { |obs| add_one_observation(occ, obs) }
       occ.recompute_has_specimen!
+      occ.recalculate_consensus!(@user)
     end
 
     def load_observations_to_add
@@ -131,9 +132,11 @@ class API2
         occ.reassign_thumbnails_from(obs)
         obs.update!(occurrence: nil)
         Occurrence.log_observation_removed(obs, occ, @user)
+        Observation::NamingConsensus.new(obs).calc_consensus(@user)
       end
       occ.reload
       occ.destroy_if_incomplete!
+      occ.recalculate_consensus!(@user) unless occ.destroyed?
     end
 
     def update_primary(occ)

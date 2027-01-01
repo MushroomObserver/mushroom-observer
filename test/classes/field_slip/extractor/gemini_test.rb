@@ -58,13 +58,53 @@ class FieldSlip::Extractor::GeminiTest < UnitTestCase
   end
 
   def test_missing_key_raises_a_named_error
+    was = ENV.delete("GEMINI_API_KEY")
     with_gemini_credentials(nil) do
       error = assert_raises(FieldSlip::Extractor::Gemini::MissingKey) do
         FieldSlip::Extractor::Gemini.new.extract(@image, context: @context)
       end
 
-      assert_match(/credentials\.gemini\.key/, error.message)
+      assert_match(/GEMINI_API_KEY/, error.message)
     end
+  ensure
+    ENV["GEMINI_API_KEY"] = was
+  end
+
+  def test_the_key_can_come_from_the_environment
+    stub_gemini(json_payload)
+    was = ENV.fetch("GEMINI_API_KEY", nil)
+    ENV["GEMINI_API_KEY"] = "env-key"
+    with_gemini_credentials(nil) do
+      FieldSlip::Extractor::Gemini.new.extract(@image, context: @context)
+    end
+
+    assert_equal("env-key", @request.headers["X-Goog-Api-Key"])
+  ensure
+    ENV["GEMINI_API_KEY"] = was
+  end
+
+  def test_a_revoked_key_raises_a_named_error
+    [401, 403].each do |status|
+      stub_gemini(json_payload, status: status)
+
+      error = assert_raises(FieldSlip::Extractor::Gemini::RejectedKey) do
+        extract
+      end
+      assert_match(/rejected the API key/, error.message)
+    end
+  end
+
+  def test_an_invalid_key_raises_a_named_error
+    body = { error: { details: [{ reason: "API_KEY_INVALID" }] } }
+    stub_request(:post, API).to_return(status: 400, body: body.to_json)
+
+    assert_raises(FieldSlip::Extractor::Gemini::RejectedKey) { extract }
+  end
+
+  def test_another_bad_request_is_left_as_it_was
+    stub_request(:post, API).to_return(status: 400, body: "{}")
+
+    assert_raises(RestClient::BadRequest) { extract }
   end
 
   def test_returns_fields_and_confidence

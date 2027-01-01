@@ -24,6 +24,7 @@ module Tab::Project
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
          Tab::Project::Locations,
+         Tab::Project::Analytics,
          Tab::Project::Admin],
         tabs.map(&:class)
       )
@@ -41,7 +42,8 @@ module Tab::Project
          Tab::Project::Observations,
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
-         Tab::Project::Locations],
+         Tab::Project::Locations,
+         Tab::Project::Analytics],
         tabs.map(&:class)
       )
     end
@@ -57,7 +59,8 @@ module Tab::Project
          Tab::Project::Observations,
          Tab::Project::SpeciesLists,
          Tab::Project::Names,
-         Tab::Project::Locations],
+         Tab::Project::Locations,
+         Tab::Project::Analytics],
         tabs.map(&:class)
       )
     end
@@ -108,25 +111,12 @@ module Tab::Project
       collection.each { |t| assert_kind_of(Tab::Base, t) }
     end
 
-    # AdminSubtabs: Details, Members, Aliases, Field Slips, plus
-    # External Sites for a site admin.
+    # AdminSubtabs: Details, Members, Aliases, Field Slips, External
+    # Sites. Anyone reading the strip is a project admin, and the last
+    # of those is theirs as of #5853.
     def test_admin_subtabs_order
       bolete = projects(:bolete_project)
       tabs = Tab::Project::AdminSubtabs.new(project: bolete).to_a
-
-      assert_equal(
-        [Tab::Project::AdminDetails,
-         Tab::Project::AdminMembers,
-         Tab::Project::AdminAliases,
-         Tab::Project::AdminFieldSlips],
-        tabs.map(&:class)
-      )
-    end
-
-    def test_admin_subtabs_for_a_site_admin
-      bolete = projects(:bolete_project)
-      tabs = Tab::Project::AdminSubtabs.new(project: bolete,
-                                            site_admin: true).to_a
 
       assert_equal(
         [Tab::Project::AdminDetails,
@@ -175,6 +165,26 @@ module Tab::Project
          Tab::Project::ObservationFieldSlips],
         tabs.map(&:class)
       )
+    end
+
+    # Slip Review is for the admins of a Project with field slips.
+    def test_observation_subtabs_slip_review_for_admins
+      bolete = projects(:bolete_project) # field_slip_prefix: "BLT"
+      tabs = lambda do |user|
+        Tab::Project::ObservationSubtabs.new(
+          project: bolete, query: nil, controller: stub_controller, user: user
+        ).to_a.map(&:class)
+      end
+
+      assert_equal(Tab::Project::ObservationSlipReview,
+                   tabs.call(users(:dick)).last)
+      assert_not_includes(tabs.call(users(:mary)),
+                          Tab::Project::ObservationSlipReview)
+      tab = Tab::Project::ObservationSlipReview.new(project: bolete)
+      assert_equal(:field_slip_review_tab.l, tab.title)
+      assert_equal(routes.project_field_slip_review_items_path(bolete.id),
+                   tab.path)
+      assert_equal("slip_review", tab.nav_key)
     end
 
     def test_observation_subtabs_without_field_slip_prefix

@@ -31,6 +31,14 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
     extractor
   end
 
+  def timing_out_extractor
+    extractor = Object.new
+    extractor.define_singleton_method(:extract) do |_image, **|
+      raise(RestClient::Exceptions::ReadTimeout.new)
+    end
+    extractor
+  end
+
   # `request` writes the pending row before the job runs, so the
   # review page has a status to show from the first moment.
   def test_request_marks_pending_and_enqueues
@@ -55,6 +63,8 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
     assert_equal("A. W. Wilson", extract.value_for("Collector"))
     assert_equal(FieldSlip::Extractor::PROMPT_VERSION,
                  extract.prompt_version)
+    assert_not(extract.reviewed?,
+               "a read adding a Collector is left for a person")
   end
 
   # A provider failure used to leave nothing behind but a log line;
@@ -74,6 +84,24 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
 
     assert(extract.failed?)
     assert_match(/no JSON today/, extract.error)
+  end
+
+  # A timeout tries again later, still pending; the last try records it.
+  def test_a_timeout_is_tried_again_before_it_fails
+    ExtractFieldSlipJob.request(image: @image, user: users(:rolf))
+
+    FieldSlip::Extractor.stub(:default, timing_out_extractor) do
+      assert_enqueued_with(job: ExtractFieldSlipJob) do
+        ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id)
+      end
+      assert(FieldSlipExtract.find_by(image_id: @image.id).pending?)
+
+      last_try = ExtractFieldSlipJob.new(@image.id, users(:rolf).id)
+      last_try.executions = ExtractFieldSlipJob::TIMEOUT_ATTEMPTS - 1
+      Rails.logger.stub(:error, nil) { last_try.perform_now }
+    end
+
+    assert(FieldSlipExtract.find_by(image_id: @image.id).failed?)
   end
 
   # A failed read retries into a fresh pending row and can complete.
@@ -131,6 +159,20 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
                     @obs)
   end
 
+  def test_a_code_only_read_needs_no_review
+    isolate_image_to_obs
+    @obs.update!(occurrence: nil)
+
+    FieldSlip::Extractor.stub(:default,
+                              fake_extractor(result_with_code("OPEN-0219"))) do
+      ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id)
+    end
+
+    extract = FieldSlipExtract.find_by(image_id: @image.id)
+    assert(extract.reviewed?, "a read matching its Observation is settled")
+    assert_nil(extract.reviewed_by)
+  end
+
   def test_a_read_code_never_touches_a_linked_observation
     isolate_image_to_obs
     @obs.update!(occurrence: nil)
@@ -160,6 +202,43 @@ class ExtractFieldSlipJobTest < ActiveJob::TestCase
       ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id)
     end
 
+    assert_nil(@obs.reload.occurrence)
+  end
+
+  # A photo scan names its Observation, so the read attaches there even
+  # when the photo is shared, and the scan's one QR code covers a read
+  # that found no code.
+  def test_a_scan_requested_read_attaches_to_the_scanned_observation
+    @obs.update!(occurrence: nil)
+
+    assert_enqueued_with(job: ExtractFieldSlipJob,
+                         args: [@image.id, users(:rolf).id, @obs.id,
+                                ["OPEN-0219"]]) do
+      ExtractFieldSlipJob.request(image: @image, user: users(:rolf),
+                                  observation: @obs, qr_codes: ["OPEN-0219"])
+    end
+    FieldSlip::Extractor.stub(:default, fake_extractor(result)) do
+      ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id, @obs.id,
+                                      ["OPEN-0219"])
+    end
+
+    assert_equal("OPEN-0219", @obs.reload.field_slip.code)
+  end
+
+  # The scanned Observation was deleted before the read ran: the read is
+  # kept, and its code does not go to the photo's other Observation.
+  def test_a_read_for_a_deleted_observation_attaches_nothing
+    isolate_image_to_obs
+    @obs.update!(occurrence: nil)
+    ExtractFieldSlipJob.request(image: @image, user: users(:rolf))
+
+    FieldSlip::Extractor.stub(:default,
+                              fake_extractor(result_with_code("OPEN-0219"))) do
+      ExtractFieldSlipJob.perform_now(@image.id, users(:rolf).id, -1,
+                                      ["OPEN-0219"])
+    end
+
+    assert(FieldSlipExtract.find_by(image_id: @image.id).complete?)
     assert_nil(@obs.reload.occurrence)
   end
 

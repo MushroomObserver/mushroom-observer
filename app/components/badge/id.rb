@@ -25,12 +25,9 @@
 #          Names::Index, Occurrences::Projects::Form)
 #   :sm -- sitting next to a large page-title heading
 #
-# `interactive:` (default true) is the copy-to-clipboard `<button>`
-# described above. Pass `false` for a plain, non-clickable `<span>` --
-# e.g. next to an object that isn't itself a link either (Matching
-# Observations' current-observation row). Pass `link:` (a URL) instead
-# for a badge that navigates -- e.g. the observation lightbox caption's
-# id badge, which opens the observation on click.
+# Pass `link:` (a URL) for a badge that navigates instead of copying --
+# e.g. the observation lightbox caption's id badge, which opens the
+# observation on click.
 #
 # `class:` has no default margin -- omit it when the badge needs no
 # spacing (e.g. a table/grid column), or pass `"mr-3"`/`"ml-2"`/etc.
@@ -43,17 +40,14 @@ class Components::Badge::ID < Components::Badge
   prop :value, _Nilable(_Union(String, Integer)), default: nil
   prop :size, _Union(*Components::Badge::SIZES)
   prop :title, _Nilable(String), default: nil
-  prop :interactive, _Boolean, default: true
   prop :link, _Nilable(String), default: nil
   prop :attributes, _Hash(Symbol, _Any?), :**
 
   def view_template
     if @link
       a(**badge_attributes, href: @link) { plain(display_value) }
-    elsif @interactive
-      render_interactive_badge
     else
-      span(**badge_attributes) { plain(display_value) }
+      render_interactive_badge
     end
   end
 

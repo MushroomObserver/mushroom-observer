@@ -206,6 +206,31 @@ class NamesControllerUpdateTest < FunctionalTestCase
     assert_equal(contribution, user.reload.contribution)
   end
 
+  def test_admin_email_shows_citation_link
+    name = names(:other_user_owns_naming_name)
+    url = "https://www.biodiversitylibrary.org/page/4335134"
+    params = {
+      id: name.id,
+      name: {
+        text_name: name.text_name.sub(/\S+/, "Big-change-to-force-email"),
+        author: "", rank: name.rank, deprecated: "false",
+        citation: "\"Syst. Mycol. 2: 25\":#{url} (1822)"
+      }
+    }
+    login(name.user.login)
+
+    perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob) do
+      put(:update, params: params)
+    end
+    mail = ActionMailer::Base.deliveries.find do |delivery|
+      delivery.subject.include?("Nontrivial Name Change")
+    end
+
+    assert_not_nil(mail, "The webmaster should get a name-change email")
+    assert_includes(mail.body.to_s, "citation link : #{url}",
+                    "The email should show the new citation's link")
+  end
+
   def test_edit_name_post_just_change_notes
     # has blank notes
     name = names(:conocybe_filaris)

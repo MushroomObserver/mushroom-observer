@@ -108,7 +108,8 @@ class Components::InlineCRUDLinks < Components::Base
       tab: :tab_sequence_edit,
       destroy_path: :path_sequence_with_back,
       destroy_class: :class_destroy_sequence,
-      can_edit: :can_edit_via_target?
+      can_edit: :can_edit_via_target?,
+      can_destroy: :can_destroy_via_target?
     },
     ::ExternalLink => {
       edit: :modal_link_edit,

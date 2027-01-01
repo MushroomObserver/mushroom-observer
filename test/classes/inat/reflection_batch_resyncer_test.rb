@@ -210,9 +210,10 @@ class Inat::ReflectionBatchResyncerTest < UnitTestCase
   end
 
   # A name that does not move raises nothing, however much else the
-  # sync brings in.
+  # sync brings in, so long as fields and location stay put.
   def test_an_unchanged_name_alerts_nobody
     reconciled(2.days.ago)
+    placed_as_fetched
     import_naming(names(:coprinus_comatus))
     told(subscribed_project, "Coprinus comatus")
 
@@ -221,7 +222,96 @@ class Inat::ReflectionBatchResyncerTest < UnitTestCase
     end
   end
 
+  DNA_FIELD = "DNA Barcode ITS"
+
+  # A data field filled in on iNaturalist is where DNA results land,
+  # and carries no identification the poll could report (#5878).
+  def test_a_field_filled_in_alerts_a_project_that_was_told
+    reconciled(2.days.ago)
+    placed_as_fetched
+    import_naming(names(:coprinus_comatus))
+    project = subscribed_project
+    told(project, "Coprinus comatus")
+
+    assert_difference("ProjectAlert.count", 1) do
+      collecting { run_batch(found: { @id => with_field("ACGT") }) }
+    end
+
+    alert = ProjectAlert.where(project: project, observation: @obs).
+            order(:id).last
+
+    assert_nil(alert.target)
+    assert_equal(ProjectAlert::OTHER_ACTIVITY, alert.kind)
+    assert_equal("Coprinus comatus", alert.target_name)
+    assert_equal(:email_project_alert_what_field_filled.l(field: DNA_FIELD),
+                 alert.activity_phrase)
+  end
+
+  # Hiding the location randomizes the point iNaturalist shows, so the
+  # row says it was hidden and nothing about a move.
+  def test_a_location_hidden_says_so_and_nothing_else
+    reconciled(2.days.ago)
+    placed_as_fetched
+    import_naming(names(:coprinus_comatus))
+    told(subscribed_project, "Coprinus comatus")
+    hidden = moved_to("Coprinus comatus").
+             merge(obscured: true, location: "36.1,-83.9",
+                   public_positional_accuracy: 28_000)
+
+    collecting { run_batch(found: { @id => hidden }) }
+
+    assert_equal([{ "kind" => ProjectAlert::Edits::HIDDEN }],
+                 ProjectAlert.where(observation: @obs).order(:id).last.edits)
+  end
+
+  # A name move and a field filled in by the same sync are one row.
+  def test_a_name_move_and_a_field_are_one_row
+    reconciled(2.days.ago)
+    placed_as_fetched
+    import_naming(names(:coprinus_comatus))
+    told(subscribed_project, "Coprinus comatus")
+    raw = moved_to("Peltigera").merge(ofvs: [dna_field("ACGT")])
+
+    assert_difference("ProjectAlert.count", 1) do
+      collecting { run_batch(found: { @id => raw }) }
+    end
+
+    alert = ProjectAlert.where(observation: @obs).order(:id).last
+
+    clauses = alert.activity_phrase.split("; ")
+
+    assert_equal("Naming", alert.target_type)
+    assert_equal(
+      :email_project_alert_what_changed_from.l(name: "Coprinus comatus"),
+      clauses.first
+    )
+    assert_equal(:email_project_alert_what_field_filled.l(field: DNA_FIELD),
+                 clauses.last)
+  end
+
+  # A placeholder's snapshot leaves the fields out, so there is nothing
+  # to compare them against.
+  def test_a_placeholder_reports_no_fields
+    reconciled(2.days.ago)
+    placed_as_fetched
+    @obs.update_column(:placeholder, true)
+    import_naming(names(:coprinus_comatus))
+    told(subscribed_project, "Coprinus comatus")
+
+    assert_no_difference("ProjectAlert.count") do
+      collecting { run_batch(found: { @id => with_field("ACGT") }) }
+    end
+  end
+
   private
+
+  def dna_field(value)
+    { field_id: 2330, name: DNA_FIELD, value: value }
+  end
+
+  def with_field(value)
+    moved_to("Coprinus comatus").merge(ofvs: [dna_field(value)])
+  end
 
   def run_batch(found:, failed: false)
     fetcher = FakeFetcher.new([found, failed])
@@ -237,6 +327,16 @@ class Inat::ReflectionBatchResyncerTest < UnitTestCase
     { field_id: Inat::Constants::MO_URL_OBSERVATION_FIELD_ID,
       name: "Mushroom Observer URL",
       value: "https://mushroomobserver.org/#{mo_id}" }
+  end
+
+  # The reflection where the fetched observation says it is, so the
+  # sync finds no move.
+  def placed_as_fetched
+    lat, lng = @raw[:location].split(",").map(&:to_f)
+    @obs.update_columns(inat_public_lat: lat, inat_public_lng: lng,
+                        inat_public_accuracy:
+                          @raw[:public_positional_accuracy].to_f,
+                        gps_hidden: false)
   end
 
   def collecting(&block)

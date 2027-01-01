@@ -151,8 +151,7 @@ class SequencesController < ApplicationController
     figure_out_where_to_go_back_to
     return unless make_sure_can_delete!(@sequence)
 
-    # Refetch fresh (non-strict_loading) for the destroy cascade.
-    Sequence.find(@sequence.id).destroy
+    destroy_sequence!
     flash_notice(:runtime_destroyed_id.t(type: :sequence, value: params[:id]))
 
     redirect_to(@observation.show_link_args)
@@ -188,6 +187,13 @@ class SequencesController < ApplicationController
     @back_object = @back == "show" ? @sequence : @sequence.observation
   end
 
+  # Refetch fresh (non-strict_loading) for the destroy cascade.
+  def destroy_sequence!
+    sequence = Sequence.find(@sequence.id)
+    sequence.current_user = @user
+    sequence.destroy
+  end
+
   # ---------- Create, Edit ----------------------------------------------------
 
   def make_sure_can_edit!(obj)
@@ -199,7 +205,7 @@ class SequencesController < ApplicationController
   end
 
   def make_sure_can_delete!(sequence)
-    return true if permission?(sequence)
+    return true if in_admin_mode? || sequence.can_destroy?(@user)
 
     flash_error(:permission_denied.t)
     show_flash_and_send_to_back_object

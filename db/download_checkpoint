@@ -5,7 +5,9 @@ set -euo pipefail
 # `/mushroom-observer` root directory as `checkpoint.gz`, verifies it is a
 # complete dump, then calls `db/strip_checkpoint` to import it into MySQL
 # as `mo_development` and strip passwords, login secrets and private gps
-# data via `db/clean.sql`.
+# data via `db/clean.sql`. Last, it dumps the cleaned database as
+# `clean-YYYYMMDD.gz`, dated by the snapshot, and deletes the raw
+# `checkpoint.gz`.
 # Requires the user calling the script to have an SSH account on `images`.
 
 backup_dir=/data/images/backup
@@ -49,3 +51,20 @@ fi
 
 # Strip the checkpoint
 ./db/strip_checkpoint
+
+# The raw dump holds what clean.sql strips, so only the cleaned one is
+# kept. The .part rename means a clean-*.gz file is always a whole dump.
+stamp=$(basename "$latest" .gz)
+clean_file="clean-${stamp#database-}.gz"
+# Without these the dump sets SQL_LOG_BIN and GTID_PURGED, and reads
+# tablespaces and (MySQL 9) masking policies, none of which the mo user
+# has the privileges for. Older mysqldump has no masking policy option.
+dump_opts=(--set-gtid-purged=OFF --no-tablespaces)
+if mysqldump --help 2>/dev/null | grep -q -- "--masking-policies"; then
+  dump_opts+=(--skip-masking-policies)
+fi
+mysqldump -u mo -pmo "${dump_opts[@]}" mo_development |
+  gzip > "$clean_file.part"
+mv "$clean_file.part" "$clean_file"
+rm checkpoint.gz
+echo "Wrote $clean_file and deleted the raw checkpoint.gz."

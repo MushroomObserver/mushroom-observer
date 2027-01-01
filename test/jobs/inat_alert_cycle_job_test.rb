@@ -6,8 +6,8 @@ require("test_helper")
 class InatAlertCycleJobTest < ActiveJob::TestCase
   include ActionMailer::TestHelper
 
-  # Its own queue, so the import half and the maintenance jobs cannot
-  # delay the urgent half (config/queue.yml).
+  # Its own queue, so the maintenance jobs cannot delay the urgent half
+  # (config/queue.yml).
   def test_enqueues_on_the_alerts_queue
     assert_enqueued_with(job: InatAlertCycleJob, queue: "alerts") do
       InatAlertCycleJob.perform_later
@@ -70,6 +70,46 @@ class InatAlertCycleJobTest < ActiveJob::TestCase
     assert_equal(["too many pages"], raised)
   end
 
+  # The import half runs in this cycle, ahead of the messages, so a row
+  # can say an observation is already on MO (#5831).
+  def test_the_import_pass_runs_before_the_messages
+    order = []
+    pass = fake_pass
+    scanner = fake_scanner({ users(:mary) => [project_alert] })
+
+    Inat::AlertScanner.stub(:new, scanner) do
+      Inat::ImportPass.stub(:run, -> { order << :imported and pass }) do
+        ProjectAlert.stub(:deliver_scanned, ->(*) { order << :delivered }) do
+          InatAlertCycleJob.perform_now
+        end
+      end
+    end
+
+    assert_equal([:imported, :delivered], order)
+  end
+
+  def test_an_import_warning_is_raised_as_a_job_alert
+    pass = fake_pass(warnings: ["no service token installed"])
+    raised = []
+    job = InatAlertCycleJob.new
+    job.define_singleton_method(:alert) { |message, **| raised << message }
+
+    Inat::AlertScanner.stub(:new, fake_scanner({})) do
+      Inat::ImportPass.stub(:run, pass) { job.perform_now }
+    end
+
+    assert_equal(["no service token installed"], raised)
+  end
+
+  def fake_pass(warnings: [], notes: [], started: 1, imported: 2)
+    fake = Object.new
+    fake.define_singleton_method(:warnings) { warnings }
+    fake.define_singleton_method(:notes) { notes }
+    fake.define_singleton_method(:started) { started }
+    fake.define_singleton_method(:imported) { imported }
+    fake
+  end
+
   # Saved lookups are what the alert poll, the candidate count and an
   # import all read, so a cycle sweeps every project MO acts on at
   # iNaturalist -- an importing project included, which has no alert to
@@ -108,7 +148,7 @@ class InatAlertCycleJobTest < ActiveJob::TestCase
   def acting_row(project, **args)
     ProjectExternalSite.create!(project: project,
                                 external_site: external_sites(:inaturalist),
-                                use_constraints: true, **args)
+                                **args)
   end
 
   # The rows InatTargetLookupJob would save, without asking iNat.

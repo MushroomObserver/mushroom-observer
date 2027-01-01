@@ -1,6 +1,8 @@
 import GeocodeController from "controllers/geocode_controller"
 import { Loader } from "@googlemaps/js-api-loader"
 import { MarkerClusterer, SuperClusterAlgorithm } from "@googlemaps/markerclusterer"
+import { isStubbed, FakeGeocoder, FakeElevationService }
+  from "controllers/google_maps_api_stub"
 
 // Connects to data-controller="map"
 // The connected element can be a map, or in the case of a form with a map UI,
@@ -134,9 +136,12 @@ export default class extends GeocodeController {
     this.googleMapsReady = loader
       .load()
       .then((google) => {
-        if (this.needElevationsValue == true)
-          this.elevationService = new google.maps.ElevationService()
-        this.geocoder = new google.maps.Geocoder()
+        if (this.needElevationsValue == true) {
+          this.elevationService = isStubbed()
+            ? new FakeElevationService() : new google.maps.ElevationService()
+        }
+        this.geocoder = isStubbed()
+          ? new FakeGeocoder() : new google.maps.Geocoder()
         // Everything except the obs form map: draw the map.
         if (!(this.map_type === "observation" && this.editable)) {
           this.drawMap()

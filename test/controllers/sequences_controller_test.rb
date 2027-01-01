@@ -975,4 +975,61 @@ class SequencesControllerTest < FunctionalTestCase
     assert_equal(sequence_count, Sequence.count)
     assert_redirected_to(sequence.observation.show_link_args)
   end
+
+  # An observer can remove a sequence another user put on their
+  # Observation (a contaminant, say), and the log names the observer.
+  def test_observation_owner_destroys_other_users_sequence
+    sequence = sequence_by_other_user
+    obs = sequence.observation
+    login(obs.user.login)
+
+    assert_difference("Sequence.count", -1) do
+      delete(:destroy, params: { id: sequence.id })
+    end
+    assert_redirected_to(obs.show_link_args)
+    assert_flash_success
+    tag, args, = obs.rss_log.reload.parse_log.first
+    assert_equal(:log_sequence_destroyed, tag)
+    assert_equal(obs.user.login, args[:user])
+  end
+
+  def test_observation_owner_cannot_edit_other_users_sequence
+    sequence = sequence_by_other_user
+    obs = sequence.observation
+    login(obs.user.login)
+
+    get(:edit, params: { id: sequence.id })
+    assert_redirected_to(obs.show_link_args)
+    assert_flash(:permission_denied)
+  end
+
+  def test_observation_owner_cannot_update_other_users_sequence
+    sequence = sequence_by_other_user
+    login(sequence.observation.user.login)
+
+    patch(:update, params: { id: sequence.id,
+                             sequence: { locus: "LSU",
+                                         bases: sequence.bases } })
+    assert_equal("ITS", sequence.reload.locus)
+    assert_flash(:permission_denied)
+  end
+
+  def test_third_party_cannot_destroy_sequence_on_others_observation
+    sequence = sequence_by_other_user
+    login("mary")
+
+    assert_no_difference("Sequence.count") do
+      delete(:destroy, params: { id: sequence.id })
+    end
+    assert_flash(:permission_denied)
+  end
+
+  private
+
+  # A sequence rolf added to dick's Observation.
+  def sequence_by_other_user
+    Sequence.create!(observation: observations(:locally_sequenced_obs),
+                     user: users(:rolf), locus: "ITS",
+                     bases: "ACGTTGCAACGTTGCA")
+  end
 end

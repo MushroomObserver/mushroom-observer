@@ -403,4 +403,26 @@ class API2::SequencesTest < UnitTestCase
     assert_api_pass(params)
     assert_nil(Sequence.safe_find(seq.id))
   end
+
+  # The Observation's owner may delete, but not update, a sequence
+  # another user added; a third party may do neither.
+  def test_observation_owner_deletes_other_users_sequence
+    obs = observations(:locally_sequenced_obs) # owned by dick
+    seq = Sequence.create!(observation: obs, user: rolf, locus: "ITS",
+                           bases: "ACGTTGCAACGTTGCA")
+
+    @api_key.update!(user: mary)
+    assert_api_fail(params_delete(id: seq.id))
+    assert_not_nil(Sequence.safe_find(seq.id))
+
+    @api_key.update!(user: dick)
+    assert_api_fail(params_patch(id: seq.id, set_locus: "LSU"))
+    assert_equal("ITS", seq.reload.locus)
+
+    assert_api_pass(params_delete(id: seq.id))
+    assert_nil(Sequence.safe_find(seq.id))
+    tag, args, = obs.rss_log.reload.parse_log.first
+    assert_equal(:log_sequence_destroyed, tag)
+    assert_equal("dick", args[:user])
+  end
 end

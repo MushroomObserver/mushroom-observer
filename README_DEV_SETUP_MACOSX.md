@@ -295,7 +295,7 @@ You will need to enter your account username for `images.mushroomobserver.org`, 
 
 This downloads the most recent nightly backup and installs it in MySQL as `mo_development` for user `mo`, stripped of passwords, login secrets, API keys, emails and private GPS data. You can skip ahead to `rails lang:update` below.
 
-**Without an images-server account:** there is no publicly downloadable snapshot. Either ask a core developer for a stripped dump — `db/strip_checkpoint` has a commented-out `mysqldump` line that writes one, and only that stripped file may be shared — or work against an empty database. The test suite builds everything it needs from `test/fixtures`, so a snapshot is a convenience for browsing live content, not a requirement.
+**Without an images-server account:** there is no publicly downloadable snapshot. Either ask a core developer for a stripped dump — the `clean-YYYYMMDD.gz` that `db/download_checkpoint` leaves, which is the only kind that may be shared — or work against an empty database. The test suite builds everything it needs from `test/fixtures`, so a snapshot is a convenience for browsing live content, not a requirement.
 
 Then:
 
@@ -322,7 +322,13 @@ which was fixed by running
 cp db/macos/database.yml config
 ```
 
-`db/download_checkpoint` leaves the downloaded `checkpoint.gz` in the `mushroom-observer` directory. Keep it — `db/strip_checkpoint` can re-import it without another download — but note it is the unstripped production dump, so do not pass it on to anyone.
+`db/download_checkpoint` deletes the downloaded `checkpoint.gz`, the unstripped production dump, once the import and cleaning succeed, and leaves the cleaned database in the `mushroom-observer` directory as `clean-YYYYMMDD.gz`, dated by the snapshot. To reload it later without another download:
+
+```sh
+gunzip -c clean-YYYYMMDD.gz | mysql -u mo -pmo mo_development
+```
+
+If the import or cleaning fails, `checkpoint.gz` is left in place, and `db/strip_checkpoint` re-imports it.
 
 ## Run the rest of the mo-dev script
 
@@ -417,6 +423,23 @@ Hopefully this is not necessary on a fresh clean system, but
 ```sh
   gem pristine --all
 ```
+
+## A Gemini API key for reading field slips
+
+Field slips are read using Google's Gemini. The automated tests do not
+need a key; reading a slip in your browser does. We recommend getting
+a personal key at https://aistudio.google.com/api-keys and set it in
+your shell, for example in `~/.zshrc`:
+
+```sh
+export GEMINI_API_KEY=your-key
+```
+
+Then restart the Rails server and its job worker so they see it.  Do
+not publish your key in any public way or Google will automatically
+disable it. This include the `config/credentials.yml.enc` since that
+file's master key is printed below in this README, so anything put in
+it is public.  Note that the free-tier key has daily limits.
 
 ## Prevent direct commits to the main branch
 

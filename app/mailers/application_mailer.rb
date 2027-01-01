@@ -54,6 +54,9 @@ class ApplicationMailer < ActionMailer::Base
   def mo_mail(title, headers = {})
     return unless (to = to_address(headers[:to]))
 
+    RedundantEmailMonitor.record(mailer: self.class.name,
+                                 recipient: headers[:to], subject: title,
+                                 about: headers[:view_params])
     content_style = calc_content_style(headers)
     mail_args = mo_mail_args(title, to, headers, content_style)
     deliver_phlex_mail(mail_args, headers, content_style, mailer_view_class)

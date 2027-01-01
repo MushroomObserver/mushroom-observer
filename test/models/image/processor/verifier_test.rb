@@ -267,6 +267,24 @@ class Image::Processor::VerifierTest < UnitTestCase
     end)
   end
 
+  # Twelve lines an image -- six uploads and six deletes -- made up
+  # most of job.log. The job's one summary line counts them instead.
+  def test_a_transfer_that_worked_logs_nothing
+    image = images(:turned_over_image)
+    seed_locally_complete(image)
+    seed_remote(1, image, %w[thumb 320 640 960 1280 orig])
+    seed_remote(2, image, %w[thumb 320 640])
+    messages = []
+
+    result = Image::Processor::Verifier.new { |msg| messages << msg }.
+             transfer(Image.where(id: image.id))
+
+    assert_includes(result[:completed], image.id)
+    assert_not_empty(result[:deleted],
+                     "the local copies should have been deleted")
+    assert_empty(messages)
+  end
+
   def test_transfer_takes_an_active_record_relation
     image = images(:turned_over_image)
     seed_locally_complete(image)

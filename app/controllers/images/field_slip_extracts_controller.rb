@@ -22,7 +22,9 @@ module Images
     # retry path when a read failed.
     def create
       ExtractFieldSlipJob.request(image: @image, user: @user)
-      redirect_to(edit_image_field_slip_extract_path(@image.id))
+      redirect_to(edit_image_field_slip_extract_path(
+                    @image.id, **status_context.list_params
+                  ))
     end
 
     # Three states: a completed extract renders the review form; a
@@ -35,6 +37,7 @@ module Images
       return render_status unless @extract&.complete?
       return unless extract_or_redirect!
 
+      review_context.claim!
       render_edit_view
     end
 
@@ -52,8 +55,10 @@ module Images
       # then identical.
       return rerender_for_name_approval(outcome) if outcome.needs_approval?
 
+      @extract.mark_reviewed!(@user)
+      FieldSlipClaim.release(observation_id: @observation.id, user: @user)
       flash_extract_saved(outcome)
-      redirect_to(permanent_observation_path(@observation.id))
+      redirect_after_save
     end
 
     private
@@ -67,9 +72,59 @@ module Images
                          **render_opts)
       render(Views::Controllers::Images::FieldSlipExtracts::Edit.new(
                extract: @extract, observation: @observation, user: @user,
-               name_feedback: name_feedback, given_name: given_name
+               name_feedback: name_feedback, given_name: given_name,
+               context: review_context
              ),
              status: status, **render_opts)
+    end
+
+    def review_context
+      @review_context ||= FieldSlip::ReviewContext.for(
+        user: @user, observation: @observation,
+        project_id: safe_integer(params[:review]),
+        page: safe_integer(params[:page])
+      )
+    end
+
+    # Before a read completes there is no extract to name the
+    # Observation, so the photo's one on the list stands in.
+    def status_context
+      @observation ||= listed_observation || @image.observations.first
+      return review_context if @observation
+
+      FieldSlip::ReviewContext.new(user: @user, observation: nil)
+    end
+
+    def listed_observation
+      project_id = safe_integer(params[:review])
+      listed = ProjectObservation.where(project_id:).select(:observation_id)
+      @image.observations.where(id: listed).first
+    end
+
+    def redirect_after_save
+      if params[:next].present? && review_context.from_list?
+        redirect_to_next_read
+      else
+        redirect_to(permanent_observation_path(@observation.id))
+      end
+    end
+
+    def redirect_to_next_read
+      project = review_context.project
+      read = Project::SlipReview.new(project).
+             claim_next_read(user: @user, except_image_id: @image.id)
+      return redirect_to(listed_read_path(read.image_id)) if read
+
+      flash_notice(:field_slip_review_none_left.t)
+      redirect_to(project_field_slip_review_items_path(
+                    project.id, page: review_context.page
+                  ))
+    end
+
+    # The review page of `image_id`, still on the Slip Review list.
+    def listed_read_path(image_id)
+      edit_image_field_slip_extract_path(image_id,
+                                         **review_context.list_params)
     end
 
     # No return value: a `before_action` halts the chain when it
@@ -101,7 +156,8 @@ module Images
     # is where the no-slip-detected flash on observation create links.
     def render_status
       render(Views::Controllers::Images::FieldSlipExtracts::Status.new(
-               image: @image, extract: @extract, user: @user
+               image: @image, extract: @extract, user: @user,
+               context: status_context
              ))
     end
 
@@ -145,24 +201,30 @@ module Images
 
     # The join decision at slip-attach time ran against the
     # observation's PRE-review data -- the create form's default date
-    # and leftover locality. The review applies the slip's real date
-    # and locality: exactly the fields the decision used, so
-    # re-evaluate in BOTH directions. An observation now satisfying
-    # the constraints joins the slip's project (and a slip that went
-    # spare re-claims it); one now violating them leaves, together
-    # with the slip -- the slip and its observations are in the
-    # project together or not at all (#4932 invariant 2).
+    # and leftover locality. The review applies the slip's date and
+    # locality, so an observation now satisfying the constraints joins
+    # the slip's project (and a slip that went spare re-claims it).
+    # One now violating them stays where it is, with its slip and
+    # occurrence: a violation means its location or date wants
+    # correcting, which the warning asks for.
     def reconcile_slip_project
       @observation.reload
       slip = @observation.field_slip
       project = slip&.event_project
       return unless project
 
-      if project.violates_constraints?(@observation)
-        leave_slip_project(slip, project)
-      else
-        rejoin_slip_project(slip, project)
-      end
+      kinds = project.violation_kinds_for(@observation)
+      return rejoin_slip_project(slip, project) if kinds.empty?
+
+      flash_warning(:field_slip_extract_violation.t(
+                      title: project.title, code: slip.code,
+                      problems: violation_labels(kinds)
+                    ))
+    end
+
+    def violation_labels(kinds)
+      kinds.map { |kind| :"form_observations_projects_kind_#{kind}".l }.
+        join("; ")
     end
 
     def rejoin_slip_project(slip, project)
@@ -175,44 +237,6 @@ module Images
                      ))
       end
       slip.update!(project: project) unless slip.project
-    end
-
-    # A violation with siblings in the occurrence is a data conflict
-    # only a person can resolve -- the slip is legitimately claimed by
-    # another observation there -- so the saved values stay, and this
-    # observation leaves the occurrence and the project. With no
-    # siblings the slip simply goes spare along with its observation
-    # (`Project#remove_observation` releases the slip; a never-joined
-    # observation just needs the slip stripped directly).
-    def leave_slip_project(slip, project)
-      occurrence = @observation.occurrence
-      if occurrence&.observations&.many?
-        detach_from_occurrence(occurrence)
-        key = :field_slip_extract_conflict
-      else
-        release_spare_slip(slip)
-        key = :field_slip_project_constraint_violation
-      end
-      project.remove_observation(@observation)
-      flash_warning(key.t(code: slip.code, title: project.title))
-    end
-
-    def release_spare_slip(slip)
-      slip.reload.update!(project: nil) if slip.reload.project
-    end
-
-    # Primary is handed to a sibling first: the occurrence's
-    # primary-must-belong validation would otherwise reject the update.
-    def detach_from_occurrence(occurrence)
-      if occurrence.primary_observation_id == @observation.id
-        sibling = occurrence.observations.where.not(id: @observation.id).
-                  first
-        occurrence.update!(primary_observation_id: sibling.id)
-      end
-      @observation.update!(occurrence: nil)
-      occurrence.reload
-      occurrence.recompute_has_specimen!
-      occurrence.recalculate_consensus!(@user)
     end
 
     def flash_extract_saved(outcome)
@@ -233,10 +257,17 @@ module Images
     end
 
     def apply_chosen_fields
-      FieldSlip::Extractor::Applier.new(
+      applier = FieldSlip::Extractor::Applier.new(
         observation: @observation, chosen: chosen_fields, user: @user,
         template: @extract.template, inat_code: params[:inat] == "1"
-      ).apply
+      ).keeping_location
+      applier.apply
+      return unless applier.unrecognized_place
+
+      flash_warning(:field_slip_extract_place_kept.t(
+                      place: applier.unrecognized_place,
+                      location: @observation.where
+                    ))
     end
 
     # A ticked code row attaches the slip -- the manual path for what

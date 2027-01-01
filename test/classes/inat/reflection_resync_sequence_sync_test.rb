@@ -8,6 +8,7 @@ class Inat::ReflectionResyncSequenceSyncTest < UnitTestCase
   ITS_LOCUS = "DNA Barcode ITS"
   ITS_BASES = "ACGTACGTACGTACGTACGTTGCA"
   LSU_BASES = "TTGCAACGTACGTACGTACGTACG"
+  INVALID_BASES = "#{ITS_BASES}!".freeze
 
   def setup
     @obs = observations(:imported_inat_obs)
@@ -98,11 +99,24 @@ class Inat::ReflectionResyncSequenceSyncTest < UnitTestCase
                  "removed on iNat is removed from the mirror")
   end
 
+  def test_sequence_replaced_by_placeholder_on_inat_is_deleted
+    @obs.sequences.create!(user: @obs.user, locus: ITS_LOCUS,
+                           bases: ITS_BASES)
+
+    outcome = sync(fields: [dna_field(value: "N/A")])
+
+    assert_equal(1, outcome.removed,
+                 "A placeholder on iNat should remove the MO sequence")
+    assert_empty(outcome.alerts, "A placeholder should not raise an alert")
+    assert_empty(@obs.sequences.reload,
+                 "The replaced sequence should be gone from MO")
+  end
+
   def test_invalid_update_is_rejected_with_alert
     seq = @obs.sequences.create!(user: @obs.user, locus: ITS_LOCUS,
                                  bases: LSU_BASES)
 
-    outcome = sync(fields: [dna_field(value: "!!!not-a-sequence-99!!!")])
+    outcome = sync(fields: [dna_field(value: INVALID_BASES)])
 
     assert_equal(0, outcome.updated)
     assert_equal(1, outcome.alerts.length)
@@ -112,7 +126,7 @@ class Inat::ReflectionResyncSequenceSyncTest < UnitTestCase
   end
 
   def test_invalid_inat_value_is_rejected_with_alert
-    outcome = sync(fields: [dna_field(value: "!!!not-a-sequence-99!!!")])
+    outcome = sync(fields: [dna_field(value: INVALID_BASES)])
 
     assert_equal(0, outcome.added)
     assert_equal(1, outcome.alerts.length)
@@ -124,7 +138,7 @@ class Inat::ReflectionResyncSequenceSyncTest < UnitTestCase
     resync = Inat::ReflectionResync.new
     raw = mock_raw("calostoma_lutescens")
     raw[:ofvs] += [dna_field(value: ITS_BASES),
-                   dna_field(value: "junk99!!!")]
+                   dna_field(value: INVALID_BASES)]
     by_id = { @obs.import_link.external_id.to_s => raw }
 
     result = resync.call(@obs, by_id, false)

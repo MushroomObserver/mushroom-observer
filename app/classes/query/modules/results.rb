@@ -18,8 +18,9 @@
 #  == Instance Methods:
 #
 #  num_results::        Number of results the query returns.
-#  results::            Array of all results, instantiated.
-#  result_ids::         Array of all results, just ids.
+#  results::            Array of all results, instantiated; limit: takes
+#                       only the first N.
+#  result_ids::         Array of all results, just ids; limit: as above.
 #  index::              Index of a given id or object in the results.
 #  paginate::           Array of subset of results, instantiated.
 #  paginate_ids::       Array of subset of results, just ids.
@@ -27,7 +28,7 @@
 #
 #  Add additional arguments to the three "global" Arrays immediately below:
 #
-#  RESULTS_ARGS::       Args passed to +select_values+ via +result_ids+.
+#  RESULTS_ARGS::       Args accepted by +result_ids+ (just limit:).
 #  INSTANTIATE_ARGS::   Args passed to +model.all+ via +instantiate_results+.
 #
 ##############################################################################
@@ -35,8 +36,7 @@
 module Query::Modules::Results
   attr_reader :need_letters
 
-  # Args accepted by +results+, +result_ids+, +num_results+.  (These are passed
-  # through into +select_values+.)
+  # Args accepted by +results+, +result_ids+, +num_results+.
   RESULTS_ARGS = [:limit].freeze
 
   # Long enough to cover paging through one set of search results, short
@@ -53,12 +53,21 @@ module Query::Modules::Results
     @num_results ||= result_ids&.size || 0
   end
 
-  # Array of all results, just ids.
+  # Array of all results, just ids, or the first `limit:` of them.
   def result_ids(args = {})
     initialize_query unless initialized?
     expect_args(:result_ids, args, RESULTS_ARGS)
-    # includes = args[:include] || []
+    return limited_result_ids(args[:limit]) if args[:limit]
+
     @result_ids ||= cached_result_ids
+  end
+
+  # Asks the database for only that many rows, unless every id is already
+  # in hand.
+  def limited_result_ids(limit)
+    return @result_ids.first(limit) if @result_ids
+
+    @scopes.limit(limit).ids
   end
 
   # Returns an array of ids for each letter that has a record present.

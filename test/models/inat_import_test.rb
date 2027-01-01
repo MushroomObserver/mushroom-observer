@@ -452,6 +452,31 @@ class InatImportTest < ActiveSupport::TestCase
     assert(import.reached_import_cap?)
   end
 
+  # A flat ceiling rather than a number a project sets for itself
+  # (#5853), read against what the project has taken in all-time.
+  def test_reached_import_cap_reads_the_flat_ceiling
+    cap = Inat::Constants::IMPORT_CAP
+    import = inat_imports(:rolf_inat_import)
+    import.update_columns(project_id: projects(:eol_project).id,
+                          imported_count: 0, total_imported_count: cap - 1)
+
+    assert_not(import.reached_import_cap?)
+
+    import.update_columns(total_imported_count: cap)
+
+    assert(import.reached_import_cap?)
+  end
+
+  # Someone importing their iNaturalist observations is not a project
+  # taking in other people's, so the ceiling does not apply.
+  def test_an_import_with_no_project_is_not_capped
+    import = inat_imports(:rolf_inat_import)
+    import.update_columns(project_id: nil, imported_count: 0,
+                          total_imported_count: Inat::Constants::IMPORT_CAP)
+
+    assert_not(import.reached_import_cap?)
+  end
+
   def test_reached_import_cap_false_when_nil
     import = inat_imports(:rolf_inat_import)
     import.update_columns(imported_count: nil)
@@ -584,5 +609,48 @@ class InatImportTest < ActiveSupport::TestCase
     assert_equal("somebody", event["login"])
     assert_nil(event["license_code"])
     assert_equal(2, event["count"])
+  end
+
+  # The environment decides for an import that was not told either way,
+  # and it decides for an unattended pass through the same predicate.
+  def test_whether_an_import_writes_its_link_back
+    import = inat_imports(:rolf_inat_import)
+
+    assert_predicate(import, :writeback_default?)
+    assert_equal(InatImport.writes_back_by_default?, import.writes_back?)
+
+    import.writeback_skip!
+
+    assert_not(import.writes_back?)
+
+    import.writeback_force!
+
+    assert(import.writes_back?)
+  end
+
+  # What the ten-minute cycle brings in has had nobody watching, so
+  # the record it runs through is told apart from an import a
+  # person started (#5853).
+  def test_the_cycle_record_is_the_automatic_one
+    by_hand = inat_imports(:rolf_inat_import)
+
+    assert_not(by_hand.automatic?)
+
+    cycle = InatImport.create!(user: users(:rolf),
+                               project_id: projects(:eol_project).id,
+                               import_others: true)
+
+    assert(cycle.automatic?)
+    assert_equal([cycle],
+                 InatImport.automatic_for(projects(:eol_project).id).to_a)
+  end
+
+  def test_the_default_follows_the_environment
+    assert(InatImport.writes_back_by_default?,
+           "the test environment stands in for production here")
+
+    Rails.env.stub(:development?, true) do
+      assert_not(InatImport.writes_back_by_default?)
+    end
   end
 end

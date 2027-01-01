@@ -52,6 +52,7 @@ module Views::Controllers::Projects
         render_dates_section
         render_upload_fields if @upload_params
         render_alert_subscriptions
+        render_add_automatically
         submit(submit_text, center: true)
       end
     end
@@ -68,6 +69,24 @@ module Views::Controllers::Projects
         checkbox_field("alert_subscription",
                        label: :project_alerts_subscribe.l,
                        checked: model.alerts?(@user))
+      end
+    end
+
+    # Whether MO adds the Observations matching this project without
+    # anyone starting it (#5853). MO's switch alone: each source
+    # carries its own where that source is configured, and
+    # iNaturalist's is in its panel on the External Sites tab.
+    # Offered once the project exists, like the subscription above: it is
+    # what the project matches that decides what arrives, and a new one
+    # matches nothing yet.
+    def render_add_automatically
+      return unless model&.persisted?
+
+      div(class: "mt-4") do
+        checkbox_field(:add_automatically,
+                       label: :project_review_add_automatically.l,
+                       help: :project_review_add_automatically_help.t,
+                       help_collapse: true)
       end
     end
 

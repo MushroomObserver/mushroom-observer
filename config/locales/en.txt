@@ -1477,10 +1477,12 @@
 
   # names/_form_name
   form_names_locked: Lock this name so users cannot change name, author or rank?
-  form_names_detailed_help: For detailed help see <a href="https://docs.google.com/document/d/1xOEIAGzb2NoGfeC1QMvVmwtWK-gYyZqKkt7yKv61WY0" target="_new">Names in Mushroom Observer</a>.
   form_names_text_name: Scientific Name
+  form_names_name_only_help: "Preferred: enter only [:form_names_text_name], then press [:create.ti]. (MO looks up [:authority.ti], [:citation.ti] and [:form_names_icn_id].)"
+  form_names_leave_blank_help: "Preferred: leave [:authority.ti], [:citation.ti] or [:form_names_icn_id] blank to have MO look it up when you press [:save_edits.ti]."
+  form_names_more_details: More details (optional)
+  form_names_rank_from_name: Determined from Scientific Name
   form_names_icn_id: Identifier
-  form_names_identifier_help: "Preferably include the <a href=\"https://www.indexfungorum.org/\">Index Fungorum</a> Registration Identifier or <a href=\"https://www.mycobank.org/\">MycoBank</a> #."
   form_names_misspelling: This name is misspelt.
   form_names_misspelling_it_should_be: It should be
   form_names_taxonomic_notes: Notes on Taxonomy
@@ -1494,10 +1496,13 @@
   form_names_uses: Uses
   form_names_notes: Notes
   form_names_refs: References
-  form_names_text_name_help: "Unformatted taxon name <i>without</i> author info or status info. E.g.: <br>&nbsp;&nbsp; Amanita muscaria var. flavivolvata <br>For a <b>group or clade</b>, select <b>[:rank.ti]</b> “[:rank_group.ti]” above, and add either “group” or “clade” at the end of <b>[:form_names_text_name]</b>. E.g.: <br>&nbsp;&nbsp; Amanita muscaria group <br>&nbsp;&nbsp; Morchella elata clade"
+  form_names_text_name_help: "Unformatted taxon name <i>without</i> author info or status info. E.g.: <br>&nbsp;&nbsp; Amanita muscaria var. flavivolvata <br>For a <b>group or clade</b>, select <b>[:rank.ti]</b> “[:rank_group.ti]” below, and add either “group” or “clade” at the end of <b>[:form_names_text_name]</b>. E.g.: <br>&nbsp;&nbsp; Amanita muscaria group <br>&nbsp;&nbsp; Morchella elata clade <br>For a new name, you can skip <b>[:rank.ti]</b>. But select it if the name is above genus and its ending does not show its rank."
   form_names_author_help: "Include the author using <a href=\"https://www.iapt-taxon.org/nomen/main.php?page=art46\" target=\"_new\">ICN</a> format. <b>[:authority.ti]</b> may also include “sensu” and/or -- for a name that is not a <a href=\"https://mushroomobserver.org/lookups/lookup_glossary_term/legitimate+name\">legitimate name</a> -- status information. E.g.: <br/>&nbsp;&nbsp; (Singer) Jenkins <br>&nbsp;&nbsp; sensu Ginns <br/>&nbsp;&nbsp; N. Siegel & C.F. Schwarz nom. prov."
   form_names_citation_help: "Citation for the <a href=\"https://mushroomobserver.org/lookups/lookup_glossary_term/protologue\">protologue</a> of this name. Include the name of the journal, volume, number, the page where the protologue begins, and year.<br/> Omit “in”, title of the article, author(s).<br>&nbsp;&nbsp; Good: Brittonia 48(4): 489 (1996)<br>&nbsp;&nbsp; Bad: Halling, R.E. 1996. Notes on Collybia. V. Gymnopus section Levipedes in tropical South America with comments on Collybia. Brittonia. 48(4):487-494 <br/>"
   form_names_citation_textilize_note: Citations can be formatted using the <a href="/info/textile_sandbox/new" target="_new">Textile markup system</a>.
+  form_names_index_fungorum_differs: Index Fungorum has different values for the fields below. MO prefers the IF values. Choose which to keep, then press [button] again.
+  form_names_index_fungorum_value: "IF (preferred): [value]"
+  form_names_entered_value: "As entered: [value]"
   form_names_misspelling_note: If this name is misspelt, please check the box and enter the correct spelling. *NOTE:* Please do not use this to deprecate correctly-spelled synonyms.
   form_names_classification_help: "List the higher taxa containing this [rank], one name per rank. Do not include genus or lower ranks. Example:<br/> Domain: _Eukarya_<br/> Kingdom: _Fungi_<br/> Phylum: _Basidiomycota_<br/> Class: _Agaricomycetes_<br/> Order: _Agaricales_<br/> Family: _Agaricaceae_<br/>"
   form_names_gen_desc_help: Describe the general appearance of this taxon. <br/>Please limit the [:form_names_gen_desc] to (or at least begin it with) a <b>short</b> field-guide type description. Please do not dump the protologue here.
@@ -2706,10 +2711,13 @@
   field_slip_extract_vote: Confidence for the proposed name
   field_slip_extract_id: ID written on the slip
   field_slip_extract_propose: Propose this as a name for the observation
+  field_slip_extract_name_already_proposed: "[name] already proposed for this observation"
   field_slip_extract_locality: Locality
   field_slip_extract_apply: Save this to the observation
   field_slip_extract_inat: is an iNat ID
-  field_slip_extract_currently: "Currently: [value]"
+  field_slip_extract_inat_suggested: "Read from [field], possibly an iNaturalist number. Check it against the slip, then tick the box to keep it."
+  field_slip_extract_currently_label: "Currently:"
+  field_slip_extract_no_proposed_names: No proposed names
   field_slip_extract_location_guess: "The slip reads [written]. This project already uses [suggestion], which is filled in below — check it before saving."
   field_slip_extract_name_proposed: "Proposed [name] as a name for this observation."
   field_slip_extract_name_needs_approval: The name needs confirming before it can be proposed. The other fields were saved.
@@ -2722,6 +2730,50 @@
   field_slip_extract_pending: Reading the field slip. This usually takes about 15 seconds; this page refreshes itself and will show the results when they are ready.
   field_slip_extract_retry: Try Again
   field_slip_extract_observation_link: Go to the observation
+  field_slip_extract_same_occurrence: "Same Occurrence:"
+  field_slip_review_tab: Slip Review
+  field_slip_review_title: "Slip Review for [title] Project"
+  field_slip_review_help: Field slip problems the automatic steps could not settle. Settle a row once it is handled, or once nothing needs doing.
+  field_slip_review_failed_reads: "Slip reads that failed ([count])"
+  field_slip_review_scan_problems: "Scans that could not attach their slip ([count])"
+  field_slip_review_citation_problems: "Cited iNat numbers left for review ([count])"
+  field_slip_review_unreviewed_reads: "Slip reads nobody has reviewed ([count])"
+  field_slip_review_none: Nothing to review.
+  field_slip_review_th_type: Type
+  field_slip_review_th_observation: Observation
+  field_slip_review_th_code: Slip or iNat number
+  field_slip_review_th_problem: Problem
+  field_slip_review_th_actions: Actions
+  field_slip_review_kind_failed_read: Failed read
+  field_slip_review_kind_scan: Scan
+  field_slip_review_kind_citation: Cited iNat number
+  field_slip_review_kind_unreviewed_read: Unreviewed read
+  field_slip_review_open_read: Review the read
+  field_slip_review_settle: Settled
+  field_slip_review_mark_reviewed: Mark reviewed
+  field_slip_review_th_claimed: Claimed
+  field_slip_review_claimed_by: "Claimed by [user] until [time]"
+  field_slip_review_claimed_flash: "[user] has claimed Observation [id] until [time]."
+  field_slip_review_release: Release
+  field_slip_review_back: Back to Slip Review
+  field_slip_review_save_and_next: Save and next
+  field_slip_review_none_left: No unclaimed reads are left to review.
+  field_slip_review_scan_in_use: The slip is in another Occurrence, and this Observation is not an iNat import copy.
+  field_slip_review_scan_occurrence_full: The slip's Occurrence is full.
+  field_slip_review_scan_closed_project: The slip's Project is closed to this Observation.
+  field_slip_review_scan_occurrence_conflict: This Observation is in a different Occurrence.
+  field_slip_review_scan_invalid: The code read is not a valid slip code.
+  field_slip_review_scan_already_in_an_occurrence: This Observation is already in a different Occurrence.
+  field_slip_review_scan_slip_has_no_occurrence: The slip is not on any Occurrence.
+  field_slip_review_citation_other_slip: The iNat import copy holds a different slip.
+  field_slip_review_citation_implausible: The number is the wrong length for an iNat number.
+  field_slip_review_citation_occurrence_full: Adding the iNat import copy would overfill the Occurrence.
+  field_slip_review_citation_not_a_fungus: The iNat record is not a fungus or slime mold.
+  field_slip_review_citation_no_taxon: The iNat record has no taxon.
+  field_slip_review_citation_no_date: The iNat record has no date.
+  field_slip_review_citation_seen_too_far_apart_in_time: The iNat record was seen more than 3 days from this Observation.
+  field_slip_review_citation_seen_too_far_away: The iNat record was seen more than 250 km from this Observation.
+  field_slip_review_citation_not_on_inat: No public iNat record has this number.
   field_slip_extract_attach_code: attach this field slip
   field_slip_extract_code_matches: matches the attached field slip
   field_slip_extract_none_yet: This photo has not been scanned for field slip data yet.
@@ -2745,7 +2797,8 @@
   field_slip_attach_reason_occurrence_conflict: this observation's matching observations already carry a different field slip
   observation_field_slip_in_use: 'Field slip [code] was detected in a photo, but it is already attached to "another observation":[url], so it was not attached automatically. Use Read Field Slip to review the photo — saving the review will link this observation to the same field slip.'
   field_slip_extract_project_joined: Added the observation to [title], whose constraints it now satisfies.
-  field_slip_extract_conflict: The saved values violate the constraints of [title], but field slip [code] already belongs to another observation there — a conflict only a person can sort out. The values were kept, and this observation was removed from the field slip and the project.
+  field_slip_extract_violation: This observation does not meet the constraints of [title] ([problems]). It keeps field slip [code]; correct its location or date to clear this warning.
+  field_slip_extract_place_kept: The slip's location "[place]" is not a location MO knows, so this observation keeps [location].
   field_slip_extract_add_alias: Add this abbreviation
   field_slip_extract_code_mismatch: "The slip in this photo reads [read], but the observation is attached to field slip [attached]. Check that this is the right photo before saving."
   field_slip_extract_unknown_alias: "No project abbreviation is defined for [name], so the location was left as written."
@@ -2809,6 +2862,27 @@
   add_dispatch_already_in: "Observation #[id] is already in [name]."
 
   # Project Aliases
+  project_analytics: Analytics
+  project_analytics_overview: Overview
+  project_analytics_observations: Distinct Observations
+  project_analytics_duplicates: Duplicate Observations
+  project_analytics_excluded: Excluded Observations
+  project_analytics_slips: Field Slips
+  project_analytics_location_data: Location Data
+  project_analytics_field_slip_data: Field Slip Data
+  project_analytics_field: Field
+  project_analytics_filled: Filled
+  project_analytics_empty: Empty
+  project_analytics_collector: Collector
+  project_analytics_specific_site: Specific site
+  project_analytics_gps: GPS
+  project_analytics_attached_records: Attached Records
+  project_analytics_images: Images
+  project_analytics_sequences: DNA Sequences
+  project_analytics_fungarium_records: Fungarium Records
+  project_analytics_with: With
+  project_analytics_without: Without
+  project_analytics_count: Count
   project_aliases_help: Short names members can use in place of a **user** or a **location** when filling in field slips.
   project_alias_created: Project Alias was successfully created.
   project_alias_destroyed: Project Alias was successfully deleted.
@@ -2824,32 +2898,53 @@
   project_sites_title: External Sites
   project_sites_tab: External Sites
   project_sites_holdings: "[linked] of this project's [observations] observations are linked to [site], [imported] of them imported by Mushroom Observer."
+  project_sites_imports_disabled: "Imports disabled since the count would exceed [cap] imports for this project"
   project_sites_imports_not_implemented: "[site] imports not yet implemented."
   project_sites_remote_project: iNat project
   project_sites_remote_project_help: An iNat project url, name, or id. Give its name, the number in its address, the address of its page, or the address of an observation search naming it. Mushroom Observer stores the id, and refuses a value naming more than one project.
   project_sites_clear_remote_project: Clear this project
   project_sites_candidates: "[count] observations on iNat match this project's saved settings and are not yet imported."
-  project_sites_unbounded: Too many observations to import. Give an iNat project, or follow this project's constraints.
-  project_sites_over_limit: "That is more than this project's import limit of [limit]."
+  project_sites_unbounded: Too many observations to import. Give an iNat project or add project constraints.
   project_sites_unresolved_names: "Target names iNat does not know, left out of the search: [targets]"
-  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search: [targets]"
+  project_sites_unresolved_locations: "Target locations iNat does not know, left out of the search:"
   project_sites_count_checked: "Count last confirmed with iNat [time]."
   project_sites_count_never_checked: Count not yet confirmed with iNat.
   project_sites_lookups_incomplete: "[looked_up] of [total] target Names and Locations looked up on iNat"
   project_sites_look_up_targets: Look up targets on iNat
   project_sites_looking_up_targets: Looking up target Names and Locations on iNat. This page updates as they are found.
-  project_sites_no_constraints: No project constraints. Add target names, locations, or dates to enable.
-  project_sites_use_constraints: Follow this project's constraints
-  project_sites_use_constraints_help: A project's constraints are its target names, its target locations, the area of its location, and its dates. Whichever of those the project sets are applied; a project that sets none constrains nothing.
-  project_sites_importing: Enable imports
-  project_sites_import_limit: Import limit
-  project_sites_import_limit_help: The most observations Mushroom Observer will ever import into this project.
+  project_site_over_import_cap: "Enabling imports would bring this project to [total] observations from iNaturalist, past the [cap] Mushroom Observer will import into one project. Narrow this project's constraints, or point it at a smaller iNaturalist project, first."
+  project_review_add_automatically: Automatically add matching MO observations
+  project_review_add_automatically_help: An MO observation matching this project joins it automatically as soon as it is posted. It arrives unreviewed.
   project_site_updated: External site settings saved.
   project_site_duplicate_site: This project already has settings for that site.
   project_site_needs_a_source: Give an iNaturalist project or use this project's constraints before turning importing on.
+  project_site_auto_needs_importing: Automatic importing needs a known count under the import limit.
   project_alert_incomplete: An alert must name the observation it is about.
   project_alerts_subscribe: Email project alerts to me
-  project_import_start: "iNat Update"
+  project_import_start: "iNat Import"
+  project_auto_import_on_title: Turn automatic importing on
+  project_auto_import_off_title: Turn automatic importing off
+  project_auto_import_turn_on: Turn automatic importing on
+  project_auto_import_turn_off: Turn automatic importing off
+  project_auto_import_counting: Asking iNaturalist how many are waiting...
+  project_auto_import_warning: Mushroom Observer will automatically import the iNaturalist observations matching this project every few minutes. They arrive unreviewed.
+  project_auto_import_arriving: "[count] observations come in on the first run."
+  project_auto_import_later_runs: "The other [count] follow on later runs, a few minutes apart."
+  project_auto_import_explanation: Each run asks how many are waiting first, and stops importing for this project if the number would carry it past the import limit.
+  project_auto_import_over_cap: "That would bring this project to [total] imported observations, past the limit of [cap]. Narrow what this project covers, or import by hand."
+  project_auto_import_turned_on: Automatic importing is on. The first import has started.
+  project_auto_import_turned_off: Automatic importing is off.
+  project_auto_import_stopping: The import stops after the observation it is on.
+  project_auto_import_off_explanation: Mushroom Observer stops importing the iNaturalist observations matching this project. What it has already imported stays.
+  project_auto_import_running: "An import is running now and has brought in [count] so far."
+  project_auto_import_off_and_stop: Turn it off and stop the import
+  project_auto_import_off_and_finish: Turn it off and let the import finish
+  project_auto_import_off_confirm: Turn off
+  project_auto_import_on_confirm: Turn on
+  project_auto_import_on_state: Automatic importing is on.
+  project_auto_import_on_state_running: "Automatic importing is on. An import is running now, [count] brought in so far."
+  project_auto_import_off_state: Automatic importing is off.
+  project_sites_no_inat_row: This project has no iNaturalist settings yet.
   project_site_inat_project_unknown: "'[project]' does not name an iNat project."
   project_site_inat_project_ambiguous: "'[project]' names more than one iNat project. Use its id or the address of its page instead."
 
@@ -2874,14 +2969,18 @@
   project_locations_not_targets: Locations not marked as targets
 
   # Project Updates Tab
-  project_updates_title: Update
-  project_updates_count: "[count] matching observations"
+  project_updates_title: Unreviewed
+  project_updates_count: "[count] observations to be reviewed"
   project_updates_excluded_count: "[count] excluded observations"
   project_updates_show_excluded: Show Excluded
   project_updates_add_all: Add All
+  project_updates_review_all: Mark All Reviewed
+  project_updates_reviewed: Reviewed
+  project_updates_confirm_review_all: Mark every observation on this list as looked at?
+  project_updates_reviewed_all: "[count] observations marked as looked at."
   project_updates_confirm_add_all: Add all matching observations to this project?
   project_updates_added_all: "Added [count] observations to this project."
-  project_updates_refresh_count: Refresh Count
+  project_updates_refresh_count: Count Imports
   project_updates_count_refreshing: Asking iNat for the count. The number updates when it answers.
   project_updates_inat_search: See them on iNaturalist
 
@@ -3049,6 +3148,9 @@
   inat_no_authorization: iNat import aborted; MO did not received authorization to access iNat user data
   inat_wrong_user: "[inat_logged_in_user] is logged into iNat. To import iNat observations of [inat_username] make sure that [inat_username] is logged into iNat on your device"
   inat_user_opted_out: "iNaturalist user [login] has opted out of having their data included on Mushroom Observer, so observations they posted are imported without images or notes, or skipped."
+
+  inat_no_importer_account: "There is no [login] account on MO, so an automatic iNat import has no account to act as"
+  inat_image_import_failed: "Failed to import image [id]: [error]"
 
   inat_leading_id: Leading ID as of
   inat_corrected_spelling: (corrected spelling)
@@ -3640,7 +3742,7 @@
   email_commercial_intro: "h2. *Commercial Inquiry*\n\n[user] ([email]) asked the [:app_title] website to forward the following commercial inquiry to you about your image [image]:"
   email_consensus_change_intro: "h2. *Consensus Change*\n\nConsensus has changed for observation #[id]:"
   email_add_herbarium_record_not_curator_intro: "h2. *Fungarium Record Added By Non-Curator*\n\nThe user, [login], added the fungarium record, [herbarium_label], to the fungarium, [herbarium_name], which you curate."
-  email_name_change: "User made nontrivial change to a name:\n\nuser : [user]\nold identifier : [old_identifier]\nnew identifier : [new_identifier]\nold name : [old]\nnew name : [new]\nobservations : [observations]\nnamings : [namings]\nshow name : [show_url]\nedit name : [edit_url]"
+  email_name_change: "User made nontrivial change to a name:\n\nuser : [user]\nold identifier : [old_identifier]\nnew identifier : [new_identifier]\ncitation link : [citation_link]\nold name : [old]\nnew name : [new]\nobservations : [observations]\nnamings : [namings]\nshow name : [show_url]\nedit name : [edit_url]"
   email_location_change: "User made nontrivial change to a location:\n\nuser : [user]\nold name : [old]\nnew name : [new]\nobservations : [observations]\nshow location : [show_url]\nedit location : [edit_url]"
   email_merger_icn_id_conflict: "User merged names; one icn_id discarded:\n\nname : [name]\nsurviving icn_id : [surviving_icn_id]\ndeleted icn_id : [deleted_icn_id]\nuser : [user]\nshow url : [show_url]\nedit url : [edit_url]"
   email_merge_objects: "User wants to merge two [types]:\n\nuser : [user]\nthis : [this]\ninto : [that]\nshow this : [show_this_url]\nedit this : [edit_this_url]\nshow that : [show_that_url]\nedit that : [edit_that_url]\nnotes : [notes]"
@@ -3655,12 +3757,19 @@
   email_project_alert_row_undated: "[name], date unknown, in [projects]:"
   email_project_alert_row_activity: "[name], observed [date], in [projects] - [what]:"
   email_project_alert_row_activity_undated: "[name], date unknown, in [projects] - [what]:"
+  email_project_alert_row_on_mo: "(already on Mushroom Observer)"
+  email_project_alert_row_importing: "(being imported into Mushroom Observer)"
   email_project_alert_what_changed_from: "changed from [name]"
   email_project_alert_what_comment: a comment was added
   email_project_alert_what_confirmed: the current name was confirmed
   email_project_alert_what_naming: "[name] was proposed"
   email_project_alert_what_provisional: "provisional name [name] was applied"
   email_project_alert_what_untracked: "[name] is not tracked by this project"
+  email_project_alert_what_field_filled: "[field] was filled in"
+  email_project_alert_what_field_changed: "[field] was changed"
+  email_project_alert_what_location_moved: the location was moved
+  email_project_alert_what_location_precise: the location was made more precise
+  email_project_alert_what_location_hidden: the location was hidden
   email_inat_import_digest_truncated: "This email shows the first [shown] of [count] matching [:observations]."
   email_name_merge_digest_intro: "h2. *Name Merge*\n\n[user] merged [old] into [new]."
   email_name_merge_digest_admin: An admin
@@ -3842,6 +3951,7 @@
   observation_term_has_public_lat_lng: Are the [:observation.ti]'s [:latitude.ti] and [:longitude.ti] fields filled in, and public?
   observation_term_has_field: Has a given notes template field filled in.
   observation_term_has_notes_fields: "[:observation_term_has_field]"
+  observation_term_lacks_notes_fields: Lacks all of the given notes template fields.
   observation_term_has_comments: "[:query_term_has_comments]"
   observation_term_is_collection_location: Mushroom was growing at the location. ("[:form_observations_is_collection_location]" is checked.)
 
@@ -4236,6 +4346,7 @@
   runtime_object_not_in_index: "Can't find [type] #[id] in the results of the current search or index."
   runtime_object_multiple_matches: Multiple [types] match "[match]".
   runtime_prefs_password_no_match: Password and confirmation did not match.
+  runtime_rank_not_determined: "MO can't determine the rank of '[name]'. Please check the spelling and capitalization, or select a [:rank.ti]. Put any author in the [:authority.ti] field."
   runtime_search_has_expired: Your query has expired, please try again.
   runtime_show_observation_success: Successfully changed vote.
   runtime_species_list_clear_success: Successfully removed all observations from list.
@@ -4622,6 +4733,15 @@
   query_has_notes: with notes
   query_has_occurrence: with occurrence
   query_has_notes_fields: with notes fields
+  query_lacks_notes_fields: without notes fields
+  query_occurrence_has_lat_lng: geolocation, public or hidden, on any duplicate
+  query_occurrence_has_specific_site: a specific site, on any duplicate
+  query_occurrence_has_slip_collector: collector read from a field slip, on any duplicate
+  query_occurrence_has_images: images, on any duplicate
+  query_occurrence_has_herbarium_records: fungarium records, on any duplicate
+  query_occurrence_has_sequences: sequences, on any duplicate
+  query_occurrence_has_notes_fields: notes fields, on any duplicate
+  query_occurrence_lacks_notes_fields: without notes fields, on every duplicate
   query_has_observations: with observations
   query_has_public_lat_lng: public geolocation
   query_has_sequences: with sequences

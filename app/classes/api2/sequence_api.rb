@@ -80,6 +80,18 @@ class API2
       # Sequence validators handle the rest, it's too complicated to repeat.
     end
 
+    # Wider than update: the Observation's owner may delete a sequence
+    # another user added (`Sequence#can_destroy?`), and the log names
+    # whoever deleted it.
+    def build_deleter
+      lambda do |seq|
+        raise(MustHaveEditPermission.new(seq)) unless seq.can_destroy?(user)
+
+        seq.current_user = user
+        seq.destroy!
+      end
+    end
+
     # Sequences on a reflection are source-owned (mirrored from iNat by
     # the resync), but anyone may sequence the specimen -- so the add
     # lands on the occurrence companion instead (#4214): the actor's

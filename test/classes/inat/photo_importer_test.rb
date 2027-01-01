@@ -142,6 +142,27 @@ class Inat::PhotoImporterTest < UnitTestCase
     key = APIKey.find_by(user: @user, notes: Inat::Constants::MO_API_KEY_NOTES)
     assert_not_nil(key)
     assert_equal(key.key, sent[:api_key])
+    assert_not_nil(key.verified,
+                   "API2 refuses an unverified key, so a recreated one " \
+                   "has to arrive verified")
+  end
+
+  # API2 names the key value when it refuses a key, which answers the
+  # API caller holding it. This message reaches job.log and #alerts, so
+  # the value comes out of it (#5845).
+  def test_a_refused_key_is_reported_without_its_value
+    error = API2::APIKeyNotVerified.new(
+      APIKey.find_by(user: @user, notes: Inat::Constants::MO_API_KEY_NOTES)
+    )
+
+    err = API2.stub(:execute, ->(_) { FakeAPI2Response.new([error], nil) }) do
+      assert_raises(RuntimeError) do
+        importer(owner: false).import(photo(license_code: "cc-by", id: 377))
+      end
+    end
+
+    assert_match(/has not been activated/, err.message)
+    assert_no_match(/key = /, err.message)
   end
 
   def test_import_raises_a_descriptive_error_on_api_failure

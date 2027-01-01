@@ -15,6 +15,7 @@ class Components::ApplicationForm < Superform::Rails::Form
                        :help_well, :help_placement, :prefs,
                        :inline, :wrap_class, :wrap_data, :label_appends,
                        :button, :button_data, :button_text, :button_href,
+                       :button_type,
                        :button_variant, :button_size, :button_target,
                        :button_rel, :button_title, :button_icon, :addon,
                        :addon_position,

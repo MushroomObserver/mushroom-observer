@@ -10,8 +10,17 @@ class Inat
     #   :datatype, :name, :value
     # @return [Boolean] true if field contains sequence data
     def self.sequence_field?(field)
-      field[:datatype] == "dna" ||
+      field[:datatype] == "dna" && nucleotides?(field[:value]) ||
         field[:name] =~ /DNA/ && field[:value] =~ /^[ACTG]{10,}/
+    end
+
+    # Does this look like a DNA sequence?
+    # True if it has at least 10 base letters in a row.
+    def self.nucleotides?(value)
+      value.to_s.sub(Sequence::DESCRIPTION, "").gsub(/[\d\s]/, "").
+        # Counts letters that mean 1 (A, C, G, T, U)
+        # or 2 bases (R, Y, S, W, K, M).
+        match?(/[ACGTURYSWKM]{10,}/i)
     end
 
     # Extract sequence data from iNat observation fields

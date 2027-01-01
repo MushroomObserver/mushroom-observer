@@ -60,6 +60,25 @@ class Naming::NotifyTest < UnitTestCase
     assert_not_includes(naming.notified_user_ids, mary.id)
   end
 
+  def test_notified_user_ids_drops_an_owner_ignoring_the_observation
+    watch_the_name
+    obs = observations(:coprinus_comatus_obs)
+    Interest.create!(target: obs, user: obs.user, state: false)
+    naming = Naming.suppress_notifications { propose_naming }
+
+    assert_not_includes(naming.notified_user_ids, obs.user_id,
+                        "Ignoring the observation silences the owner")
+  end
+
+  def test_notified_user_ids_includes_an_observation_watcher
+    watch_the_name
+    Interest.create!(target: observations(:coprinus_comatus_obs),
+                     user: dick, state: true)
+    naming = Naming.suppress_notifications { propose_naming }
+
+    assert_includes(naming.notified_user_ids, dick.id)
+  end
+
   def test_notified_user_ids_includes_synonym_tracker
     NameTracker.all.map(&:destroy)
     NameTracker.create!(user: katrina, name: names(:lactarius_alpinus))

@@ -23,6 +23,73 @@ module Projects
       assert_select("form.show-excluded-form[data-turbo='false']")
     end
 
+    # A member nobody has looked at, which is what arriving
+    # unattended leaves behind (#5853).
+    def unreviewed_member
+      @project.add_observation(@matching_obs, unreviewed: true)
+      @matching_obs
+    end
+
+    # One list, each row carrying the action its state calls for.
+    def test_the_page_lists_members_nobody_has_looked_at
+      obs = unreviewed_member
+      get(:index, params: { project_id: @project.id })
+
+      assert_select("#box_#{obs.id}")
+      assert_select("#update_footer_#{obs.id} button",
+                    text: :project_updates_reviewed.l)
+      assert_select("#update_footer_#{obs.id} button",
+                    { text: :add.ti, count: 0 })
+    end
+
+    # Marking one reviewed takes its box off the page, the way
+    # adding a candidate does.
+    def test_marking_one_reviewed_removes_its_box
+      obs = unreviewed_member
+      post(:review_observation,
+           params: { project_id: @project.id, id: obs.id },
+           format: :turbo_stream)
+
+      assert_response(:success)
+      assert_select("turbo-stream[action='remove']" \
+                    "[target='box_#{obs.id}']")
+      assert_not(ProjectObservation.find_by(
+        project: @project, observation: obs
+      ).unreviewed)
+    end
+
+    # The queue lists members and candidates alike, so clearing it
+    # settles both: candidates join already reviewed.
+    def test_marking_all_reviewed_clears_the_queue
+      unreviewed_member
+      candidate = Observation.create!(
+        name: names(:coprinus_comatus), user: users(:rolf),
+        location: locations(:burbank), when: Time.zone.now
+      )
+      assert_includes(Observation.project_new_candidates(@project),
+                      candidate)
+
+      post(:review_all, params: { project_id: @project.id })
+
+      assert_flash_success
+      assert_empty(Observation.project_review_queue(@project))
+      row = ProjectObservation.find_by(project: @project,
+                                       observation: candidate)
+      assert_not_nil(row, "The candidate should have joined")
+      assert_not(row.unreviewed, "What a coordinator settled is reviewed")
+    end
+
+    # Add All speaks for what is waiting to join, not for what
+    # the project already holds.
+    def test_add_all_leaves_members_alone
+      obs = unreviewed_member
+      post(:add_all, params: { project_id: @project.id })
+
+      assert(ProjectObservation.find_by(
+        project: @project, observation: obs
+      ).unreviewed, "Adding candidates settles nothing for a member")
+    end
+
     def test_index_with_pagination
       burbank = locations(:burbank)
       name = names(:coprinus_comatus)
@@ -203,92 +270,28 @@ module Projects
                     count: 0)
     end
 
-    # A site admin says a project may be imported from; its admins are
-    # then the people who start one (#5416). This page is where
-    # observations are added to the project, so it is where fetching
-    # more of them from elsewhere belongs.
-    def test_an_importing_project_offers_a_link_to_the_import
-      site = ProjectExternalSite.create!(
-        project: @project, external_site: external_sites(:inaturalist),
-        use_constraints: true, importing: true
-      )
+    # Add All puts the excluded ones back, so the excluded list
+    # offers it whether or not anything is waiting to be added.
+    def test_add_all_is_offered_on_the_excluded_list
+      @project.exclude_observation(@matching_obs)
 
-      get(:index, params: { project_id: @project.id })
+      get(:index, params: { project_id: @project.id, show_excluded: "1" })
 
-      assert_select("a[href=?]",
-                    new_inat_import_path(project_site: site.id))
+      assert_equal(0, Observation.project_new_candidates(@project).count)
+      assert_select("form[action^=?]",
+                    add_all_project_updates_path(project_id: @project.id))
     end
 
-    def test_a_site_not_importing_offers_no_link
-      site = ProjectExternalSite.create!(
-        project: @project, external_site: external_sites(:inaturalist),
-        use_constraints: true
-      )
+    # An empty excluded list has nothing to put back.
+    def test_add_all_is_not_offered_on_an_empty_excluded_list
+      get(:index, params: { project_id: @project.id, show_excluded: "1" })
 
-      get(:index, params: { project_id: @project.id })
-
-      assert_select("a[href=?]",
-                    new_inat_import_path(project_site: site.id), count: 0)
+      assert_select("form[action^=?]",
+                    add_all_project_updates_path(project_id: @project.id),
+                    count: 0)
     end
 
     # --- the iNat candidate count (#5729) ----------------------------
-
-    # The count a site admin reads on the External Sites tab, here
-    # beside the button a project admin starts the import with. Stored
-    # when iNat last answered, so the page asks iNat nothing.
-    def test_index_shows_the_inat_candidate_count
-      site = inat_import_site(remote_project_id: "303327")
-      site.record_candidate_count(238)
-
-      get(:index, params: { project_id: @project.id })
-
-      assert_response(:success)
-      assert_select("##{candidates_region} p",
-                    text: :project_sites_candidates.t(count: 238).
-                          as_displayed)
-      # Both sit outside the region the job replaces, so they stay
-      # put while the number changes.
-      assert_select("form[action=?]",
-                    refresh_count_project_updates_path(
-                      project_id: @project.id
-                    ))
-      assert_select("a[href=?]", Inat::ProjectSearch.new(site).url)
-      assert_not_requested(:get, inat_api_matcher("observations"))
-    end
-
-    # A stored number is only as good as its date, so the page says
-    # which, and says so when there is no date yet.
-    def test_index_dates_the_count_it_shows
-      site = inat_import_site(remote_project_id: "303327")
-
-      get(:index, params: { project_id: @project.id })
-
-      assert_select("##{candidates_region} p",
-                    text: :project_sites_count_never_checked.t.as_displayed)
-
-      site.record_candidate_count(238)
-      get(:index, params: { project_id: @project.id })
-
-      assert_select(
-        "##{candidates_region} p",
-        text: :project_sites_count_checked.
-              t(time: site.reload.candidate_count_checked_at.web_time).
-              as_displayed
-      )
-    end
-
-    # A search built from targets iNat has not answered for yet would
-    # show something narrower than the count means, so the link waits.
-    def test_index_links_no_search_until_the_targets_are_looked_up
-      inat_import_site(use_constraints: true)
-
-      get(:index, params: { project_id: @project.id })
-
-      assert_response(:success)
-      assert_select("#inat_target_lookup_progress")
-      assert_select("a[href^=?]", Inat::Constants::SITE, count: 0)
-      assert_not_requested(:get, inat_api_matcher("observations"))
-    end
 
     # A project MO may not import for has no count to show, and the
     # page asks iNat nothing.
@@ -311,8 +314,11 @@ module Projects
       end
 
       assert_response(:success)
-      assert_flash_success
-      assert_select("turbo-stream[action=update][target$=_flash]")
+      assert_no_flash
+      assert_select(
+        "turbo-stream[action=update][target=?]",
+        Views::Controllers::Projects::Candidates::STATUS_ID
+      )
       assert_not_requested(:get, inat_api_matcher("observations"))
     end
 
@@ -320,17 +326,18 @@ module Projects
     # button starts those too: a project admin has no other way to,
     # and without them the count job has nothing to ask iNat for.
     def test_refresh_count_looks_up_the_targets_it_is_waiting_on
-      inat_import_site(use_constraints: true)
+      inat_import_site
 
       assert_enqueued_with(job: InatTargetLookupJob, args: [@project]) do
         post(:refresh_count, params: { project_id: @project.id },
                              as: :turbo_stream)
       end
 
-      assert_flash_success
+      assert_response(:success)
     end
 
     def test_refresh_count_with_every_target_looked_up_asks_for_no_lookups
+      save_target_lookups
       inat_import_site(remote_project_id: "303327")
 
       assert_no_enqueued_jobs(only: InatTargetLookupJob) do
@@ -339,48 +346,62 @@ module Projects
       end
     end
 
-    # The lookup job ticks its progress on a separate stream, so the
-    # tab listens to both or the progress line sits still until the
-    # lookups finish.
-    def test_index_listens_for_lookup_progress_and_for_the_count
-      inat_import_site(use_constraints: true)
-
-      get(:index, params: { project_id: @project.id })
-
-      [InatTargetLookupJob, InatCandidateCountJob].each do |job|
-        assert_select(
-          "turbo-cable-stream-source[signed-stream-name=?]",
-          Turbo::StreamsChannel.signed_stream_name(job.stream(@project)),
-          { count: 1 },
-          "#{job} broadcasts to a stream the page does not listen to"
-        )
-      end
-    end
-
     def test_refresh_count_redirects_without_turbo
       inat_import_site(remote_project_id: "303327")
 
       post(:refresh_count, params: { project_id: @project.id })
 
+      assert_flash_success
       assert_redirected_to(
         project_updates_path(project_id: @project.id, show_excluded: false)
       )
     end
 
-    # Nothing to count, so nothing to refresh.
-    def test_refresh_count_without_an_inat_import_row
-      assert_no_enqueued_jobs(only: InatCandidateCountJob) do
+    # The External Sites panel offers the count before its form has
+    # been saved, so the button starts the row the count is stored on.
+    def test_refresh_count_without_an_inat_row_starts_one
+      assert_enqueued_jobs(1, only: InatCandidateCountJob) do
         post(:refresh_count, params: { project_id: @project.id },
                              as: :turbo_stream)
       end
 
+      assert_response(:success)
+      site = @project.project_external_sites.
+             find_by!(external_site: external_sites(:inaturalist))
+      assert_nil(site.remote_project_id)
+      assert_not(site.importing)
+    end
+
+    # No constraints and no iNat project: nothing to count.
+    def test_refresh_count_with_nothing_to_search
+      project = projects(:rolf_project)
+      assert_not(project.constraints?)
+
+      assert_no_enqueued_jobs(only: InatCandidateCountJob) do
+        post(:refresh_count, params: { project_id: project.id },
+                             as: :turbo_stream)
+      end
+
       assert_response(:not_found)
+      assert_empty(project.project_external_sites)
     end
 
     private
 
     def candidates_region
       Views::Controllers::Projects::Candidates::REGION_ID
+    end
+
+    # The count only reads as a count once every target has a saved
+    # lookup; without them the region shows lookup progress instead.
+    # The search follows the project's constraints always (#5853), so
+    # a project with targets needs these.
+    def save_target_lookups
+      (@project.target_names + @project.target_locations).each do |target|
+        InatTargetLookup.record(
+          target, 4242, version: Inat::TargetSearch.matching_version(target)
+        )
+      end
     end
 
     def inat_import_site(**args)

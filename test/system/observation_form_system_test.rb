@@ -21,14 +21,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_select("observation_when_3i", text: Time.zone.today.strftime("%e"))
     assert_selector("#observation_place_name_help",
                     text: "Albion, Mendocino Co., California", visible: :all)
-    # start typing the location...
-    # send_keys, not fill_in: Cuprite's fill_in ends with a synthetic blur,
-    # which makes the autocompleter discard its response.
     assert_field("observation_place_name", with: "")
-    find_by_id("observation_place_name").send_keys(locations.first.name[0, 1])
-    # wait for the autocompleter...
-    assert_selector(".auto_complete", wait: 6)
-    browser.keyboard.type(:down, :tab) # cursor to first match + select row
+    fill_in_autocompleter("observation_place_name", with: locations.first.name)
     assert_field("observation_place_name", with: locations.first.name)
 
     # Move to the next step, Identification
@@ -94,7 +88,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     reason_checkbox_label.click
     assert_no_selector("#naming_reasons_2_notes.#{EXPANDED}", wait: 4)
     # Wait for the collapse animation to complete and trigger clearInput
-    sleep(0.5)
+    wait_for_textarea_cleared("#naming_reasons_2_notes textarea")
 
     # Re-check the reason checkbox - should expand but be empty
     reason_checkbox_label.click
@@ -106,7 +100,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # Uncheck again before submitting (we want no reason 2 stored)
     reason_checkbox_label.click
     assert_no_selector("#naming_reasons_2_notes.#{EXPANDED}", wait: 4)
-    sleep(0.5)
+    wait_for_textarea_cleared("#naming_reasons_2_notes textarea")
 
     click_commit
 
@@ -323,7 +317,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     visit(new_observation_path)
     assert_selector("body.observations__new")
 
-    fill_in("observation_place_name", with: locations.first.name)
+    fill_in_autocompleter("observation_place_name", with: locations.first.name)
+    assert_field("observation_place_name", with: locations.first.name)
+
     naming = find_by_id("observation_naming_specimen")
     scroll_to(naming, align: :top)
     fill_in("observation_naming_name", with: "Elfin saddle")
@@ -399,7 +395,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("body.observations__new")
 
     nonexistent_where = "Chez Cohen, Clackamas Co., Oregon, USA"
-    fill_in("observation_place_name", with: nonexistent_where)
+    fill_in_autocompleter("observation_place_name", with: nonexistent_where,
+                                                    select_match: false)
 
     # place_name defaults to the user's last Location, with a hidden
     # observation_location_id pointing at it -- typing over the text
@@ -437,18 +434,18 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     visit(new_observation_path)
     assert_selector("body.observations__new")
     assert_selector("#observation_place_name", wait: 6)
-    sleep(0.5)
 
     typed = locations(:albion).name
-    fill_in("observation_place_name", with: typed)
+    fill_in_autocompleter("observation_place_name", with: typed,
+                                                    select_match: false)
+    page.driver.browser.keyboard.type(:tab)
 
     click_attach_file("geotagged.jpg")
-    sleep(1)
+    assert_button(:image_use_exif.l, wait: 6)
 
     assert_field("observation_place_name", with: typed)
     assert_geolocation_is_empty
     assert_date_is_now
-    assert_button(:image_use_exif.l)
   end
 
   def test_autofill_location_from_geotagged_image
@@ -470,31 +467,31 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     last_obs = Observation.recent_by_user(katrina).last
     assert_selector("#observation_place_name", wait: 6)
     assert_selector("#observation_location_id", visible: :all)
-    sleep(0.5)
     assert_field("observation_place_name", with: last_obs.where)
     assert_field("observation_location_id", with: last_obs.location_id,
                                             type: :hidden)
     assert_selector("[data-type='location']")
     # Add a geotagged image
     click_attach_file("geotagged.jpg")
-    sleep(0.5)
 
     # GPS should have been copied to the obs fields
     assert_image_gps_copied_to_obs(GEOTAGGED_EXIF)
     # Date should have been copied to the obs fields
     assert_image_date_copied_to_obs(GEOTAGGED_EXIF)
-    sleep(0.5)
     # we should have the new type of location_google autocompleter now
     assert_selector(
       "[data-type='location_google'][data-autocompleter='connected']",
       wait: 10
     )
-    # Wait for the autocompleter to receive Google's primer results,
-    # not just for the field to flip into location_google mode -- the
-    # Google geocode round-trip is a separate async step after the
-    # mode switch (see system_test_flakiness.md: incremental
-    # assertions, not one long wait on the end state).
-    wait_for_autocompleter_match
+    # Wait for the autocompleter to receive Google's primer results
+    # for THESE coordinates specifically, not just the field flipping
+    # into location_google mode or any match arriving -- a slow,
+    # still-in-flight request from an earlier test can otherwise
+    # resolve into this test's autocompleter and leave it holding a
+    # stale, unrelated match (see system_test_flakiness.md: assert on
+    # the specific state, not just that some end state was reached).
+    wait_for_autocompleter_request_params(lat: GEOTAGGED_EXIF[:lat],
+                                          lng: GEOTAGGED_EXIF[:lng])
     # Place name should now have been filled by Google, no MO locations match
     assert_field("observation_place_name", with: UNIVERSITY_PARK[:name],
                                            wait: 6)
@@ -511,7 +508,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert(university_park.contains?(GEOTAGGED_EXIF[:lat],
                                      GEOTAGGED_EXIF[:lng]))
     university_park.save!
-    sleep(0.5)
 
     # open_create_observation_form again with matching location available
     visit(new_observation_path)
@@ -530,7 +526,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("[data-type='location']")
     # Add a geotagged image
     click_attach_file("geotagged.jpg")
-    sleep(2)
 
     # we should have a location_containing autocompleter now
     assert_selector("[data-type='location_containing']", wait: 10)
@@ -606,7 +601,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     )
 
     # Fill in minimal required fields
-    fill_in("observation_place_name", with: "California, USA")
+    fill_in_autocompleter("observation_place_name", with: "California, USA",
+                                                    select_match: false)
+    page.driver.browser.keyboard.type(:tab)
     fill_in("observation_naming_name", with: "Agaricus")
 
     # Submit to create observation. click_commit's uploadAll locks the
@@ -706,12 +703,12 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
     # Add a second image that's geotagged.
     click_attach_file("geotagged_s_pasadena.jpg")
-    sleep(0.5)
     # Be sure we have two image wrappers. We have to wait for
     # the first one to be hidden before we can see the second one.
+    assert_selector(".carousel-item[data-image-status='upload']",
+                    visible: :all, count: 2, wait: 10)
     image_wrappers = all(".carousel-item[data-image-status='upload']",
                          visible: :all)
-    assert_equal(2, image_wrappers.length)
     # The new one is prepended, so second is "first"
     second_image_wrapper = image_wrappers[0]
 
@@ -733,36 +730,44 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # Try removing the geotagged image
     scroll_to(second_image_wrapper, align: :center)
     within(second_image_wrapper) { find(".remove_image_button").click }
-    sleep(1)
 
     # Be sure second image has been removed
     assert_no_selector(".carousel-item[data-image-status='upload']",
-                       text: "geotagged_s_pasadena.jpg", wait: 9)
+                       text: "geotagged_s_pasadena.jpg", wait: 3)
     # Be sure we have only one image wrapper now
     assert_selector(".carousel-item[data-image-status='upload']",
                     visible: :all, count: 1)
 
     # Add geotagged_s_pasadena.jpg again
     click_attach_file("geotagged_s_pasadena.jpg")
-    sleep(0.5)
 
     # Be sure we have two image wrappers
     second_image_wrapper = find(".carousel-item[data-image-status='upload']",
-                                text: SO_PASA_EXIF[:lat].to_s)
-    image_wrappers = all(".carousel-item[data-image-status='upload']",
-                         visible: :all)
-    assert_equal(2, image_wrappers.length)
+                                text: SO_PASA_EXIF[:lat].to_s, wait: 10)
+    assert_selector(".carousel-item[data-image-status='upload']",
+                    visible: :all, count: 2, wait: 10)
 
     within(second_image_wrapper) do
       assert_image_exif_available(SO_PASA_EXIF)
     end
 
-    # Set copyright holder and image notes on both
-    all('[id$="copyright_holder"]', visible: :all).each do |el|
-      el.set(katrina.legal_name)
-    end
-    all('[id$="notes"]', visible: :all).each do |el|
-      el.set("Notes for image")
+    # Set copyright holder and image notes on both -- each carousel
+    # item is hidden while inactive, so activate it first.
+    [first_image_wrapper, second_image_wrapper].each do |wrapper|
+      img_uuid = wrapper["data-image-uuid"]
+      find(".carousel-indicator[data-image-uuid='#{img_uuid}']",
+           visible: :all).trigger("click")
+      # Becoming visible (display:none clearing) isn't the same as the
+      # carousel JS finishing the active-slide swap -- typing before
+      # that settles can land partly on the still-active previous
+      # slide, dropping the new value's leading characters.
+      assert_selector(
+        ".carousel-item.active[data-image-uuid='#{img_uuid}']"
+      )
+      within(wrapper) do
+        find('[id$="copyright_holder"]').set(katrina.legal_name)
+        find('[id$="notes"]').set("Notes for image")
+      end
     end
 
     all(".carousel-indicator").last.click
@@ -793,22 +798,40 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # for postal format locations. Should not validate the country "Pasadena".
     location = find_by_id("observation_place_name")
     scroll_to(location, align: :center)
-    fill_in("observation_place_name", with: "USA, California, Pasadena")
+    fill_in_autocompleter("observation_place_name",
+                          with: "USA, California, Pasadena",
+                          select_match: false)
+    page.driver.browser.keyboard.type(:tab)
     assert_field("observation_place_name", with: "USA, California, Pasadena")
     uncheck("observation_is_collection_location", visible: :all)
 
     # Move to the next step, Identification
     naming = find_by_id("observation_naming_specimen")
     scroll_to(naming, align: :top)
+    # rubocop:disable-next MO/NoSleepInSystemTests -- removing this
+    # broke the test (Element is not focusable on the next field);
+    # root cause not identified, restored rather than left broken.
     sleep(1)
 
     specimen_section = find_by_id("observation_specimen_section", visible: :all)
     scroll_to(specimen_section, align: :center)
     assert_field("observation_specimen", visible: :all)
     check("observation_specimen")
+    # specimen_fields starts collapsed (new observation, specimen is
+    # false) -- checking the box expands it, reflowing everything
+    # below (including the Other Notes field further down).
+    assert_selector("#specimen_fields.#{EXPANDED}", wait: 4)
     assert_field("observation_collection_number_number")
     fill_in("observation_collection_number_number", with: "17-034a")
-    fill_in(other_notes_id, with: "Notes for observation", visible: :all)
+
+    # The Other Notes panel starts collapsed too (a new observation
+    # with a single notes part and no notes yet) -- open it before
+    # filling in its field.
+    unless page.has_selector?("#observation_notes_inner.#{EXPANDED}")
+      find("#observation_notes .panel-collapse-trigger").click
+      assert_selector("#observation_notes_inner.#{EXPANDED}", wait: 4)
+    end
+    fill_in(other_notes_id, with: "Notes for observation")
 
     # Move to the next step, Projects/Lists
     projects = find_by_id("observation_projects")
@@ -824,10 +847,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # submit_observation_form_with_errors
     click_commit
 
-    # rejected, but images uploaded
-    assert_selector("body.observations__new", wait: 12)
-    assert_images_uploaded(2)
+    # rejected, but images uploaded. Check the warning first -- it's
+    # the first thing only true post-submit.
     assert_has_location_warning(/Unknown country/)
+    assert_images_uploaded(2)
 
     # check form values after first changes
     assert_field("observation_when_1i", with: "2010")
@@ -848,7 +871,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_field(other_notes_id, with: "Notes for observation", visible: :all)
 
     # Submit observation form without errors
-    fill_in("observation_place_name", with: "Pasadena, California, USA")
+    fill_in_autocompleter("observation_place_name",
+                          with: "Pasadena, California, USA",
+                          select_match: false)
+    page.driver.browser.keyboard.type(:tab)
     assert_field("observation_place_name", with: "Pasadena, California, USA")
     # NOTE: EXIF extraction from "good" images works in browser but is
     # unreliablein system tests due to async image loading from test server.
@@ -872,7 +898,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       assert_image_exif_available(SO_PASA_EXIF)
     end
 
-    fill_in("observation_place_name", with: "south pas")
+    fill_in_autocompleter("observation_place_name", with: "south pas",
+                                                    select_match: false)
     # Click "New locality" button (text hidden on small viewports)
     within("#observation_location_autocompleter") do
       assert_selector(".create-button", visible: :all)
@@ -883,8 +910,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("[data-type='location_google']")
     find_by_id("observation_place_name").trigger("focus")
     assert_field("observation_place_name", with: SOUTH_PASADENA[:name])
-    sleep(1)
-    # debugger
     # Check the hidden fields returned by Google
     assert_hidden_location_fields_filled(SOUTH_PASADENA)
 
@@ -985,6 +1010,11 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     img_ids.each do |img_id|
       img_field = "observation_good_image_#{img_id}"
       find("#carousel_thumbnail_#{img_id}").click
+      # The click swaps which slide is active; without this, typing
+      # can start before Bootstrap's carousel JS finishes the swap and
+      # land partly on the still-active previous slide, dropping the
+      # new field value's leading characters.
+      assert_selector("#carousel_item_#{img_id}.active")
       fill_in("#{img_field}_when_1i", with: "2011")
       select("April", from: "#{img_field}_when_2i")
       select("15", from: "#{img_field}_when_3i")
@@ -994,12 +1024,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     obs_images = find_by_id("observation_images")
     scroll_to(obs_images, align: :top)
     check_radio("thumb_image_id_#{geo.id}")
-    sleep(1)
 
     # Move to the next step, Identification
     naming = find_by_id("observation_naming_specimen")
     scroll_to(naming, align: :top)
-    sleep(1)
 
     obs_notes = find_by_id("observation_notes")
     scroll_to(obs_notes, align: :top)
@@ -1056,25 +1084,25 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # This attribute controls whether makeMapClickable() is called
     assert_selector("#observation_form_map[data-editable='true']")
 
-    # Waits for `controller.map` to be defined, not just
-    # `data-map='connected'` (set before the loader resolves). 20s,
-    # not 10s -- waits on Google Maps API round-trip, which flaked at
-    # 10s under full-suite CPU/network contention.
-    Timeout.timeout(20) do
-      loop do
-        ready = evaluate_script(<<~JS)
-          (() => {
-            const f = document.getElementById('observation_form');
-            const c = window.Stimulus.getControllerForElementAndIdentifier(
-              f, 'map'
-            );
-            return !!(c && c.map);
-          })()
-        JS
-        break if ready
-
-        sleep(0.1)
-      end
+    # Wait for the map controller to finish drawing. The
+    # `data-map='connected'` attribute is set in `connect()` before
+    # the google.maps loader resolves, so wait for `controller.map`
+    # to be defined instead.
+    #
+    # 20s, not 10s: this waits on a network round-trip to Google's
+    # Maps JS API. Flaked with a 10s budget when running the full
+    # file, where preceding heavy tests leave the browser under
+    # enough contention that the API load didn't finish in time.
+    poll_until(wait: 20) do
+      evaluate_script(<<~JS)
+        (() => {
+          const f = document.getElementById('observation_form');
+          const c = window.Stimulus.getControllerForElementAndIdentifier(
+            f, 'map'
+          );
+          return !!(c && c.map);
+        })()
+      JS
     end
 
     # Trigger a Google Maps click event
@@ -1193,13 +1221,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # Autocompleter should be in location_containing mode (MO location exists)
     assert_selector("[data-type='location_containing']", wait: 10)
 
-    # Wait for dropdown to populate (server request)
-    sleep(2)
-
     # Verify the place name was auto-filled with University Park
-    place_field = find_by_id("observation_place_name")
-    assert_match(/University Park/, place_field.value,
-                 "Place name should be auto-filled with matching location")
+    assert_field("observation_place_name", with: university_park.name,
+                                           wait: 6)
 
     # Now manually enter Pasadena coordinates (different from Miami)
     # Use JavaScript to set values and trigger input events
@@ -1211,7 +1235,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       latField.dispatchEvent(new Event('input', { bubbles: true }));
       lngField.dispatchEvent(new Event('input', { bubbles: true }));
     JS
-    sleep(3)
+    wait_for_autocompleter_request_params(lat: 34.15, lng: -118.14)
 
     # Autocompleter should stay in location_containing mode with new coords
     assert_selector("[data-type='location_containing']", wait: 10)
@@ -1221,8 +1245,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_equal("-118.14", find_by_id("observation_lng").value)
 
     # The place name should update to Pasadena (auto-filled from server)
-    place_field = find_by_id("observation_place_name")
-    assert_match(/Pasadena/, place_field.value, wait: 5)
+    assert_field("observation_place_name", with: pasadena.name, wait: 5)
 
     university_park.destroy
     pasadena.destroy
@@ -1251,23 +1274,24 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
     # Wait for location_containing mode and server response
     assert_selector("[data-type='location_containing']", wait: 10)
-    sleep(2)
 
     # Verify place name was auto-filled
+    assert_field("observation_place_name", with: university_park.name,
+                                           wait: 6)
     place_field = find_by_id("observation_place_name")
-    assert_match(/University Park/, place_field.value,
-                 "Place name should be auto-filled with matching location")
 
-    # Now try to type a completely different location
+    # Now try to type a completely different location. Uses `set`,
+    # not a Ctrl+A/backspace key sequence, to clear the field --
+    # Ctrl+A's OS-level text-editing meaning isn't select-all on
+    # every platform (e.g. it's "move to line start" on macOS),
+    # which left stray characters behind here.
     # This tests that ignorePlaceInput gets reset when user types
     place_field.click
-    place_field.send_keys([:control, "a"], :backspace)
-    place_field.send_keys("Some Random Place")
-    sleep(2)
+    place_field.set("Some Random Place")
 
-    # Verify the text was actually typed (ignorePlaceInput was reset)
-    assert_match(/Some Random Place/, place_field.value,
-                 "Should be able to type after EXIF location was set")
+    # Verify the text was typed (ignorePlaceInput was reset)
+    assert_field("observation_place_name", with: "Some Random Place",
+                                           wait: 5)
 
     # The autocompleter should offer "New Locality" button since no match found
     # (This appears when the autocompleter is responsive to text input)
@@ -1299,12 +1323,10 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
     # Wait for location_containing mode
     assert_selector("[data-type='location_containing']", wait: 10)
-    sleep(2)
 
     # Verify place name was auto-filled
-    place_field = find_by_id("observation_place_name")
-    assert_match(/University Park/, place_field.value,
-                 "Place name should be auto-filled with matching location")
+    assert_field("observation_place_name", with: university_park.name,
+                                           wait: 6)
 
     # Clear the lat/lng fields to "unconstrain" the autocompleter
     # Use JavaScript to clear fields and dispatch input events
@@ -1316,7 +1338,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       latField.dispatchEvent(new Event('input', { bubbles: true }));
       lngField.dispatchEvent(new Event('input', { bubbles: true }));
     JS
-    sleep(3)
 
     # Autocompleter should swap back to regular location mode
     assert_selector("[data-type='location']", wait: 10)
@@ -1445,7 +1466,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # use in test_manual_lat_lng_overrides_exif_location above.
     assert_image_gps_copied_to_obs(GEOTAGGED_EXIF)
     assert_selector("[data-type='location_containing']", wait: 10)
-    sleep(2)
 
     lat_field = find_by_id("observation_lat")
     lng_field = find_by_id("observation_lng")
@@ -1454,14 +1474,12 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     lng_field.click
     lng_field.set("-118.14")
 
-    # Give the 1s debounce + async autocompleter fetch time to run.
-    sleep(2)
+    wait_for_autocompleter_request_params(lat: 34.15, lng: -118.14)
 
     assert_equal("observation_lng",
                  evaluate_script("document.activeElement.id"),
                  "Typing a coordinate should not move focus off the field")
-    place_field = find_by_id("observation_place_name")
-    assert_match(/Pasadena/, place_field.value, wait: 5)
+    assert_field("observation_place_name", with: pasadena.name, wait: 5)
 
     university_park.destroy
     pasadena.destroy
@@ -1493,10 +1511,12 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     JS
 
     assert_selector("[data-type='location_google']", wait: 10)
-    # Confirms the Google geocode round-trip actually completed and
-    # populated the dropdown, rather than the fetch simply not having
-    # resolved yet (which would make the focus assertion a false pass).
-    wait_for_autocompleter_match
+    # Confirms the Google geocode round-trip for these coordinates
+    # specifically completed and populated the dropdown, rather than
+    # either the fetch not having resolved yet (which would make the
+    # focus assertion a false pass) or a stale match from an earlier
+    # test's still-in-flight request.
+    wait_for_autocompleter_request_params(lat: 82.5, lng: -62.3)
 
     assert_not_equal("observation_place_name",
                      evaluate_script("document.activeElement.id"),
@@ -1556,6 +1576,12 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       latField.dispatchEvent(new Event('input', { bubbles: true }));
       lngField.dispatchEvent(new Event('input', { bubbles: true }));
     JS
+    # rubocop:disable-next MO/NoSleepInSystemTests -- the bug this
+    # regresses is a setTimeout debounce race (refreshPrimer bailing
+    # on a stale token): the first timer has to fire before the
+    # second input event below arrives, or the race doesn't
+    # reproduce. There's no DOM change that signals "a timer fired
+    # and bailed" -- this waits on elapsed time, not on state.
     sleep(1)
 
     execute_script(<<~JS)
@@ -1665,9 +1691,69 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     end
   end
 
-  ##############################################################################
-  #  Helper methods
-  #
+  # Editing an observation with coordinates: the Geolocation box
+  # must be checked, and the autocompleter must already offer
+  # localities containing that point -- previously the box was bound
+  # to a non-attribute, and the swap only fired from typing in the
+  # lat/lng inputs, forcing a clear/save/re-type round trip.
+  def test_edit_form_with_coordinates_is_ready_to_use
+    obs = observations(:unknown_with_lat_lng)
+    assert(obs.lat.present?, "fixture needs coordinates")
+    login!(obs.user)
+
+    visit("/observations/#{obs.id}/edit")
+    assert_selector("#observation_form")
+
+    assert_checked_field("observation_has_geolocation", visible: :all)
+    assert_selector("#observation_location_autocompleter" \
+                    "[data-type='location_containing']", wait: 6)
+  end
+
+  # Unchecking Geolocation has to release the locality autocompleter from
+  # "localities containing this point". Otherwise correcting a bad point
+  # offers only the localities containing the very point being replaced,
+  # and the coordinates have to be cleared by hand first.
+  def test_unchecking_geolocation_releases_the_locality_autocompleter
+    obs = observations(:unknown_with_lat_lng)
+    assert(obs.lat.present?, "fixture needs coordinates")
+    login!(obs.user)
+
+    visit("/observations/#{obs.id}/edit")
+    assert_selector("#observation_form")
+    assert_selector("#observation_location_autocompleter" \
+                    "[data-type='location_containing']", wait: 6)
+
+    uncheck("observation_has_geolocation", allow_label_click: true)
+
+    assert_selector("#observation_location_autocompleter" \
+                    "[data-type='location']", wait: 6)
+
+    check("observation_has_geolocation", allow_label_click: true)
+
+    assert_selector("#observation_location_autocompleter" \
+                    "[data-type='location_containing']", wait: 6)
+  end
+
+  # The Geolocation checkbox's label carries the coordinate-fields
+  # collapse trigger; the help-icon trigger used to render nested
+  # inside that same label, so a click on it bubbled into the label's
+  # trigger too and opened the coordinate fields along with the help
+  # text.
+  def test_geolocation_help_trigger_does_not_toggle_coordinate_fields
+    login!(users(:zero_user))
+
+    visit(new_observation_path)
+    assert_selector("body.observations__new")
+    assert_no_checked_field("observation_has_geolocation", visible: :all)
+    assert_no_selector("#observation_geolocation.#{EXPANDED}")
+
+    find("a.info-collapse-trigger" \
+         "[href='#observation_has_geolocation_help']").click
+
+    assert_selector("#observation_has_geolocation_help.#{EXPANDED}")
+    assert_no_selector("#observation_geolocation.#{EXPANDED}")
+    assert_no_checked_field("observation_has_geolocation", visible: :all)
+  end
 
   # This image only has a date.
   COPRINUS_COMATUS_EXIF = {
@@ -1735,6 +1821,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     day: 30
   }.freeze
 
+  private
+
   def assert_date_is_now
     local_now = Time.zone.now.in_time_zone
 
@@ -1757,76 +1845,39 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   end
   private :check_radio
 
-  # Editing an observation with coordinates: the Geolocation box
-  # must be checked, and the autocompleter must already offer
-  # localities containing that point -- previously the box was bound
-  # to a non-attribute, and the swap only fired from typing in the
-  # lat/lng inputs, forcing a clear/save/re-type round trip.
-  def test_edit_form_with_coordinates_is_ready_to_use
-    obs = observations(:unknown_with_lat_lng)
-    assert(obs.lat.present?, "fixture needs coordinates")
-    login!(obs.user)
-
-    visit("/observations/#{obs.id}/edit")
-    assert_selector("#observation_form")
-
-    assert_checked_field("observation_has_geolocation", visible: :all)
-    assert_selector("#observation_location_autocompleter" \
-                    "[data-type='location_containing']", wait: 6)
-  end
-
-  # Unchecking Geolocation has to release the locality autocompleter from
-  # "localities containing this point". Otherwise correcting a bad point
-  # offers only the localities containing the very point being replaced,
-  # and the coordinates have to be cleared by hand first.
-  def test_unchecking_geolocation_releases_the_locality_autocompleter
-    obs = observations(:unknown_with_lat_lng)
-    assert(obs.lat.present?, "fixture needs coordinates")
-    login!(obs.user)
-
-    visit("/observations/#{obs.id}/edit")
-    assert_selector("#observation_form")
-    assert_selector("#observation_location_autocompleter" \
-                    "[data-type='location_containing']", wait: 6)
-
-    uncheck("observation_has_geolocation", allow_label_click: true)
-
-    assert_selector("#observation_location_autocompleter" \
-                    "[data-type='location']", wait: 6)
-
-    check("observation_has_geolocation", allow_label_click: true)
-
-    assert_selector("#observation_location_autocompleter" \
-                    "[data-type='location_containing']", wait: 6)
-  end
-
-  # The Geolocation checkbox's label carries the coordinate-fields
-  # collapse trigger; the help-icon trigger used to render nested
-  # inside that same label, so a click on it bubbled into the label's
-  # trigger too and opened the coordinate fields along with the help
-  # text.
-  def test_geolocation_help_trigger_does_not_toggle_coordinate_fields
-    login!(users(:zero_user))
-
-    visit(new_observation_path)
-    assert_selector("body.observations__new")
-    assert_no_checked_field("observation_has_geolocation", visible: :all)
-    assert_no_selector("#observation_geolocation.#{EXPANDED}")
-
-    find("a.info-collapse-trigger" \
-         "[href='#observation_has_geolocation_help']").click
-
-    assert_selector("#observation_has_geolocation_help.#{EXPANDED}")
-    assert_no_selector("#observation_geolocation.#{EXPANDED}")
-    assert_no_checked_field("observation_has_geolocation", visible: :all)
-  end
-
   def assert_geolocation_is_empty
     assert_field("observation_lat", with: "", visible: :all)
     assert_field("observation_lng", with: "", visible: :all)
     assert_field("observation_alt", with: "", visible: :all)
   end
-  private :assert_geolocation_is_empty
+
+  # Shared retry loop for every wait_for_* helper below: re-checks
+  # the block every 0.1s until it returns true or `wait` seconds
+  # elapse. The loop body is the state check; the sleep only paces
+  # the re-checks, with nothing to assert on in between passes --
+  # the one sleep call in this file.
+  def poll_until(wait: 10)
+    Timeout.timeout(wait) do
+      loop do
+        break if yield
+
+        # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
+        # pacing; the block above is the state check on each pass.
+        sleep(0.1)
+      end
+    end
+  end
+
+  # A collapse's transitionend-triggered clearInput runs after the
+  # CSS animation finishes, not when the collapse class itself
+  # toggles -- poll the live DOM value instead of guessing a delay.
+  def wait_for_textarea_cleared(selector, wait: 2)
+    poll_until(wait: wait) do
+      evaluate_script(
+        "document.querySelector(#{selector.to_json})?.value"
+      ) == ""
+    end
+  end
 
   # Waits for both the map controller AND its autocompleter-location
   # outlet -- `data-map="connected"` alone isn't enough, since
@@ -1834,90 +1885,68 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   # event find `hasAutocompleterLocationOutlet` false and drop the
   # swap.
   def wait_for_map_outlet_ready
-    Timeout.timeout(10) do
-      loop do
-        ready = evaluate_script(<<~JS)
-          (() => {
-            const f = document.getElementById('observation_form');
-            const c = window.Stimulus.getControllerForElementAndIdentifier(
-              f, 'map'
-            );
-            return !!(c && c.hasAutocompleterLocationOutlet);
-          })()
-        JS
-        break if ready
-
-        sleep(0.1)
-      end
+    poll_until do
+      evaluate_script(<<~JS)
+        (() => {
+          const f = document.getElementById('observation_form');
+          const c = window.Stimulus.getControllerForElementAndIdentifier(
+            f, 'map'
+          );
+          return !!(c && c.hasAutocompleterLocationOutlet);
+        })()
+      JS
     end
   end
-  private :wait_for_map_outlet_ready
 
   # Waits for the map controller's Google Maps loader promise to
   # resolve (sets up `this.geocoder`), independently of whether the
   # map itself has been drawn.
   def wait_for_map_geocoder_ready
-    Timeout.timeout(10) do
-      loop do
-        ready = evaluate_script(<<~JS)
-          (() => {
-            const f = document.getElementById('observation_form');
-            const c = window.Stimulus.getControllerForElementAndIdentifier(
-              f, 'map'
-            );
-            return !!(c && c.geocoder);
-          })()
-        JS
-        break if ready
-
-        sleep(0.1)
-      end
+    poll_until do
+      evaluate_script(<<~JS)
+        (() => {
+          const f = document.getElementById('observation_form');
+          const c = window.Stimulus.getControllerForElementAndIdentifier(
+            f, 'map'
+          );
+          return !!(c && c.geocoder);
+        })()
+      JS
     end
   end
-  private :wait_for_map_geocoder_ready
 
   # Waits for the map controller to have drawn a rectangle (e.g. from
   # a has-id location's bounds, once the map is opened).
   def wait_for_map_rectangle
-    Timeout.timeout(10) do
-      loop do
-        ready = evaluate_script(<<~JS)
-          (() => {
-            const f = document.getElementById('observation_form');
-            const c = window.Stimulus.getControllerForElementAndIdentifier(
-              f, 'map'
-            );
-            return !!(c && c.rectangle);
-          })()
-        JS
-        break if ready
-
-        sleep(0.1)
-      end
+    poll_until(wait: 20) do
+      evaluate_script(<<~JS)
+        (() => {
+          const f = document.getElementById('observation_form');
+          const c = window.Stimulus.getControllerForElementAndIdentifier(
+            f, 'map'
+          );
+          return !!(c && c.rectangle);
+        })()
+      JS
     end
   end
-  private :wait_for_map_rectangle
 
   # Waits for the locality autocompleter to have populated at least
   # one match.
   def wait_for_autocompleter_match
-    Timeout.timeout(10) do
-      loop do
-        count = evaluate_script(<<~JS)
-          (() => {
-            const el = document.getElementById(
-              'observation_location_autocompleter'
-            );
-            const c = window.Stimulus.getControllerForElementAndIdentifier(
-              el, 'autocompleter--location'
-            );
-            return (c?.matches || []).length;
-          })()
-        JS
-        break if count.positive?
-
-        sleep(0.2)
-      end
+    poll_until do
+      count = evaluate_script(<<~JS)
+        (() => {
+          const el = document.getElementById(
+            'observation_location_autocompleter'
+          );
+          const c = window.Stimulus.getControllerForElementAndIdentifier(
+            el, 'autocompleter--location'
+          );
+          return (c?.matches || []).length;
+        })()
+      JS
+      count.positive?
     end
   end
   private :wait_for_autocompleter_match
@@ -1928,27 +1957,22 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   # swap instead of the settled one. Poll the controller's state
   # instead of the DOM attribute.
   def wait_for_autocompleter_request_params(lat:, lng:)
-    Timeout.timeout(10) do
-      loop do
-        ready = evaluate_script(<<~JS)
-          (() => {
-            const el = document.getElementById(
-              'observation_location_autocompleter'
-            );
-            const c = window.Stimulus.getControllerForElementAndIdentifier(
-              el, 'autocompleter--location'
-            );
-            const p = c?.request_params;
-            return !!(p && p.lat === #{lat} && p.lng === #{lng});
-          })()
-        JS
-        break if ready
-
-        sleep(0.1)
-      end
+    poll_until do
+      evaluate_script(<<~JS)
+        (() => {
+          const el = document.getElementById(
+            'observation_location_autocompleter'
+          );
+          const c = window.Stimulus.getControllerForElementAndIdentifier(
+            el, 'autocompleter--location'
+          );
+          const p = c?.request_params;
+          return !!(p && p.lat.toFixed(4) === (#{lat}).toFixed(4) &&
+            p.lng.toFixed(4) === (#{lng}).toFixed(4));
+        })()
+      JS
     end
   end
-  private :wait_for_autocompleter_request_params
 
   # EXIFGeocodeJob's broadcast is lost if sent before the page's
   # Action Cable subscription connects, so this re-runs the job
@@ -1957,37 +1981,28 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   # satisfied by a different image's broadcast.
   def wait_for_exif_geocode_broadcast(image, lat:, read_only: false,
                                       date_differs: false, visible: true)
-    Timeout.timeout(10) do
-      loop do
-        EXIFGeocodeJob.perform_now(image.id, read_only: read_only,
-                                             date_differs: date_differs)
-        break if page.has_selector?(".exif_lat", text: lat.to_s, wait: 0.3,
-                                                 visible: visible)
-
-        sleep(0.2)
-      end
+    poll_until do
+      EXIFGeocodeJob.perform_now(image.id, read_only: read_only,
+                                           date_differs: date_differs)
+      page.has_selector?(".exif_lat", text: lat.to_s, wait: 0.3,
+                                      visible: visible)
     end
   end
-  private :wait_for_exif_geocode_broadcast
 
   # Polls client-side state directly instead of assert_selector, per
   # system_test_state_polling.md -- positive class-presence counts
   # only, no `:not()`.
   def wait_for_upload_checkmarks(count:, wait: 15)
     shown = 0
-    Timeout.timeout(wait) do
-      loop do
-        total = evaluate_script(
-          'document.querySelectorAll(".upload-status-check").length'
-        )
-        hidden = evaluate_script(
-          'document.querySelectorAll(".upload-status-check.d-none").length'
-        )
-        shown = total - hidden
-        break if shown >= count
-
-        sleep(0.25)
-      end
+    poll_until(wait: wait) do
+      total = evaluate_script(
+        'document.querySelectorAll(".upload-status-check").length'
+      )
+      hidden = evaluate_script(
+        'document.querySelectorAll(".upload-status-check.d-none").length'
+      )
+      shown = total - hidden
+      shown >= count
     end
   rescue Timeout::Error
     flunk("Timed out waiting for #{count} upload checkmarks " \
@@ -2022,7 +2037,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
         visible: :all
       )
       thumbnail.trigger("click")
-      sleep(1) # Wait for carousel to transition
     end
 
     # For "good" images, the server has already extracted EXIF and passed it
@@ -2193,7 +2207,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     #   href: /#{Rails.application.routes.url_helpers.image_path(new_img.id)}/
     # )
   end
-  private :assert_show_observation_page_has_important_info
 
   # The per-upload "Uploaded image" flash was dropped in #5238 (it lost
   # writes once uploads ran concurrently), so confirm the images survived
@@ -2203,6 +2216,14 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   def assert_images_uploaded(count)
     raise(ArgumentError.new("count must be >= 1")) if count < 1
 
+    # Checked before the combined hidden-field value, so a missing
+    # image is reported here, as "the carousel items did not
+    # appear," rather than only surfacing as "the combined count did
+    # not arrive." These images are restored together on reload, not
+    # one at a time, so there's no intermediate per-image state to
+    # step through here.
+    assert_selector(".carousel-item[data-image-status='good']",
+                    visible: :all, count: count, wait: 8)
     pattern = /\A\d+(?: \d+){#{count - 1}}\z/
     assert_field("observation[good_image_ids]", type: :hidden,
                                                 with: pattern, wait: 8)

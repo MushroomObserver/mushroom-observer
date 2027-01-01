@@ -17,6 +17,9 @@ class Inat::ImportDigestTest < UnitTestCase
     NameTracker.all.map(&:destroy)
     Interest.where(target_type: %w[Name Observation]).destroy_all
     @import = inat_imports(:rolf_inat_import)
+    # The digest covers the namings of one run, so the import needs a
+    # start time the namings below fall after.
+    @import.update!(started_at: 1.minute.ago)
     @name = names(:agaricus_campestris)
     @obs = observations(:coprinus_comatus_obs)
     @obs.update_columns(inat_import_id: @import.id, user_id: mary.id)
@@ -46,6 +49,36 @@ class Inat::ImportDigestTest < UnitTestCase
   end
 
   def test_no_digest_when_no_one_is_interested
+    assert_no_enqueued_jobs do
+      Inat::ImportDigest.deliver_for(@import)
+    end
+  end
+
+  # A project's automatic import reuses one record for every pass, so
+  # a digest covering the record's whole history would re-mail the
+  # same observations every cycle.
+  def test_skips_namings_an_earlier_pass_created
+    Interest.create!(target: @name, user: katrina, state: true)
+    @naming.update_columns(created_at: 1.hour.ago)
+
+    assert_no_enqueued_jobs do
+      Inat::ImportDigest.deliver_for(@import)
+    end
+  end
+
+  def test_no_digest_when_the_import_has_no_start_time
+    Interest.create!(target: @name, user: katrina, state: true)
+    @import.update!(started_at: nil)
+
+    assert_no_enqueued_jobs do
+      Inat::ImportDigest.deliver_for(@import)
+    end
+  end
+
+  def test_skips_whoever_started_the_import
+    @import.update!(user: katrina)
+    Interest.create!(target: @name, user: katrina, state: true)
+
     assert_no_enqueued_jobs do
       Inat::ImportDigest.deliver_for(@import)
     end

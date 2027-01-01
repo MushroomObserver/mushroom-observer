@@ -10,12 +10,13 @@ require("test_helpers/system/cuprite_setup")
 require("test_helpers/system/cuprite_helpers")
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
-  # Maps JS API key whitelists ports in Google Cloud Console --
-  # start at 3001 (not 3000) so a running `bin/rails server` on
-  # 3000 is left alone. Bump (and widen the whitelist) for more
-  # parallel workers.
+  # Maps JS API key whitelists ports 3000-3009 (start at 3001, not
+  # 3000, so a running `bin/rails server` is left alone).
+  #
+  # Parallel Chromium workers risk CPU/memory contention. Drop to 1
+  # if that causes widespread, unrelated system-test timing failures.
   MAPS_API_PORT_FIRST = 3001
-  MAPS_API_PORT_COUNT = 3
+  MAPS_API_PORT_COUNT = 2
   parallelize(workers: MAPS_API_PORT_COUNT)
 
   driven_by :mo_cuprite, using: :chromium

@@ -173,6 +173,8 @@ class API2
         field_slip: field_slip
       )
       observation.update!(occurrence: occ)
+      Occurrence.touch_primary(occ, exclude: [observation], user: @user)
+      occ.recalculate_consensus!(@user)
       update_project(field_slip.project, observation)
     end
 

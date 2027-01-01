@@ -60,15 +60,8 @@ module Views::Controllers::Account
       text_field(
         :email_confirmation,
         label: :signup_email_confirmation,
-        type: "email"
-      ) do |f|
-        f.with_append { render_email_help }
-      end
-    end
-
-    def render_email_help
-      Help(
-        content: [:signup_email_help.tp, :email_spam_notice.tp].safe_join
+        type: "email",
+        help: [:signup_email_help.tp, :email_spam_notice.tp].safe_join
       )
     end
 

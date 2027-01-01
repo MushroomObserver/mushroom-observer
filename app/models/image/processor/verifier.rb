@@ -145,7 +145,6 @@ class Image
       # stderr), a missing rsync binary, Errno::ENOENT -- and the rescue
       # logs the raised message so the reason lands in the job log.
       def upload_one_file(image, server, path)
-        log("Uploading #{path} to #{server}")
         if FileTransfer.copy_file_to_server(server, path)
           @uploaded << [image.id, server, path]
         else
@@ -188,7 +187,6 @@ class Image
           full = "#{Processor.local_images_path}/#{path}"
           next unless File.exist?(full)
 
-          log("Deleting #{path}")
           File.delete(full)
           @deleted << [image.id, path]
         end
@@ -209,6 +207,9 @@ class Image
         end
       end
 
+      # Failures and stuck images only. A transfer that worked is counted
+      # in the caller's one-line summary, and logging six uploads and six
+      # deletes an image buried every other job in the log.
       def log(msg)
         @log&.call(msg)
       end

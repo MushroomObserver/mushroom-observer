@@ -59,7 +59,6 @@ class Components::Link::Get < Components::Link
   prop :size, _Nilable(_Union(*Components::Button::SIZES)), default: nil
   prop :icon, _Nilable(_Union(*Components::Button::ICONS)), default: nil
   prop :icon_class, _Nilable(String), default: nil
-  prop :icon_title, _Nilable(String), default: nil
   prop :active_icon, _Nilable(_Union(*Components::Button::ICONS)),
        default: nil
   prop :active_content, _Nilable(String), default: nil
@@ -90,7 +89,6 @@ class Components::Link::Get < Components::Link
       action: opts.delete(:action), back: opts.delete(:back),
       size: opts.delete(:size), icon: opts.delete(:icon),
       icon_class: opts.delete(:icon_class),
-      icon_title: opts.delete(:icon_title),
       active_icon: opts.delete(:active_icon),
       active_content: opts.delete(:active_content),
       show_label: opts.delete(:show_label) || :hidden

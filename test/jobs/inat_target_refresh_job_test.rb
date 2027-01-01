@@ -243,8 +243,7 @@ class InatTargetRefreshJobTest < ActiveJob::TestCase
   def start_alerting
     @project.update!(alert_recipient_ids: [users(:rolf).id])
     ProjectExternalSite.create!(project: @project,
-                                external_site: external_sites(:inaturalist),
-                                use_constraints: true)
+                                external_site: external_sites(:inaturalist))
     external_sites(:inaturalist).
       update_column(:last_alert_poll_at, 1.hour.ago)
   end

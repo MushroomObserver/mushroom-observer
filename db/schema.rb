@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -154,6 +154,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.datetime "last_alert_poll_at"
   end
 
+  create_table "field_slip_claims", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.integer "observation_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["observation_id"], name: "index_field_slip_claims_on_observation_id", unique: true
+  end
+
   create_table "field_slip_extracts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.integer "image_id", null: false
     t.integer "user_id", null: false
@@ -164,6 +173,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "status", default: "complete", null: false
+    t.datetime "reviewed_at"
+    t.integer "reviewed_by_id"
     t.index ["image_id"], name: "index_field_slip_extracts_on_image_id", unique: true
     t.index ["user_id"], name: "index_field_slip_extracts_on_user_id"
   end
@@ -179,6 +190,21 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.string "title", limit: 100, default: "", null: false
     t.integer "user_id"
     t.boolean "one_per_page", default: false, null: false
+  end
+
+  create_table "field_slip_review_items", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "observation_id", null: false
+    t.integer "image_id"
+    t.string "kind", null: false
+    t.string "code", null: false
+    t.string "reason", null: false
+    t.datetime "settled_at"
+    t.integer "settled_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["observation_id", "kind", "code"], name: "index_field_slip_review_items_on_problem", unique: true
+    t.index ["project_id", "settled_at"], name: "index_field_slip_review_items_on_project_id_and_settled_at"
   end
 
   create_table "field_slips", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -319,6 +345,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.boolean "create_skeletons", default: true, null: false
     t.integer "skeleton_imported_count", default: 0, null: false
     t.text "unlicensed_inat_ids"
+    t.bigint "walk_cursor", default: 0, null: false
   end
 
   create_table "inat_obs_extracts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -622,6 +649,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.string "lifeform", limit: 1024, default: " ", null: false
     t.boolean "locked", default: false, null: false
     t.integer "icn_id"
+    t.index ["correct_spelling_id"], name: "index_names_on_correct_spelling_id"
+    t.index ["icn_id"], name: "index_names_on_icn_id"
     t.index ["search_name"], name: "fulltext_names_search_name", type: :fulltext
     t.index ["search_name"], name: "index_names_on_search_name"
     t.index ["synonym_id"], name: "synonym_index"
@@ -644,6 +673,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.text "reasons"
     t.integer "external_site_id"
     t.index ["external_site_id"], name: "index_namings_on_external_site_id"
+    t.index ["name_id"], name: "index_namings_on_name_id"
     t.index ["observation_id", "user_id", "name_id"], name: "index_namings_on_obs_user_name", unique: true
     t.index ["observation_id"], name: "index_namings_on_observation_id"
   end
@@ -763,6 +793,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.string "target_type", limit: 20
     t.integer "target_id"
     t.boolean "provisional", default: false, null: false
+    t.text "edits"
     t.index ["external_site_id"], name: "index_project_alerts_on_external_site_id"
     t.index ["project_id", "external_site_id", "remote_identification_id"], name: "index_project_site_alerts_on_project_site_and_ident", unique: true
     t.index ["project_id", "external_site_id", "remote_observation_id"], name: "index_project_site_alerts_on_project_site_and_obs"
@@ -795,13 +826,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.integer "external_site_id", null: false
     t.string "remote_project_id", limit: 100
     t.string "remote_project_name"
-    t.boolean "use_constraints", default: false, null: false
     t.boolean "importing", default: false, null: false
-    t.integer "import_limit", default: 10000, null: false
     t.datetime "created_at"
     t.datetime "updated_at"
     t.integer "candidate_count"
     t.datetime "candidate_count_checked_at"
+    t.boolean "auto_import", default: false, null: false
     t.index ["external_site_id"], name: "index_project_external_sites_on_external_site_id"
     t.index ["project_id", "external_site_id"], name: "index_project_sites_on_project_and_site", unique: true
   end
@@ -823,6 +853,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
   create_table "project_observations", charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.integer "observation_id", null: false
     t.integer "project_id", null: false
+    t.boolean "unreviewed", default: false, null: false
     t.index ["observation_id"], name: "index_project_observations_on_observation_id"
     t.index ["project_id", "observation_id"], name: "index_project_observations_unique", unique: true
     t.index ["project_id"], name: "index_project_observations_on_project_id"
@@ -866,6 +897,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.string "field_slip_prefix"
     t.integer "next_field_slip", default: 0, null: false
     t.text "alert_recipient_ids"
+    t.boolean "add_automatically", default: false, null: false
     t.index ["field_slip_prefix"], name: "index_projects_on_field_slip_prefix", unique: true
   end
 

@@ -91,6 +91,20 @@ class CollapseToggleButtonTest < ComponentTestCase
     assert_html(html, ".collapse-toggle-closed", text: "Show details")
   end
 
+  def test_title_tracks_closed_text_when_collapsed
+    html = render_it(open_text: "Hide details", closed_text: "Show details",
+                     collapsed: true)
+
+    assert_html(html, "button[aria-label='Show details']")
+  end
+
+  def test_title_tracks_open_text_when_not_collapsed
+    html = render_it(open_text: "Hide details", closed_text: "Show details",
+                     collapsed: false)
+
+    assert_html(html, "button[aria-label='Hide details']")
+  end
+
   def test_open_text_alone_renders_static_label
     html = render_it(open_text: "Toggle details")
 
@@ -112,6 +126,18 @@ class CollapseToggleButtonTest < ComponentTestCase
 
     assert_html(html, ".mo-icon-chevron-up")
     assert_html(html, ".mo-icon-chevron-down.active-icon")
+  end
+
+  def test_bare_toggle_defaults_title_to_open_when_collapsed
+    html = render_it(collapsed: true)
+
+    assert_html(html, "button[aria-label='#{:open.ti}']")
+  end
+
+  def test_bare_toggle_defaults_title_to_close_when_not_collapsed
+    html = render_it(collapsed: false)
+
+    assert_html(html, "button[aria-label='#{:close.ti}']")
   end
 
   # fallback_href: needs a navigable element -- delegates to

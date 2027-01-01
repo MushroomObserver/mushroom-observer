@@ -110,12 +110,23 @@ class Components::Button < Components::Base
   ICONS = Components::Icon::GLYPHS.to_a.freeze
 
   prop :name, _Nilable(String), default: nil
+  # Tooltip text for the button itself -- an icon rendered inside a
+  # button is decorative and does not carry a separate title.
+  # Bootstrap's tooltip init moves `title`'s text into
+  # `data-original-title` and blanks `title`, so the
+  # button also gets an `aria-label` carrying the same text --
+  # tooltip init doesn't touch that attribute, so it stays the
+  # button's accessible name (and what Capybara's button finder
+  # matches on) regardless of tooltip state.
+  prop :title, _Nilable(String), default: nil
   prop :variant, _Nilable(_Union(*VARIANTS)), default: nil
   prop :size, _Nilable(_Union(*SIZES)), default: nil
   prop :icon, _Nilable(_Union(*ICONS)), default: nil
   prop :icon_class, _Nilable(String), default: nil
-  prop :icon_title, _Nilable(String), default: nil
   prop :icon_position, _Union(:before, :after), default: :before
+  # Arrow direction for the button's tooltip (see title: above) -- an
+  # icon rendered inside a button is decorative and does not carry a
+  # separate title/tooltip.
   prop :tooltip_placement, _Nilable(_Union(:top, :bottom, :left, :right)),
        default: nil
   prop :active_icon, _Nilable(_Union(*ICONS)), default: nil
@@ -151,7 +162,6 @@ class Components::Button < Components::Base
   def extract_icon_opts(html_attrs)
     {
       icon_class: html_attrs.delete(:icon_class),
-      icon_title: html_attrs.delete(:icon_title),
       icon_position: html_attrs.delete(:icon_position) || :before,
       tooltip_placement: html_attrs.delete(:tooltip_placement),
       active_icon: html_attrs.delete(:active_icon),
@@ -172,6 +182,23 @@ class Components::Button < Components::Base
   end
 
   def extra_attrs
-    @attributes.except(:class)
+    attrs = @attributes.except(:class)
+    title = effective_title
+    return attrs unless title
+
+    tooltip_data = { tooltip_target: "tip" }
+    tooltip_data[:placement] = @tooltip_placement if @tooltip_placement
+    attrs.merge(
+      title: title,
+      aria: { label: title }.merge(attrs[:aria] || {}),
+      data: tooltip_data.merge(attrs[:data] || {})
+    )
+  end
+
+  # Overridden by Button::CollapseToggle to fall back to a title when
+  # the caller gave none and the toggle has no visible text (the bare
+  # stateful-chevron shape).
+  def effective_title
+    @title
   end
 end

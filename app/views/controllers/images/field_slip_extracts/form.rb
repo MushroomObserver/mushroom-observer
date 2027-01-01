@@ -19,6 +19,10 @@ module Views::Controllers::Images::FieldSlipExtracts
     # rendered outside the form, the choice is dropped on submit.
     prop :name_feedback, _Nilable(Hash), default: nil
 
+    # Set when the page was opened from a Slip Review list, which adds
+    # "Save and next" and carries the list's Project and page along.
+    prop :context, _Nilable(::FieldSlip::ReviewContext), default: nil
+
     # The review IS Superform's model object, so it goes to `super`
     # rather than a separate prop -- `model` reaches it everywhere below.
     def initialize(image:, extract:, review:, approved_name: nil, **attrs)
@@ -31,7 +35,7 @@ module Views::Controllers::Images::FieldSlipExtracts
         render_table
         render_location_section
         render_name_section
-        submit(:field_slip_extract_save.l)
+        render_submits
       end
     end
 
@@ -43,6 +47,16 @@ module Views::Controllers::Images::FieldSlipExtracts
     end
 
     private
+
+    def render_submits
+      submit(:field_slip_extract_save.l)
+      return unless @context&.from_list?
+
+      hidden_field("review", value: @context.project.id)
+      hidden_field("page", value: @context.page) if @context.page
+      whitespace
+      submit(:field_slip_review_save_and_next.l, name: "next")
+    end
 
     def render_table
       return render_no_data_message if model.rows_to_show.empty?
@@ -87,7 +101,18 @@ module Views::Controllers::Images::FieldSlipExtracts
         plain(row.extracted.to_s)
       end
       render_inat_flag(row)
+      render_suggestion_source(row)
       render_confidence(row)
+    end
+
+    def render_suggestion_source(row)
+      return unless row.suggested_from
+
+      div do
+        small do
+          plain(:field_slip_extract_inat_suggested.l(field: row.suggested_from))
+        end
+      end
     end
 
     # A single-line input silently drops this value's newlines on
@@ -123,9 +148,8 @@ module Views::Controllers::Images::FieldSlipExtracts
       end
     end
 
-    # Every row ticks by default (see `FieldSlipReview::Row#default_use?`
-    # for why), so a disagreement is marked here rather than signalled by
-    # an empty box.
+    # A disagreement still ticks (see `FieldSlipReview::Row#default_use?`),
+    # so it is marked here rather than signalled by an empty box.
     def render_current_cell(row)
       current = row.current.to_s
       if current.blank?
@@ -205,8 +229,20 @@ module Views::Controllers::Images::FieldSlipExtracts
       return if row.current.to_s.blank?
 
       div do
-        small { plain(:field_slip_extract_currently.l(value: row.current)) }
+        small do
+          plain(:field_slip_extract_currently_label.l)
+          whitespace
+          render_current_place(row.current)
+        end
       end
+    end
+
+    def render_current_place(place)
+      location = model.current_location
+      return plain(place) unless location
+
+      Link(type: :get, name: place, target: location_path(location.id),
+           new_tab: true)
     end
 
     # The ID gets a separate section rather than a table cell. Two
@@ -224,6 +260,7 @@ module Views::Controllers::Images::FieldSlipExtracts
       Panel(id: "field_slip_extract_name") do |p|
         p.with_body do
           render_name_field(row)
+          render_name_proposed_note
           render_name_feedback if @name_feedback.present?
           render_name_use(row)
           render_vote_field
@@ -249,15 +286,31 @@ module Views::Controllers::Images::FieldSlipExtracts
       autocompleter_field("value[#{row.field}]",
                           type: :name, value: row.extracted,
                           label: :field_slip_extract_id.l,
-                          help: :field_slip_extract_id_help.l)
+                          help: :field_slip_extract_id_help.l,
+                          help_collapse: true, help_placement: :above,
+                          wrap_class: model.name_proposed ? "mb-1" : nil)
+    end
+
+    def render_name_proposed_note
+      return unless model.name_proposed
+
+      div do
+        small do
+          plain(:field_slip_extract_name_already_proposed.l(
+                  name: model.name_proposed
+                ))
+        end
+      end
     end
 
     # Ticked by default only when the ID already resolves to a name MO
-    # holds. An unrecognized one -- "Lumpy Bracket" -- starts clear, so
-    # creating a Name is always something the reviewer chose to do.
+    # holds and is not proposed yet. An unrecognized one -- "Lumpy
+    # Bracket" -- starts clear, so creating a Name is always something
+    # the reviewer chose to do.
     def render_name_use(row)
-      checkbox_field("use[#{row.field}]", checked: model.name_known,
-                                          label: :field_slip_extract_propose.l)
+      checkbox_field("use[#{row.field}]",
+                     checked: model.name_known && !model.name_proposed,
+                     label: :field_slip_extract_propose.l)
     end
 
     # "Promising" -- a slip's ID is the collector's determination, worth

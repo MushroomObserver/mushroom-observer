@@ -93,6 +93,8 @@ class API2
         field_slip: field_slip
       )
       obs.update!(occurrence: occ)
+      Occurrence.touch_primary(occ, exclude: [obs], user: @user)
+      occ.recalculate_consensus!(@user)
     end
 
     def must_have_edit_permission!(obj)

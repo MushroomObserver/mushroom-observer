@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 
-# The sub-tab strip rendered under the project Admin tab (Details /
-# Members / Aliases / Field Slips), plus External Sites for a site admin
-# -- configuring what MO pulls from iNaturalist is theirs to do until
-# the cycle has run for a while (#5416).
+# The sub-tab strip rendered under the project Admin tab: Details /
+# Members / Aliases / Field Slips / External Sites. Anyone reading the
+# strip is already a project admin, and configuring what MO pulls from
+# iNaturalist is theirs as of #5853 -- the cap on what enabling
+# imports commits the project to is what a site admin's permission
+# used to stand in for.
 class Tab::Project::AdminSubtabs < Tab::Collection
-  def initialize(project:, site_admin: false)
+  def initialize(project:)
     super()
     @project = project
-    @site_admin = site_admin
   end
 
   private
@@ -19,13 +20,7 @@ class Tab::Project::AdminSubtabs < Tab::Collection
       Tab::Project::AdminMembers.new(project: @project),
       Tab::Project::AdminAliases.new(project: @project),
       Tab::Project::AdminFieldSlips.new(project: @project),
-      external_sites_tab
-    ].compact
-  end
-
-  def external_sites_tab
-    return nil unless @site_admin
-
-    Tab::Project::AdminExternalSites.new(project: @project)
+      Tab::Project::AdminExternalSites.new(project: @project)
+    ]
   end
 end

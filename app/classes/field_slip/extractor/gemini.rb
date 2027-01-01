@@ -31,7 +31,9 @@ class FieldSlip
         "(letters and digits, often beside a QR code). Return JSON " \
         "{\"slip_present\": true|false, \"code\": \"<the printed " \
         "slip code, or null>\"}. If no field slip is visible, " \
-        "slip_present is false and code is null. Read only what is " \
+        "slip_present is false and code is null. If more than one " \
+        "slip is visible, return the code of the one the photo is " \
+        "of: the largest and most in focus. Read only what is " \
         "printed; do not invent a code."
 
       # The model that will be asked for, credentials override first --
@@ -45,9 +47,11 @@ class FieldSlip
       # `credentials.gemini` is an OrderedOptions, i.e. a Hash -- so
       # `.key` resolves to `Hash#key` and raises ArgumentError rather
       # than returning the API key. Subscript, not dot.
+      # GEMINI_API_KEY is for a developer's personal key.
       def initialize(model: nil, api_key: nil)
         @model = model || self.class.configured_model
-        @api_key = api_key || credentials[:key]
+        @api_key = api_key || credentials[:key].presence ||
+                   ENV["GEMINI_API_KEY"].presence
       end
 
       def extract(image, context:)
@@ -71,7 +75,19 @@ class FieldSlip
       end
 
       class MissingKey < StandardError
-        def message = "No Gemini API key configured (credentials.gemini.key)"
+        def message
+          "No Gemini API key configured " \
+            "(credentials.gemini.key or GEMINI_API_KEY)"
+        end
+      end
+
+      # Google answers a deleted or revoked key with 401 or 403, and a
+      # malformed one with 400 naming API_KEY_INVALID.
+      class RejectedKey < StandardError
+        def message
+          "Gemini rejected the API key " \
+            "(credentials.gemini.key or GEMINI_API_KEY)"
+        end
       end
 
       class BadResponse < StandardError; end
@@ -109,6 +125,12 @@ class FieldSlip
                      "x-goog-api-key": @api_key }
         )
         JSON.parse(response.body)
+      rescue RestClient::Unauthorized, RestClient::Forbidden
+        raise(RejectedKey)
+      rescue RestClient::BadRequest => e
+        raise(RejectedKey) if e.response.to_s.include?("API_KEY_INVALID")
+
+        raise
       end
 
       def body(prompt, image)

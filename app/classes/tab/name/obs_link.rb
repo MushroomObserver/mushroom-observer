@@ -11,11 +11,11 @@
 #   - `Tab::Name::ObsLink::NameProposed`
 #
 # Each Tab knows: a translation key for its label, a query_attr on
-# Query::Observations to filter by, and the pre-computed count of
-# matching observations (carried by `Name::Observations` -- one
-# query total for all 5 counts, computed before any of these Tabs
-# are built). Building the path here uses a route helper and does not
-# query the database. Title format is "#{label.t} (#{count})". When
+# Query::Observations to filter by, and the count of matching
+# observations (one COUNT query per Tab, run by
+# `Tab::Name::ObsLink::All` on `Name::Observations`). Building the
+# path here uses a route helper and does not query the database.
+# Title format is "#{label.t} (#{count})". When
 # `count.zero?`, `linked?` returns false and the view renders a plain
 # "(0)" placeholder instead of a link.
 #

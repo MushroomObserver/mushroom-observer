@@ -210,21 +210,21 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
   end
 
   # Can populate columns after migration, or be run as part of a recurring job.
+  # Each statement covers the rows it would change, so the counts say what
+  # was repaired. Unnarrowed, a nightly run rewrote 28,000 locations and
+  # 660,000 observations to the values they already held.
   def self.update_box_area_and_center_columns
-    # update the locations
-    loc_updated = update_all(update_center_and_area_sql)
-    # give center points to associated observations in batches by location_id
-    obs_centered = Observation.
-                   in_box_of_max_area.group(:location_id).update_all(
-                     location_lat: Location[:center_lat],
-                     location_lng: Location[:center_lng]
-                   )
+    loc_updated = missing_center_or_box_area.
+                  update_all(update_center_and_area_sql)
+    # give center points to associated observations
+    obs_centered = Observation.in_box_of_max_area_needing_center.update_all(
+      location_lat: Location[:center_lat],
+      location_lng: Location[:center_lng]
+    )
     # null center points where area is above the threshold
-    obs_center_nulled = Observation.
-                        in_box_gt_max_area.group(:location_id).update_all(
-                          location_lat: nil, location_lng: nil
-                        )
-    # Return counts
+    obs_center_nulled = Observation.in_box_gt_max_area_with_center.update_all(
+      location_lat: nil, location_lng: nil
+    )
     [loc_updated, obs_centered, obs_center_nulled]
   end
 
@@ -868,10 +868,14 @@ class Location < AbstractModel # rubocop:disable Metrics/ClassLength
     !Location.contains_box(**old_box).exists?(id)
   end
 
+  # A merge renames where an observation is rather than moving it, so
+  # it is not news to a project watching it.
   def move_observations(old_loc)
-    old_loc.observations.each do |obs|
-      obs.location = self
-      obs.save
+    ProjectAlert.suppress do
+      old_loc.observations.each do |obs|
+        obs.location = self
+        obs.save
+      end
     end
   end
 

@@ -6,7 +6,6 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
   def test_add_and_edit_naming
     obs = observations(:coprinus_comatus_obs)
 
-    browser = page.driver.browser
     rolf = users("rolf")
     login!(rolf)
 
@@ -31,17 +30,11 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
       click_link(text: /Propose/)
     end
 
-    assert_selector("#modal_obs_#{obs.id}_naming", wait: 9)
-    assert_selector("#obs_#{obs.id}_naming_form", wait: 9)
+    assert_selector("#modal_obs_#{obs.id}_naming", wait: 3)
+    assert_selector("#obs_#{obs.id}_naming_form", wait: 3)
     within("#obs_#{obs.id}_naming_form") do
       assert_field("naming_name", wait: 4)
-      # fill_in("naming_name", with: nd1.text_name)
-      # Using autocomplete to slow things down here, otherwise button blocked.
-      find_field("naming_name").click
-      nam = nd1.text_name[0..-2]
-      browser.keyboard.type(nam)
-      assert_selector(".auto_complete", wait: 4)
-      browser.keyboard.type(:down, :tab)
+      fill_in_autocompleter("naming_name", with: nd1.text_name)
       assert_no_selector(".auto_complete")
       click_commit
     end
@@ -54,13 +47,7 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
 
     within("#obs_#{obs.id}_naming_form") do
       fill_in("naming_name", with: "")
-      # fill_in("naming_name", with: n_d.text_name)
-      # Using autocomplete to slow things down here, otherwise session lost.
-      find_field("naming_name").click
-      nam = n_d.text_name[0..-2]
-      browser.keyboard.type(nam)
-      assert_selector(".auto_complete", wait: 4)
-      browser.keyboard.type(:down, :tab)
+      fill_in_autocompleter("naming_name", with: n_d.text_name)
       assert_no_selector(".auto_complete")
       assert_selector("#naming_vote_value")
       select("Doubtful", from: "naming_vote_value")
@@ -72,15 +59,14 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
     # Observations::NamingsController#create seems to execute before the
     # previous action can rewrite the cookie, so we lose the session_user.
     # When this happens, naming_table is refreshed with no edit/destroy buttons.
-    # Capybara author suggests trying sleep(5) after a CRUD action
-    # Ah. Maybe it was just missing the scroll_to
     scroll_to(find_by_id("observation_namings"), align: :center)
-    sleep(2)
-
-    nam = Naming.last
-    assert_equal(n_d.text_name, nam.text_name)
     within("#observation_namings") do
-      assert_link(text: /#{n_d.text_name}/)
+      assert_link(text: /#{n_d.text_name}/, wait: 10)
+    end
+
+    nam = Naming.find_by(name: n_d)
+    assert_not_nil(nam, "Cannot find Naming")
+    within("#observation_namings") do
       assert_selector(".destroy_naming_link_#{nam.id}")
       assert_selector("#naming_vote_form_#{nam.id}")
       select("Could Be", from: "vote_value_#{nam.id}")
@@ -178,7 +164,7 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
     end
     click_and_confirm(find(:css, ".destroy_naming_link_#{nam.id}"))
     within("#observation_namings") do
-      assert_no_link(text: /#{n_d.text_name}/, wait: 9)
+      assert_no_link(text: /#{n_d.text_name}/, wait: 3)
     end
     # Destroying the consensus naming triggers the same kind of
     # full-page redirect as a consensus-changing vote (see the wait:

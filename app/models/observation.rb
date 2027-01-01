@@ -263,6 +263,13 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   after_update :notify_users_after_change
   after_update :update_occurrence_specimen_cache
   after_update :cleanup_abandoned_occurrence
+  # And about a data field filled in or the location changing (#5878).
+  after_update lambda { |obs|
+    next unless ProjectAlert::Collector.current
+
+    ProjectAlert::Collector.touch_edits(obs,
+                                        ProjectAlert::Edits.of_update(obs))
+  }
   before_destroy :destroy_orphaned_collection_numbers
   before_destroy :notify_species_lists
   after_destroy :destroy_dependents
@@ -271,8 +278,28 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
   after_create_commit lambda { |obs|
-    ProjectAlert::Collector.touch(obs, obs)
+    ProjectAlert::Collector.touch(obs, obs, created: true)
+    ProjectAlert::Collector.consider_for_adding(obs)
   }
+
+  # What decides whether a project matches an Observation: its name,
+  # its date, and where it is. See Observation::Scopes'
+  # project_candidates.
+  MATCHING_ATTRIBUTES = %w[name_id when location_id lat lng].freeze
+
+  # An edit that brings an Observation into what a project matches
+  # offers it the same way a new one does, to a project adding
+  # automatically. The digests hear nothing: an edit is not an
+  # arrival (#5853).
+  after_update_commit lambda { |obs|
+    next unless obs.saved_changes.keys.intersect?(MATCHING_ATTRIBUTES)
+
+    ProjectAlert::Collector.consider_for_adding(obs)
+  }
+
+  # A foray Observation citing an iNat number joins the record's
+  # import copy, whether the number or the field slip came second.
+  after_commit :link_inat_citations, on: [:create, :update]
 
   # Automatically (but silently) log destruction.
   self.autolog_events = [:destroyed]
@@ -496,30 +523,41 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Cache location and name data used by content filters.
   # `classification` cache was dropped in discussion #4163 — clade
   # filtering now reads it from `names.classification` directly.
+  #
+  # `where` is reconciled when it moves on its own, not only when
+  # location_id does: an attached Location's name is what the column
+  # holds, and the region scope matches the column rather than joining
+  # locations, so a `where` left disagreeing takes the observation out
+  # of its own region until the nightly refresh puts it back.
   def cache_content_filter_data
-    if name && name_id_changed?
-      self.lifeform = name.lifeform
-      self.text_name = name.text_name
-    end
-    return unless location_id_changed?
+    cache_name_data if name && name_id_changed?
+    cache_location_data if location_id_changed? || where_changed?
+  end
 
-    if location
-      self.where = location.name
-      # Only cache coordinates for locations within the box_area threshold
-      if location.box_area <= MO.obs_location_max_area
-        self.location_lat = location.center_lat
-        self.location_lng = location.center_lng
-      else
-        self.location_lat = nil
-        self.location_lng = nil
-      end
+  def cache_name_data
+    self.lifeform = name.lifeform
+    self.text_name = name.text_name
+  end
+
+  def cache_location_data
+    return clear_cached_location_data unless location
+
+    self.where = location.name
+    # Only cache coordinates for locations within the box_area threshold
+    if location.box_area <= MO.obs_location_max_area
+      self.location_lat = location.center_lat
+      self.location_lng = location.center_lng
     else
-      # Clear cached coordinates when location is removed
-      # Don't clear where if it was explicitly set by the user
-      self.where = nil unless where_changed?
       self.location_lat = nil
       self.location_lng = nil
     end
+  end
+
+  def clear_cached_location_data
+    # Don't clear where if it was explicitly set by the user
+    self.where = nil unless where_changed?
+    self.location_lat = nil
+    self.location_lng = nil
   end
 
   # This is meant to be run nightly to ensure that the cached name
@@ -606,11 +644,24 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
     @old_last_viewed_by && @old_last_viewed_by[user&.id]
   end
 
-  # This allows Observation to override AR `touch` in this context only,
-  # to cache a log_updated_at value
+  # Overrides AR `touch` in this context only, to cache a
+  # log_updated_at value. `save` rather than `touch`, since an
+  # Observation's save callbacks are wanted here.
+  #
+  # A save that comes back false used to leave log_updated_at dirty on
+  # the object, and the next `with_lock` on it refused to lock a record
+  # carrying unsaved changes -- an error three frames from its cause,
+  # naming the attribute and nothing about why the save failed. Say
+  # what went wrong and drop the one change, so a later lock works.
   def touch_when_logging
     self.log_updated_at = Time.zone.now
-    save
+    return if save
+
+    Rails.logger.warn(
+      "Observation #{id}: log_updated_at save failed, " \
+      "#{errors.full_messages.join("; ").presence || "no validation errors"}"
+    )
+    restore_attributes([:log_updated_at])
   end
 
   ##############################################################################
@@ -1505,8 +1556,10 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # `current_user` may be nil (e.g. an automated consensus recalculation
   # with no attributable acting user) - `user_log_consensus_change` and
   # `ConsensusChangeMailer`'s sender both handle that.
-  def announce_consensus_change(old_name, new_name, current_user)
+  def announce_consensus_change(old_name, new_name, current_user,
+                                email: true)
     user_log_consensus_change(old_name, new_name, current_user)
+    return unless email
 
     # Change can trigger emails.
     owner  = user
@@ -1716,6 +1769,14 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   end
 
   private
+
+  def link_inat_citations
+    return if reflection? || destroyed?
+    return unless saved_change_to_notes? || saved_change_to_occurrence_id?
+    return unless Inat::CitationLinker.cites?(notes)
+
+    LinkInatCitationsJob.perform_later(id)
+  end
 
   def normalize_for_display(key)
     key.to_s.tr("_", " ")

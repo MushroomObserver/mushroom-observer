@@ -61,6 +61,21 @@ class Inat
                    "URL param place_id should be in query args")
     end
 
+    # An automatic import stores the whole address, and the key after
+    # the "?" is the one that sorts first: a Project's start date.
+    def test_url_request_query_args_reads_a_whole_address
+      import = inat_imports(:dick_inat_import).tap do |i|
+        i.inat_url = "#{SITE}/observations?d1=2026-07-30&d2=2026-08-03"
+      end
+      parser = PageParser.new(import)
+
+      args = parser.send(:url_request_query_args, id_above: 0)
+
+      assert_equal("2026-07-30", args[:d1],
+                   "The first parameter of an address should survive")
+      assert_equal("2026-08-03", args[:d2])
+    end
+
     def test_url_request_query_args_user_taxon_id_honored
       # A taxon_id in the stored URL was validated by TaxonValidator at submit
       # time; the job honors it rather than replacing it with IMPORTABLE_IDS.

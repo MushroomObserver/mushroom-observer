@@ -274,6 +274,18 @@ class SequenceTest < UnitTestCase
     assert_equal(sequence.user.login, args[:user])
   end
 
+  def test_can_destroy
+    sequence = Sequence.create!(
+      observation: observations(:locally_sequenced_obs),
+      user: users(:rolf), locus: "ITS", bases: "ACGTTGCAACGTTGCA"
+    )
+
+    assert(sequence.can_destroy?(users(:rolf)), "creator")
+    assert(sequence.can_destroy?(users(:dick)), "Observation owner")
+    assert_not(sequence.can_destroy?(users(:mary)), "third party")
+    assert_not(sequence.can_destroy?(nil), "nobody logged in")
+  end
+
   def test_blastable
     # Blastable via accession (archive + blastable accession format).
     assert(sequences(:deposited_sequence).blastable?)

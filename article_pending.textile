@@ -1,2 +1,4 @@
-|{white-space:nowrap}. 2026-11-28 | Fix the Next button getting stuck on a project's Observations page | "PR#5810":https://github.com/MushroomObserver/mushroom-observer/pull/5810 |
-|{white-space:nowrap}. 2026-11-27 | Add Sequence links to Observation downloads | "PR#5797":https://github.com/MushroomObserver/mushroom-observer/pull/5797 |
+|{white-space:nowrap}. 2026-12-31 | Clear matching Field Slip reads from the Slip Review tab | "PR#5936":https://github.com/MushroomObserver/mushroom-observer/pull/5936 |
+|{white-space:nowrap}. 2026-12-31 | Show proposed Names on the Field Slip review page | "PR#5949":https://github.com/MushroomObserver/mushroom-observer/pull/5949 |
+|{white-space:nowrap}. 2026-12-31 | Fix Observations in one Occurrence showing different Names | "PR#5952":https://github.com/MushroomObserver/mushroom-observer/pull/5952 |
+|{white-space:nowrap}. 2026-12-30 | Automatically complete Name details when creating or editing a Name | "PR#5907":https://github.com/MushroomObserver/mushroom-observer/pull/5907 |

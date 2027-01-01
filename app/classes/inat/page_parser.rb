@@ -161,7 +161,7 @@ class Inat
     end
 
     def url_request_query_args(id_above:)
-      args = Rack::Utils.parse_query(@import.inat_url).symbolize_keys
+      args = Rack::Utils.parse_query(url_query).symbolize_keys
       # Honor the URL's id_above only for the first page (internal cursor
       # still at 0). After the first page the internal cursor takes over.
       effective_id_above = id_above.zero? ? args[:id_above].to_i : id_above
@@ -174,6 +174,14 @@ class Inat
       args.merge!(id_above: effective_id_above, per_page: @per_page,
                   order: "asc", order_by: "id")
       args
+    end
+
+    # An automatic import stores its search as a whole address, and a
+    # form-made import stores the query string alone. Parsing the whole
+    # address glues the address onto the first key, which iNat then
+    # ignores.
+    def url_query
+      @import.inat_url.to_s.split("?", 2).last
     end
 
     def base_query_args
