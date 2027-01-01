@@ -211,8 +211,11 @@ module Images
     end
 
     def attach_reused_observation_image(image)
-      attach_image_to_target?(image)
-      strip_gps_if_hidden(image)
+      if attach_image_to_target?(image)
+        strip_gps_if_hidden(image)
+      else
+        flash_error(:runtime_no_save.t(type: :observation))
+      end
       redirect_to(permanent_observation_path(id: @target.id))
     end
 

@@ -77,15 +77,17 @@ module Images
     end
 
     # Associates `image` with `@target` and logs the change. Returns
-    # whether it succeeded, so a caller can report a rejected change.
-    # Only Observation/GlossaryTerm (has-many targets) reach here --
-    # User/Project stage a pick without attaching (see
-    # Images::ReuseController#attach_reused_profile_image/
-    # #attach_reused_project_image). `Observation#add_image` already
-    # saves; `@target.save` only matters for `GlossaryTerm#add_image`,
-    # which doesn't save itself.
+    # whether it succeeded. Only Observation/GlossaryTerm (has-many
+    # targets) reach here -- User/Project stage a pick without
+    # attaching. Transactional because `add_image` writes the
+    # has_many :through join row immediately, not on save, so a
+    # rejected `@target.save` must roll that join back too.
     def attach_image_to_target?(image)
-      success = @target.add_image(image) && @target.save
+      success = false
+      ActiveRecord::Base.transaction do
+        success = @target.add_image(image) && @target.save
+        raise(ActiveRecord::Rollback) unless success
+      end
       return false unless success
 
       log_image_change(image, :log_reuse_for)

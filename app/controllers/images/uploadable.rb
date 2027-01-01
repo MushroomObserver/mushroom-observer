@@ -63,9 +63,18 @@ module Images
       image_id = params[record_param][:image_id].presence
       return nil unless image_id
 
-      image = resolve_submitted_image_id(record_param, current_image)
-      apply_or_warn_about_copyright_params(image, args) if image
-      image
+      image = Image.safe_find(image_id)
+      if image
+        apply_or_warn_about_copyright_params(image, args)
+        return image
+      end
+
+      # The submitted id didn't resolve -- fall back to current_image
+      # without touching it: these copyright/date/license/notes params
+      # were submitted for the unresolved id, not for whatever's
+      # already attached.
+      flash_warning(:runtime_image_reuse_invalid_id.t(id: image_id))
+      current_image
     end
 
     # A nonblank image_id that no longer resolves (deleted concurrently,
