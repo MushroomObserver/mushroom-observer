@@ -186,7 +186,8 @@ class ProjectsController < ApplicationController
   # log_project_image_change.
   def assign_new_attached_image
     old_image = @project.image
-    @project.image = new_attached_image(:project)
+    @project.image =
+      new_attached_image(:project, current_image: old_image)
     @show_reset_link = @project.image_id_changed? && old_image.present?
     old_image
   end

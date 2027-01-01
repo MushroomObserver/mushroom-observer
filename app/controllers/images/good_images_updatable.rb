@@ -88,7 +88,11 @@ module Images
     end
 
     def detach_removed_image(image)
-      good_images_target.remove_image(image)
+      unless good_images_target.remove_image(image)
+        flash_error(:glossary_error_description_or_image.t)
+        return
+      end
+
       image.current_user = @user
       image.log_remove_from(good_images_target)
       flash_notice(:runtime_image_remove_success.t(id: image.id))

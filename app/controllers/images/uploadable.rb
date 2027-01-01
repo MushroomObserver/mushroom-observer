@@ -16,22 +16,32 @@ module Images
     # `record_param` is the owning model's top-level params key (e.g.
     # :project, :glossary_term). Memoized so the attach step and a
     # failed-submission reload (which carries the id forward) share
-    # one build.
-    def new_attached_image(record_param)
+    # one build. `current_image:` is what a stale/tampered nonblank
+    # image_id falls back to -- only an explicit blank id means
+    # "remove the image," so an id that no longer resolves must not
+    # be treated the same way. Callers with no existing image to fall
+    # back to (a brand-new record) can omit it.
+    def new_attached_image(record_param, current_image: nil)
       return @new_attached_image if defined?(@new_attached_image)
 
-      @new_attached_image = build_or_find_new_attached_image(record_param)
+      @new_attached_image = build_or_find_new_attached_image(
+        record_param, current_image: current_image
+      )
     end
 
-    def build_or_find_new_attached_image(record_param)
+    def build_or_find_new_attached_image(record_param, current_image: nil)
       args = params[record_param][:image] || {}
-      return find_existing_new_attached_image(record_param, args) if
-        args[:file].blank?
+      if args[:file].blank?
+        return find_existing_new_attached_image(
+          record_param, args, current_image: current_image
+        )
+      end
 
-      upload_new_attached_image(record_param, args)
+      upload_new_attached_image(record_param, args,
+                                current_image: current_image)
     end
 
-    def upload_new_attached_image(record_param, args)
+    def upload_new_attached_image(record_param, args, current_image: nil)
       result = Image::Upload.create(
         Image::Upload.attributes_from_copyright_params(args, user: @user)
       )
@@ -41,7 +51,7 @@ module Images
       # A failed replacement upload must not clear whatever image_id the
       # slot already carried -- only a submitted blank image_id means
       # "remove the image."
-      Image.safe_find(params[record_param][:image_id].presence)
+      resolve_submitted_image_id(record_param, current_image)
     end
 
     # Applies submitted metadata to a reused/already-attached image
@@ -49,13 +59,28 @@ module Images
     # someone else's image must not rewrite their copyright/license/
     # notes. Warns rather than silently discarding the edit when
     # permission is denied.
-    def find_existing_new_attached_image(record_param, args)
+    def find_existing_new_attached_image(record_param, args, current_image: nil)
       image_id = params[record_param][:image_id].presence
       return nil unless image_id
 
-      image = Image.safe_find(image_id)
+      image = resolve_submitted_image_id(record_param, current_image)
       apply_or_warn_about_copyright_params(image, args) if image
       image
+    end
+
+    # A nonblank image_id that no longer resolves (deleted concurrently,
+    # or tampered with) must not be read as the explicit-blank "remove
+    # the image" signal -- fall back to whatever was already attached
+    # instead of silently detaching it.
+    def resolve_submitted_image_id(record_param, current_image)
+      image_id = params[record_param][:image_id].presence
+      return current_image unless image_id
+
+      image = Image.safe_find(image_id)
+      return image if image
+
+      flash_warning(:runtime_image_reuse_invalid_id.t(id: image_id))
+      current_image
     end
 
     # Doesn't persist yet -- only stages the edit, in

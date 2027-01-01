@@ -110,12 +110,25 @@ class GlossaryTerm < AbstractModel
     images.push(image)
   end
 
+  # `images.delete` is a has_many :through -- it removes the join row
+  # immediately, not on save. Wrapped in a transaction with the thumb
+  # reassignment so a failed save (e.g. must_have_description_or_image,
+  # removing the last image from a description-less term) rolls the
+  # detach back too, instead of leaving thumb_image_id pointing at an
+  # image no longer in `images`.
   def remove_image(image)
-    images.delete(image) if images.member?(image)
-    return unless thumb_image == image
+    return true unless images.member?(image)
 
-    self.thumb_image = images.first
-    save
+    success = true
+    GlossaryTerm.transaction do
+      images.delete(image)
+      next unless thumb_image == image
+
+      self.thumb_image = images.first
+      success = save
+      raise(ActiveRecord::Rollback) unless success
+    end
+    success
   end
 
   def other_images

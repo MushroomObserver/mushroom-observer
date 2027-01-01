@@ -22,10 +22,11 @@ module Account
 
     def update
       # Captured before reassignment: whether a validation failure's
-      # re-render has an existing image to offer Reset back to.
-      original_image_id = @user.image_id
-      @user.image = new_attached_image(:user)
-      @show_reset_link = @user.image_id_changed? && original_image_id.present?
+      # re-render has an existing image to offer Reset back to, and
+      # what a stale/tampered image_id should fall back to.
+      original_image = @user.image
+      @user.image = new_attached_image(:user, current_image: original_image)
+      @show_reset_link = @user.image_id_changed? && original_image.present?
 
       [:name, :notes, :mailing_address].each do |arg|
         val = params[:user][arg].to_s
