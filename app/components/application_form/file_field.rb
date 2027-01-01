@@ -86,7 +86,7 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     def render_file_input_button
       Button(tag: :span, class: "file-field", name: button_text,
-             icon: :upload, show_label: :always) do
+             icon: :upload, show_label: :always, append_block: true) do
         input(**file_input_attributes, type: "file")
       end
     end

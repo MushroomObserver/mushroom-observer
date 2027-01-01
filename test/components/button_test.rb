@@ -89,12 +89,42 @@ class ButtonTest < ComponentTestCase
     assert_html(html, "button .block-sentinel", text: "from block")
   end
 
+  def test_block_replaces_name_by_default
+    html = render(ButtonWithNameAndBlock.new)
+
+    assert_html(html, "button .block-sentinel", text: "from block")
+    assert_no_html(html, "button", text: "Label")
+  end
+
+  def test_append_block_renders_name_and_block
+    html = render(ButtonWithAppendedNameAndBlock.new)
+
+    assert_html(html, "button", text: "Label")
+    assert_html(html, "button .block-sentinel", text: "from block")
+  end
+
   private
 
   # Wrapper so the block executes in a Phlex render context.
   class ButtonWithBlock < Components::Base
     def view_template
       render(Components::Button.new) do
+        span(class: "block-sentinel") { plain("from block") }
+      end
+    end
+  end
+
+  class ButtonWithNameAndBlock < Components::Base
+    def view_template
+      render(Components::Button.new(name: "Label")) do
+        span(class: "block-sentinel") { plain("from block") }
+      end
+    end
+  end
+
+  class ButtonWithAppendedNameAndBlock < Components::Base
+    def view_template
+      render(Components::Button.new(name: "Label", append_block: true)) do
         span(class: "block-sentinel") { plain("from block") }
       end
     end
