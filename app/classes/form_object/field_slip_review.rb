@@ -71,6 +71,9 @@ class FormObject::FieldSlipReview < FormObject::Base
   MISPLACED_INAT_ID =
     %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
   UNBROKEN_INAT_ID = /\A\d{8,9}\z/
+  # The way people write a long number ("387 307 044"), so the spaces
+  # are no misread digits.
+  GROUPED_INAT_ID = /\A\d{2,3}(?: \d{3}){2}\z/
 
   def self.build(extract:, observation:, user: nil)
     template = extract.template
@@ -114,16 +117,18 @@ class FormObject::FieldSlipReview < FormObject::Base
   end
 
   # The iNat row shows the misplaced id as read, since a separator in it
-  # may be a misread digit ("3873/4240" was 387314240).
+  # may be a misread digit ("3873/4240" was 387314240), unless it is
+  # grouped in threes, which is shown joined up.
   def self.with_suggestion(rows, suggestion)
     return rows unless suggestion
 
+    value = suggestion[:value]
+    value = value.delete(" ") if GROUPED_INAT_ID.match?(value)
     rows.map do |row|
       next row unless row.inat_row?
 
-      row.with(extracted: suggestion[:value],
-               suggested_from: suggestion[:field],
-               changes: stored_inat_code(row.current) != suggestion[:value])
+      row.with(extracted: value, suggested_from: suggestion[:field],
+               changes: stored_inat_code(row.current) != value)
     end
   end
 

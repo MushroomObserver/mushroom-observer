@@ -281,6 +281,13 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert(row.default_use?)
   end
 
+  def test_a_misplaced_inat_number_in_groups_of_three_is_ticked_joined
+    row = row_for(build(fields: { "Notes" => "387 307 044" }), "Other Codes")
+
+    assert_equal("387307044", row.extracted)
+    assert(row.default_use?)
+  end
+
   def test_a_misplaced_inat_number_already_stored_is_no_change
     @obs.update_columns(
       notes: { Other_Codes: FieldSlipNotesBuilder.inat_link("386905304") }
