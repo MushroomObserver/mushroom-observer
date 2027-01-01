@@ -41,6 +41,7 @@ module CupriteHelpers
       loop do
         break if yield
 
+        # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
         # pacing; the block above is the state check on each pass.
         sleep(0.1)
       end

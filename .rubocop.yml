@@ -306,6 +306,7 @@ MO/NoSleepInSystemTests:
   Enabled: true
   Include:
     - "test/system/**/*.rb"
+    - "test/test_helpers/system/**/*.rb"
 
 MO/NoUnscopedAssertText:
   Description: >-
