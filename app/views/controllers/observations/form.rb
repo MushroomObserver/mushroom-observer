@@ -164,10 +164,23 @@ module Views::Controllers::Observations
     def render_images_details_panel
       render(images_details_panel) do |panel|
         panel.with_heading { "#{:images.ti} + #{:show_observation_details.l}" }
+        render_thumb_image_id_field
         render_images_body(panel)
         render_upload_body(panel)
         render_details_body(panel)
       end
+    end
+
+    # Emitted before the carousel's thumb-select radios (same `name`,
+    # `Form::UploadGallery::Item#button_to_set_thumb_img`) so a
+    # checked radio is posted after this hidden field and wins --
+    # posted after this one, the checked radio's value wins in Rails'
+    # param parsing. A hidden input has no visual footprint, so
+    # moving it ahead of render_images_body/render_upload_body
+    # doesn't affect layout.
+    def render_thumb_image_id_field
+      input(type: "hidden", name: "observation[thumb_image_id]",
+            value: "", autocomplete: "off")
     end
 
     def images_details_panel

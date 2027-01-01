@@ -92,6 +92,7 @@ module Views::Controllers::GlossaryTerms
     def render_image_management
       render(images_panel) do |panel|
         panel.with_heading { :images.ti }
+        render_thumb_image_id_field
         render_carousel_body(panel)
         render_upload_body(panel)
       end
@@ -115,7 +116,6 @@ module Views::Controllers::GlossaryTerms
         DropPasteHint(wrap_class: "d-block mt-1")
         render_good_image_ids_field
         render_reused_image_ids_field
-        render_thumb_image_id_field
       end
     end
 
@@ -173,8 +173,11 @@ module Views::Controllers::GlossaryTerms
             data: { "#{UPLOAD_CONTROLLER}-target": "reusedImageIds" })
     end
 
-    # Static hidden sidecar, same convention as Observation's -- see
-    # Views::Controllers::Observations::Form::Upload#render_thumb_image_id_field.
+    # Emitted before the carousel's thumb-select radios (same `name`,
+    # `Form::UploadGallery::Item#button_to_set_thumb_img`) so a
+    # checked radio is posted after this hidden field and wins in
+    # Rails' param parsing. Same convention as Observation's -- see
+    # Views::Controllers::Observations::Form#render_thumb_image_id_field.
     def render_thumb_image_id_field
       input(type: "hidden", name: "glossary_term[thumb_image_id]",
             value: "", autocomplete: "off")

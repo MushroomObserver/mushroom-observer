@@ -18,7 +18,6 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
     DropPasteHint(wrap_class: "d-block mt-1")
     render_good_image_ids_field
     render_reused_image_ids_field
-    render_thumb_image_id_field
   end
 
   private
@@ -42,18 +41,5 @@ class Views::Controllers::Observations::Form::Upload < Views::Base
       value: "",
       data: { "form-images--observation-target" => "reusedImageIds" }
     )
-  end
-
-  # Static hidden sidecar for `observation[thumb_image_id]`. Ensures
-  # the param is *always* submitted (defaulting to ""), so removing
-  # the currently-selected thumb image without picking another one
-  # clears the model field rather than retaining a now-deleted image
-  # id. The actual thumb selection is the checked radio in
-  # `Form::UploadGallery::Item#button_to_set_thumb_img`; the radios share the
-  # same `name`, are posted AFTER this hidden in form order, and the
-  # checked one's value wins in Rails' param parsing.
-  def render_thumb_image_id_field
-    input(type: "hidden", name: "observation[thumb_image_id]",
-          value: "", autocomplete: "off")
   end
 end
