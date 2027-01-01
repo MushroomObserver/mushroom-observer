@@ -34,7 +34,7 @@ class ProjectsControllerTest < FunctionalTestCase
         "end_date(2i)" => end_date&.month,
         "end_date(3i)" => end_date&.day,
         dates_any: opts.fetch(:dates_any, "false"),
-        upload: {
+        image: {
           license_id: licenses(:ccnc25).id,
           copyright_holder: "Someone Else",
           copyright_year: 2023
@@ -797,7 +797,7 @@ class ProjectsControllerTest < FunctionalTestCase
     params = build_params("With background", "With background")
     project = projects(:eol_project)
     params[:id] = project.id
-    params[:project][:upload][:image] = file
+    params[:project][:image][:upload] = file
     File.stub(:rename, false) do
       login("rolf", "testpassword")
       put(:update, params: params)
@@ -808,7 +808,7 @@ class ProjectsControllerTest < FunctionalTestCase
     project.reload
     assert_equal(num_images + 1, Image.count)
     assert_equal(Image.last.id, project.image_id)
-    upload = params[:project][:upload]
+    upload = params[:project][:image]
     assert_equal(upload[:copyright_holder],
                  project.image.copyright_holder)
     assert_equal(upload[:copyright_year], project.image.when.year)
@@ -821,7 +821,7 @@ class ProjectsControllerTest < FunctionalTestCase
     params = build_params("Bad banner", "Bad banner")
     project = projects(:eol_project)
     params[:id] = project.id
-    params[:project][:upload][:image] = file
+    params[:project][:image][:upload] = file
     image = images(:peltigera_image)
     image.stub(:process_image, false) do
       File.stub(:rename, false) do
@@ -842,7 +842,7 @@ class ProjectsControllerTest < FunctionalTestCase
     params = build_params("Bad banner", "Bad banner")
     project = projects(:eol_project)
     params[:id] = project.id
-    params[:project][:upload][:image] = file
+    params[:project][:image][:upload] = file
     image = images(:peltigera_image)
     image.stub(:save, false) do
       File.stub(:rename, false) do

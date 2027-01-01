@@ -173,6 +173,37 @@ class CheckboxFieldTest < ComponentTestCase
                       "[value='1']")
   end
 
+  # Regression: a custom checked_value/unchecked_value (e.g. "yes"/"no")
+  # must recompute `checked` via string comparison against the field's
+  # value -- Superform's default `checked` logic assumes the boolean
+  # "1"/"0" pair and leaves the box unchecked otherwise.
+  def test_checkbox_field_custom_checked_value_checks_matching_field
+    form = render_comment_form(Comment.new(summary: "yes")) do
+      checkbox_field(:summary, label: "Custom",
+                               checked_value: "yes",
+                               unchecked_value: "no")
+    end
+
+    assert_html(form,
+                "input[type='hidden'][name='comment[summary]']" \
+                "[value='no']")
+    assert_html(form,
+                "input[type='checkbox'][name='comment[summary]']" \
+                "[value='yes'][checked]")
+  end
+
+  def test_checkbox_field_custom_checked_value_unchecks_other_field
+    form = render_comment_form(Comment.new(summary: "no")) do
+      checkbox_field(:summary, label: "Custom",
+                               checked_value: "yes",
+                               unchecked_value: "no")
+    end
+
+    assert_html(form,
+                "input[type='checkbox'][name='comment[summary]']" \
+                "[value='yes']:not([checked])")
+  end
+
   def test_checkbox_field_accepts_string_name
     form = render_comment_form do
       checkbox_field("member[specimen]", value: "1", checked: true,

@@ -11,20 +11,20 @@ module Views::Controllers::Account::Profile
     end
 
     # User without a profile image: upload button reads "Upload
-    # photo...", and every field submits under user[upload][] cross-
+    # photo...", and every field submits under user[image][] cross-
     # associated to Form's id (not a DOM descendant of it).
     def test_user_without_image
       user = users(:mary)
       html = render_form(user:)
 
       assert_html(html, "input[type='file']" \
-                        "[name='user[upload][image]']" \
+                        "[name='user[image][upload]']" \
                         "[form='#{Form::ID}']")
-      assert_html(html, "input[name='user[upload][copyright_holder]']" \
+      assert_html(html, "input[name='user[image][copyright_holder]']" \
                         "[form='#{Form::ID}']")
-      assert_html(html, "select[name='user[upload][copyright_year]']" \
+      assert_html(html, "select[name='user[image][copyright_year]']" \
                         "[form='#{Form::ID}']")
-      assert_html(html, "select[name='user[upload][license_id]']" \
+      assert_html(html, "select[name='user[image][license_id]']" \
                         "[form='#{Form::ID}']")
 
       assert_html(html, ".file-field", text: "#{:upload_photo.l}...")
@@ -52,10 +52,10 @@ module Views::Controllers::Account::Profile
       assert_html(html, ".file-field", text: "#{:upload_new_photo.l}...")
       assert_not_includes(html, "#{:upload_photo.l}...")
 
-      assert_html(html, "input[name='user[upload][copyright_holder]']" \
+      assert_html(html, "input[name='user[image][copyright_holder]']" \
                         "[value='#{image.copyright_holder}']")
       assert_html(html,
-                  "select[name='user[upload][copyright_year]'] " \
+                  "select[name='user[image][copyright_year]'] " \
                   "option[value='#{image.when.year}'][selected]")
     end
 

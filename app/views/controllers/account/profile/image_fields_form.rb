@@ -23,26 +23,26 @@ module Views::Controllers::Account::Profile
     end
 
     def view_template
-      namespace(:upload) do |upload|
+      namespace(:image) do |image|
         div(class: "text-center mb-3") do
-          render_upload_image_field(upload)
+          render_upload_image_field(image.field(:upload),
+                                    "#{image_file_label}...",
+                                    form: Form::ID) do
+            render_file_field_append
+          end
           render_reuse_image_row
         end
-        render_copyright_fields(upload)
+        render_copyright_fields(
+          image,
+          { copyright_holder: @copyright_holder,
+            copyright_year: @copyright_year,
+            licenses: @licenses, upload_license_id: @upload_license_id },
+          form: Form::ID
+        )
       end
     end
 
     private
-
-    def render_upload_image_field(upload)
-      file_component = upload.field(:image).file(
-        wrapper_options: { label: false,
-                           button_text: "#{image_file_label}..." },
-        form: Form::ID
-      )
-      file_component.with_append { render_file_field_append }
-      render(file_component)
-    end
 
     def render_file_field_append
       Help(element: :span, content: "(33%)", class: "ml-2")
@@ -57,53 +57,6 @@ module Views::Controllers::Account::Profile
                icon: tab.html_options[:icon], show_label: :always,
                class: "ml-2")
       end
-    end
-
-    def render_copyright_fields(upload)
-      div(class: "mb-2") { strong { plain(:image_copyright_holder.l) } }
-      render_copyright_warning
-      div(class: "form-row align-items-center") do
-        div(class: "col-auto") { render_upload_copyright_holder(upload) }
-        div(class: "col-auto") { render_upload_year(upload) }
-      end
-      render_upload_license(upload)
-    end
-
-    def render_upload_copyright_holder(upload)
-      render(
-        upload.field(:copyright_holder).text(
-          wrapper_options: { label: :name.ti, inline: true },
-          value: @copyright_holder, form: Form::ID
-        )
-      )
-    end
-
-    def render_upload_year(upload)
-      render(
-        upload.field(:copyright_year).select(
-          upload_year_options,
-          wrapper_options: { label: :when.ti, inline: true },
-          selected: @copyright_year, form: Form::ID
-        )
-      )
-    end
-
-    def render_upload_license(upload)
-      # `@licenses` is Rails-shape `[[label, value], ...]` (from
-      # `License.available_names_and_ids`); pass through.
-      render(upload.field(:license_id).select(
-               @licenses,
-               wrapper_options: { label: :license.ti },
-               selected: @upload_license_id, form: Form::ID
-             ))
-    end
-
-    def render_copyright_warning
-      Help(content: :image_copyright_warning.l, class: "d-block w-100 mt-1")
-    end
-
-    def upload_year_options
-      (1980..Time.zone.now.year).to_a.reverse.map { |y| [y.to_s, y] }
     end
 
     def image_file_label

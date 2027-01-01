@@ -39,5 +39,18 @@ module Tab::GlossaryTerm
       assert_equal(routes.edit_glossary_term_path(@term.id), tab.path)
       assert_includes(tab.html_options[:class], "edit_glossary_term_link")
     end
+
+    def test_reuse_images
+      tab = Tab::GlossaryTerm::ReuseImages.new(term: @term)
+
+      assert_equal(:image_reuse_images.t, tab.title)
+      assert_equal(
+        routes.images_reuse_path(target_type: "GlossaryTerm",
+                                 target_id: @term.id),
+        tab.path
+      )
+      assert_equal(:reuse, tab.html_options[:icon])
+      assert_objs_equal(@term, tab.model)
+    end
   end
 end

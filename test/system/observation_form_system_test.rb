@@ -293,7 +293,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
     alert_text = begin
                    # The forced process_image failure makes
-                   # Observations::Images::UploadsController log
+                   # Images::UploadsController log
                    # UPLOAD_FAILED error -- expected here,
                    # so stub it rather than let it print.
                    Rails.logger.stub(:error, nil) do
@@ -2195,7 +2195,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   def assert_observation_has_correct_image(expected_values)
     new_obs = Observation.last
     new_imgs = Image.last(2)
-    assert_obj_arrays_equal(new_imgs, new_obs.images)
+    # Uploads run concurrently, so which image's request lands (and
+    # gets attached) first is not deterministic -- compare as sets.
+    assert_obj_arrays_equal(new_imgs, new_obs.images, :sort)
     # Dates are no longer copied from image to obs/other images
     # assert_dates_equal(expected_values[:when], new_imgs[0].when)
     assert_equal(expected_values[:user].legal_name,
