@@ -33,7 +33,14 @@ export default class extends Controller {
       responseKind: "turbo-stream",
       query: { image_ids: [checkbox.value] }
     })
-    if (!response.ok) checkbox.checked = false
+    if (!response.ok) {
+      checkbox.checked = false
+      return
+    }
+    // The checkbox may have been unchecked while this request was in
+    // flight -- removeImage found nothing to remove at that point, so
+    // reconcile now that the item has actually landed.
+    if (!checkbox.checked) this.removeImage(checkbox.value)
   }
 
   removeImage(id) {

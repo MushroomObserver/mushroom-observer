@@ -1378,6 +1378,39 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_not_includes(obs.reload.image_ids, image.id)
   end
 
+  # strip_gps! rewrites the image file on disk immediately -- unlike the
+  # attachment above, rollback_newly_attached_images can't undo that. An
+  # invalid field_code caught after attach_good_images must not let the
+  # strip run on this failed submission.
+  def test_update_invalid_field_slip_code_does_not_strip_gps
+    obs = observations(:detailed_unknown_obs)
+    login(obs.user.login)
+
+    setup_image_dirs
+    fixture = "#{MO.root}/test/images/geotagged.jpg"
+    new_image = images(:unused_image)
+    assert_not_includes(obs.image_ids, new_image.id, "premise: photo is new")
+    assert_false(new_image.gps_stripped)
+
+    orig_file = new_image.full_filepath("orig")
+    path = orig_file.sub(%r{/[^/]*$}, "")
+    FileUtils.mkdir_p(path) unless File.directory?(path)
+    FileUtils.cp(fixture, orig_file)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            gps_hidden: "1",
+            good_image_ids: (obs.image_ids + [new_image.id]).join(" ")
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_false(new_image.reload.gps_stripped)
+    assert_equal(File.size(fixture), File.size(orig_file))
+  end
+
   # `validate_field_slip` rejects both of these before the save, so the
   # post-save branches only fire when the slip changed underneath us
   # between validation and application. A real race can't be staged, so

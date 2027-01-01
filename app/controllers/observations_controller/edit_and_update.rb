@@ -143,9 +143,13 @@ module ObservationsController::EditAndUpdate
     # Only once nothing above has failed -- a removed image otherwise
     # stays detached, and an edited good_image's fields otherwise
     # persist, even when a later validation (field slip, project
-    # conflicts) sends the user back to fix the form.
+    # conflicts) sends the user back to fix the form. strip_images!
+    # is irreversible (rewrites the file on disk), so it waits here
+    # too -- run earlier, it would permanently strip GPS data from a
+    # reused image even when the update it was part of then failed.
     detach_removed_images
     persist_good_image_edits!
+    strip_images! if @observation.gps_hidden
     update_projects
     update_species_lists
     redirect_to_observation_or_create_location
@@ -181,10 +185,6 @@ module ObservationsController::EditAndUpdate
     validate_projects
     validate_field_slip
     try_to_upload_images
-    # After try_to_upload_images, like Create -- a reused or freshly
-    # uploaded image isn't in @observation.images until attach_good_images
-    # runs, so stripping earlier missed it.
-    strip_images! if @observation.gps_hidden
     ensure_thumb_image
     try_to_save_location_if_new(@observation)
     try_to_update_observation_if_there_are_changes
