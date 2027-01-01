@@ -105,6 +105,34 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     assert_equal(license, project.image.license)
   end
 
+  # Regression: a dropped file used to stage only a client-side
+  # preview, not touching the select/take-photo inputs the form
+  # submits -- Save silently saved the Project with no image.
+  # image-attachment#stageDroppedFile copies the dropped file onto
+  # the select input before staging it.
+  def test_new_project_image_drag_drop_upload
+    setup_image_dirs
+    user = users(:rolf)
+    title = "New Record Drag Drop Project"
+    assert_nil(Project.find_by(title: title))
+
+    login!(user)
+    visit(new_project_path)
+    assert_selector("body.projects__new")
+
+    fill_in("project_title", with: title)
+    image_path = Rails.root.join("test/images/Coprinus_comatus.jpg")
+    drop_file_on_form(image_path)
+
+    assert_selector("#project_image_copyright_holder", wait: 5)
+    click_button(:create.ti)
+
+    assert_selector("body.projects__show", wait: 10)
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_not_nil(project.image, "Project should have an attached image")
+  end
+
   # A new GlossaryTerm has no id yet, so the selected file uploads to
   # the shared per-image endpoint and attaches after Save -- the same
   # good_image_ids flow the edit test above exercises on an existing
@@ -430,5 +458,33 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     assert_selector("#carousel_item_#{image2.id}.active")
 
     assert_empty(term.reload.images)
+  end
+
+  private
+
+  # Cuprite has no native drop-a-file gesture, so this builds one:
+  # attach the file to a throwaway hidden input to get a File object
+  # with bytes, wrap it in a DataTransfer, and dispatch a drop event
+  # on the form carrying that DataTransfer -- the shape
+  # drag_drop_paste.js's drop listener reads.
+  def drop_file_on_form(path)
+    execute_script(<<~JS)
+      const probe = document.createElement("input");
+      probe.type = "file";
+      probe.id = "drop_probe";
+      document.body.appendChild(probe);
+    JS
+    attach_file("drop_probe", path, visible: :all)
+    execute_script(<<~JS)
+      const probe = document.getElementById("drop_probe");
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(probe.files[0]);
+      probe.remove();
+      const event = new DragEvent("drop", {
+        bubbles: true, cancelable: true, dataTransfer: dataTransfer
+      });
+      document.querySelector("form[data-controller~='image-attachment']")
+        .dispatchEvent(event);
+    JS
   end
 end

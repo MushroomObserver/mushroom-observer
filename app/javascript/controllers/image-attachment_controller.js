@@ -30,7 +30,7 @@ export default class extends Controller {
   // multi-file drop or paste still only stages the first.
   connect() {
     this.unbindDragDropPaste = bindDragDropPaste(
-      this.element, (files) => this.addFiles([files[0]])
+      this.element, (files) => this.stageDroppedFile(files[0])
     );
   }
 
@@ -45,6 +45,20 @@ export default class extends Controller {
   // handler name the form-images carousel controllers use.
   addSelectedFiles({ target }) {
     this.addFiles(target.files)
+  }
+
+  // A dropped/pasted file never touches a real <input type="file">,
+  // so the record's form would submit nothing for it. Copy it onto
+  // the select input via DataTransfer -- the same element the file
+  // picker itself fills -- and clear the take-photo input, since
+  // both share one `[file]` name and the last non-blank one wins.
+  stageDroppedFile(file) {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(file)
+    const [selectInput, ...otherInputs] = this.uploadTargets
+    selectInput.files = dataTransfer.files
+    otherInputs.forEach((input) => { input.value = "" })
+    this.addFiles(selectInput.files)
   }
 
   addFiles(files) {
