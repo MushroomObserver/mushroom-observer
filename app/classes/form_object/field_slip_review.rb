@@ -139,12 +139,14 @@ class FormObject::FieldSlipReview < FormObject::Base
 
   # Only offered while the iNat field itself reads blank, so nothing the
   # slip says there is ever displaced. Looks in the fields that land in
-  # the notes: dates and coordinates hold digit runs of their own.
+  # the notes, other than dates: dates and coordinates hold digit runs
+  # of their own, and an ISO date ("2026-08-15") reads as eight digits.
   def self.misplaced_inat_id(extract, template)
     return nil if extract.value_for(template.inat_codes_field).present?
 
     template.fields.each do |field, target|
       next unless target.to_s.start_with?("notes.")
+      next if field.match?(/\bdate\b/i)
 
       raw = extract.value_for(field).to_s[MISPLACED_INAT_ID]
       return { field: field, value: raw } if raw

@@ -308,6 +308,13 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
                        "Other Codes").suggested_from)
   end
 
+  def test_no_suggestion_from_an_id_date
+    review = build(template: "dbg", fields: { "ID Date" => "2026-08-15" })
+
+    assert_nil(row_for(review, "iNaturalist").suggested_from)
+    assert_not(review.inat_code)
+  end
+
   # ---------- DBG template ----------
 
   # The rows follow the extract's own template, and the special rows
