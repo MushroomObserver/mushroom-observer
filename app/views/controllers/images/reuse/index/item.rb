@@ -2,9 +2,13 @@
 
 # One grid card: thumbnail (no link -- see Components::Image::Base's
 # `link:` prop), filename/badge/date/who, and a footer action --
-# "Use" for a single-image target, a Stimulus-staged "Use" for the
-# pane context, or a checkbox for a multi-select target (see
-# Index::Grid::MULTI_SELECT_TARGETS).
+# "Use" for a single-image target on the full page, a Stimulus-staged
+# "Use" for any target inside the pane, or a toggling checkbox for a
+# multi-select target (see Index::Grid::MULTI_SELECT_TARGETS) inside
+# the pane. A multi-select target on a direct full-page visit has no
+# carousel to stage into, so it falls back to the same immediate
+# "Use" POST a single-image target gets there -- one pick per visit,
+# not several.
 module Views::Controllers::Images::Reuse
   class Index::Item < Views::Base
     prop :image, ::Image
@@ -39,15 +43,22 @@ module Views::Controllers::Images::Reuse
     # ::after something to stretch to fill, panel-active gives the
     # same hover affordance as Grid::Box::Footer's identify footer.
     def footer_classes
-      return "log-footer text-center" unless @multi_select
+      return "log-footer text-center" unless checkbox?
 
       "log-footer text-center panel-active position-relative"
     end
 
     def footer_data
-      return {} unless @multi_select
+      return {} unless checkbox?
 
       { controller: "checkbox-zone", action: "click->checkbox-zone#toggle" }
+    end
+
+    # The toggling checkbox needs the pane's carousel to stage into --
+    # a direct full-page visit has none, so it falls back to the
+    # immediate "Use" POST instead.
+    def checkbox?
+      @multi_select && @pane_mode
     end
 
     def render_thumbnail
@@ -64,7 +75,7 @@ module Views::Controllers::Images::Reuse
     end
 
     def render_action
-      @multi_select ? render_select_checkbox : render_use_button
+      checkbox? ? render_select_checkbox : render_use_button
     end
 
     def render_filename_and_badge_row

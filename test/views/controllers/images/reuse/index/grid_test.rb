@@ -19,10 +19,12 @@ module Views::Controllers::Images::Reuse
       assert_html(html, "#box_#{other_image.id}")
     end
 
-    # Observation/GlossaryTerm are multi-select -- a checkbox per card
-    # that toggles immediately, no id-entry form.
-    def test_multi_select_target_has_no_form_but_has_toggle_checkboxes
-      html = render_grid(target: @obs, objects: [@image])
+    # Observation/GlossaryTerm are multi-select -- inside the pane
+    # (where there's a carousel to stage into) a checkbox per card
+    # toggles immediately, no id-entry form.
+    def test_multi_select_target_in_pane_has_no_form_but_has_toggle_checkboxes
+      html = render_grid(target: @obs, objects: [@image],
+                         render_pagination: true)
 
       assert_no_html(html, "input[name='image_reuse[img_id]']")
       assert_html(
@@ -30,6 +32,16 @@ module Views::Controllers::Images::Reuse
         "input[type='checkbox'][name='image_ids[]'][value='#{@image.id}']" \
         "[data-action='change->form-images--reuse-selections#toggle']"
       )
+    end
+
+    # A direct full-page visit has no carousel to stage into, so a
+    # multi-select target falls back to the same per-image "Use" POST
+    # a single-select target gets there.
+    def test_multi_select_target_on_full_page_has_use_buttons_no_checkboxes
+      html = render_grid(target: @obs, objects: [@image])
+
+      assert_no_html(html, "input[type='checkbox']")
+      assert_html(html, "button[type='submit']", text: :use.ti)
     end
 
     # User/Project are single-select -- the id-entry form plus a

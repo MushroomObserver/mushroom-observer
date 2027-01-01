@@ -3,11 +3,13 @@
 # The paginated grid of thumbnails shared by the full-page `Index`
 # (Project/Profile, and a direct visit for any target) and `Pane`
 # (the turbo_stream body of any form's inline Reuse picker, opened via
-# content-pane_controller.js). `Observation`/`GlossaryTerm` get a
-# checkbox per card that toggles immediately -- checking stages that
-# image into the caller's carousel via JS, unchecking removes it,
-# nothing attaches here. `User`/`Project` pick one image at a time via
-# its "Use" button. Each card is an `Index::Item`.
+# content-pane_controller.js). Inside the pane, `Observation`/
+# `GlossaryTerm` get a checkbox per card that toggles immediately --
+# checking stages that image into the caller's carousel via JS,
+# unchecking removes it, nothing attaches here. `User`/`Project`, and
+# any target reached by a direct full-page visit, pick one image at a
+# time via its "Use" button, which attaches right away. Each card is
+# an `Index::Item`.
 module Views::Controllers::Images::Reuse
   class Index::Grid < Views::Base
     MULTI_SELECT_TARGETS = [::Observation, ::GlossaryTerm].freeze

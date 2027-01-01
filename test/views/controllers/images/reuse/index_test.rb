@@ -10,18 +10,22 @@ module Views::Controllers::Images::Reuse
       @obs = observations(:minimal_unknown_obs)
     end
 
-    # Observation is a multi-select target -- a toggling checkbox per
-    # card instead of the id-entry form, no per-image attach.
-    def test_renders_checkbox_grid_for_observation
+    # Observation is a multi-select target, but a direct full-page
+    # visit has no carousel for a checkbox to stage into -- same
+    # per-image "Use" POST as a single-select target, no id-entry
+    # form, no checkboxes.
+    def test_renders_use_button_grid_for_observation
       image = images(:in_situ_image)
       html = render_index(objects: [image])
 
       assert_no_html(html, "input[name='image_reuse[img_id]']")
+      assert_no_html(html, "input[type='checkbox']")
       assert_html(html, "#box_#{image.id}")
       assert_html(
         html,
-        "input[type='checkbox'][value='#{image.id}']" \
-        "[data-action='change->form-images--reuse-selections#toggle']"
+        "form[action='#{routes.reuse_image_path(image.id,
+                                                target_type: "Observation",
+                                                target_id: @obs.id)}']"
       )
     end
 

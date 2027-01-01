@@ -35,8 +35,8 @@ module Views::Controllers::Images::Reuse
                         "[href='#{routes.user_path(@image.user.id)}']")
     end
 
-    def test_multi_select_renders_checkbox_not_use_button
-      html = render_item(target: @obs, multi_select: true)
+    def test_multi_select_in_pane_renders_checkbox_not_use_button
+      html = render_item(target: @obs, multi_select: true, pane_mode: true)
 
       assert_html(
         html,
@@ -49,6 +49,19 @@ module Views::Controllers::Images::Reuse
                   "[data-controller='checkbox-zone']" \
                   "[data-action='click->checkbox-zone#toggle']")
       assert_no_html(html, "button[type='submit']", text: :use.ti)
+    end
+
+    # No carousel to stage into outside the pane -- falls back to the
+    # same immediate "Use" POST a single-image target gets.
+    def test_multi_select_outside_pane_renders_use_button_not_checkbox
+      html = render_item(target: @obs, multi_select: true)
+
+      expected = routes.reuse_image_path(
+        @image.id, target_type: "Observation", target_id: @obs.id
+      )
+      assert_html(html, "form[action='#{expected}'][method='post']")
+      assert_html(html, "button[type='submit']", text: :use.ti)
+      assert_no_html(html, "input[type='checkbox']")
     end
 
     def test_single_target_use_button_posts_to_attach_path
