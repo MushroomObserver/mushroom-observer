@@ -71,7 +71,7 @@ class FormObject::FieldSlipReview < FormObject::Base
   MISPLACED_INAT_ID =
     %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
   UNBROKEN_INAT_ID = /\A\d{8,9}\z/
-  # The way people write a long number ("387 307 044"), so the spaces
+  # A common way of writing a long number ("387 307 044"), so the spaces
   # are no misread digits.
   GROUPED_INAT_ID = /\A\d{2,3}(?: \d{3}){2}\z/
 
