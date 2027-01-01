@@ -123,8 +123,13 @@ class FormObject::FieldSlipReview < FormObject::Base
 
       row.with(extracted: suggestion[:value],
                suggested_from: suggestion[:field],
-               changes: row.current.to_s.strip != suggestion[:value])
+               changes: stored_inat_code(row.current) != suggestion[:value])
     end
+  end
+
+  # The Observation may hold the iNat id as the link the save writes.
+  def self.stored_inat_code(current)
+    FieldSlipNotesBuilder.inat_code(current.to_s.strip)
   end
 
   # Only offered while the iNat field itself reads blank, so nothing the

@@ -281,6 +281,17 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert(row.default_use?)
   end
 
+  def test_a_misplaced_inat_number_already_stored_is_no_change
+    @obs.update_columns(
+      notes: { Other_Codes: FieldSlipNotesBuilder.inat_link("386905304") }
+    )
+    row = row_for(build(fields: { "Notes" => "Photo 386905304" }),
+                  "Other Codes")
+
+    assert_not(row.changes)
+    assert_not(row.default_use?)
+  end
+
   def test_no_suggestion_beside_a_read_of_the_inat_field_or_from_dates
     assert_nil(row_for(build(fields: { "Notes" => "Photo 3873/4240",
                                        "Other Codes" => "DNA 12" }),
