@@ -45,10 +45,16 @@ class Image
     end
 
     # Rails' multi-param date shape (`image[when(1i)]`), same as every
-    # other date field in the app.
+    # other date field in the app. Falls back to today on an
+    # impossible combination (e.g. a day/month that doesn't exist)
+    # instead of raising -- this runs from request params, some of
+    # it user-typed, with no rescue further up several of its
+    # callers' stacks.
     def self.date_from_params(args)
       Date.new(args["when(1i)"].to_i, args["when(2i)"].to_i,
                args["when(3i)"].to_i)
+    rescue ArgumentError
+      Time.zone.today
     end
   end
 end

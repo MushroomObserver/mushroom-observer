@@ -123,6 +123,12 @@ class Image::UploadTest < UnitTestCase
   end
 
   def test_date_from_params_missing_when_key
-    assert_raises(ArgumentError) { Image::Upload.date_from_params({}) }
+    assert_equal(Time.zone.today, Image::Upload.date_from_params({}))
+  end
+
+  def test_date_from_params_impossible_date_falls_back_to_today
+    args = { "when(1i)" => "2021", "when(2i)" => "2", "when(3i)" => "30" }
+
+    assert_equal(Time.zone.today, Image::Upload.date_from_params(args))
   end
 end
