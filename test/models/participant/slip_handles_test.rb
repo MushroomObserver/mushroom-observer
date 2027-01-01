@@ -58,7 +58,7 @@ class Participant::SlipHandlesTest < UnitTestCase
     assert_match(/not on iNat; perhaps abyssal/, result.note)
   end
 
-  # Misreads of the User's name are linked but not kept as spellings.
+  # A misread of the User's name is kept as a spelling too.
   def test_a_users_handle_gathers_their_spellings
     slip(@one, "Rolf Singer", "@rolfs_inat")
     slip(@two, "Rolf Singar", "@rolfs_inat")
@@ -67,7 +67,8 @@ class Participant::SlipHandlesTest < UnitTestCase
 
     assert_equal(:user, result.action)
     assert_equal(users(:rolf), result.target)
-    assert_equal(["Rolf Singer", "rolfs_inat"], result.spellings)
+    assert_equal(["Rolf Singer", "Rolf Singar", "rolfs_inat"],
+                 result.spellings)
     assert_equal([@one.id, @two.id].sort, result.obs_ids.sort)
   end
 

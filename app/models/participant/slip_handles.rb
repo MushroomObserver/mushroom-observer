@@ -14,8 +14,7 @@
 #   :review      -- left for a person, with the reason in `note`.
 #
 # A name a letter or two off the person's ("Lyla R. Meadow" for "Lyla R.
-# Meader") is a misread: its Observations are linked, since the handle
-# says who collected them, but it is not kept as a spelling.
+# Meader") is kept as a spelling too, since the handle says who it is.
 class Participant::SlipHandles
   # "@mushycarrots", "@ trwight", "iNat: @nbyssl" -- not an email.
   AT_HANDLE = /(?<![\w.])@\s?([a-z][\w-]{2,39})/i
@@ -174,14 +173,14 @@ class Participant::SlipHandles
   def resolve_user(handle, user, found, also: [])
     known = [user.login, user.name, user.unique_text_name, *also].
             compact_blank
-    same, near, odd = sort_names(found.names.keys, known)
+    kept, odd = sort_names(found.names.keys, known)
     if odd.any?
       return review(handle, found, "User #{user.id} (#{user.login}) is " \
                                    "the person; slips say #{odd.join(", ")}")
     end
 
     result(:user, user, login: handle, name: user.unique_text_name,
-                        names: [same, near])
+                        names: kept)
   end
 
   def resolve_name(inat, found)
@@ -210,7 +209,7 @@ class Participant::SlipHandles
   end
 
   def resolve_target(login, name, found)
-    same, near, = sort_names(found.names.keys, [name])
+    kept, = sort_names(found.names.keys, [name])
     existing = Participant.find_by(inat_username: login) ||
                Participant.matching(name)
     if existing && other_handle?(existing, login)
@@ -218,14 +217,12 @@ class Participant::SlipHandles
     end
 
     result(existing ? :participant : :create, existing,
-           login:, name: existing&.name || name, names: [same, near])
+           login:, name: existing&.name || name, names: kept)
   end
 
-  # [the same person, misreads of them, someone else].
+  # [ways of writing the person, names of someone else].
   def sort_names(texts, known)
-    same = texts.select { |text| known.any? { |k| same?(text, k) } }
-    near = (texts - same).select { |text| known.any? { |k| near?(text, k) } }
-    [same, near, texts - same - near]
+    texts.partition { |text| known.any? { |k| near?(text, k) } }
   end
 
   # The name on most of the slips, among those writing one person, and
@@ -297,12 +294,10 @@ class Participant::SlipHandles
       uniq(&:downcase)
   end
 
-  # names: [spellings to keep, misreads to link but not keep].
   def result(action, target, login:, name:, names:)
-    spellings = (names.first + [login]).uniq(&:downcase)
+    spellings = (names + [login]).uniq(&:downcase)
     Result.new(handle: login.downcase, action:, name:, login:, target:,
-               spellings:, obs_ids: linkable(spellings + names.last),
-               note: nil)
+               spellings:, obs_ids: linkable(spellings), note: nil)
   end
 
   def review(handle, found, note)
