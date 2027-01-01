@@ -228,7 +228,7 @@ module Views::Controllers::Projects
     end
 
     def render_image_attachment
-      render(Components::Form::ImageAttachment::Slot.new(
+      render(Components::Form::ImageAttachment::Manager.new(
                target: model, user: @user, record_param: :project,
                preview_class: "banner-image-wrap banner-image-wrap-form mb-2",
                crop_hint: :form_projects_image_crop_hint.l

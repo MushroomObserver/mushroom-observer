@@ -6,7 +6,7 @@
 # (see content-pane_controller.js) replaces this whole id via
 # turbo_stream, outside any form context, so both the preview and the
 # hidden field update in one shot.
-class Components::Form::ImageAttachment::Slot < Components::Base
+class Components::Form::ImageAttachment::Manager < Components::Base
   include Phlex::Slotable
 
   slot :reset_button
@@ -20,7 +20,7 @@ class Components::Form::ImageAttachment::Slot < Components::Base
   prop :centered, _Boolean, default: false
 
   def self.dom_id(target)
-    "#{target.class.name.underscore}_image_slot"
+    "#{target.class.name.underscore}_image_manager"
   end
 
   def view_template

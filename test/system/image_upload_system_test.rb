@@ -143,7 +143,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
   # Clicking Remove on a persisted project's current image clears the
   # slot client-side (preview hidden, image_id blanked) with no
   # request -- only Save writes the detach to the db.
-  def test_project_admin_image_slot_remove
+  def test_project_admin_image_manager_remove
     project = projects(:eol_project)
     assert_not_nil(project.image)
 
@@ -165,7 +165,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
   # Selecting a file for a persisted project with no current image
   # previews it in the same slot a current image would occupy, client-
   # side, before Save attaches it.
-  def test_project_admin_image_slot_upload
+  def test_project_admin_image_manager_upload
     setup_image_dirs
     project = projects(:empty_project)
     assert_nil(project.image)
@@ -200,7 +200,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
 
   # Same slot behavior as Project's, on the profile edit page --
   # Remove clears client-side, Save writes the detach.
-  def test_profile_image_slot_remove
+  def test_profile_image_manager_remove
     user = users(:rolf)
     assert_not_nil(user.image)
 
@@ -222,7 +222,7 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
   # Same slot behavior as Project's -- the file submits with the
   # page's Form, in a column alongside the name/location fields, one
   # Save.
-  def test_profile_image_slot_upload
+  def test_profile_image_manager_upload
     setup_image_dirs
     user = users(:mary)
     assert_nil(user.image)

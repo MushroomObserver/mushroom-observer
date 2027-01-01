@@ -72,7 +72,9 @@ module Images
                           image_id: image.id })
 
       assert_response(:success)
-      assert_select("turbo-stream[action='replace'][target='user_image_slot']")
+      assert_select(
+        "turbo-stream[action='replace'][target='user_image_manager']"
+      )
     end
 
     def test_new_for_project_stages_image
@@ -84,7 +86,7 @@ module Images
 
       assert_response(:success)
       assert_select(
-        "turbo-stream[action='replace'][target='project_image_slot']"
+        "turbo-stream[action='replace'][target='project_image_manager']"
       )
     end
 

@@ -77,7 +77,7 @@ module Images
 
     def slot_stage_stream
       turbo_stream.replace(
-        Components::Form::ImageAttachment::Slot.dom_id(@target),
+        Components::Form::ImageAttachment::Manager.dom_id(@target),
         slot_fragment
       )
     end
@@ -85,12 +85,12 @@ module Images
     def slot_fragment
       case @target
       when ::User
-        Components::Form::ImageAttachment::Slot.new(
+        Components::Form::ImageAttachment::Manager.new(
           target: @target, user: @target, record_param: :user,
-          preview_class: "profile-image-wrap d-block", centered: true
+          preview_class: "profile-image-wrap mx-auto", centered: true
         )
       when ::Project
-        Components::Form::ImageAttachment::Slot.new(
+        Components::Form::ImageAttachment::Manager.new(
           target: @target, user: @user, record_param: :project,
           preview_class: "banner-image-wrap banner-image-wrap-form mb-2",
           crop_hint: :form_projects_image_crop_hint.l

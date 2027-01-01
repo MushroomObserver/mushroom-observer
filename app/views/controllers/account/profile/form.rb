@@ -75,9 +75,9 @@ module Views::Controllers::Account::Profile
     end
 
     def render_image_fields
-      render(Components::Form::ImageAttachment::Slot.new(
+      render(Components::Form::ImageAttachment::Manager.new(
                target: model, user: model, record_param: :user,
-               preview_class: "profile-image-wrap d-block",
+               preview_class: "profile-image-wrap mx-auto",
                centered: true
              )) do |ui|
         ui.with_reset_button { render_reset_staged_image_link } if
