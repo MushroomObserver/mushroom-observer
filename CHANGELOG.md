@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01 (deploy-2027-01-01-23-00)
+
+- Simplify Name creation ([PR5956](https://github.com/MushroomObserver/mushroom-observer/pull/5956), @JoeCohen)
+- Accept link added to IF citation ([PR5960](https://github.com/MushroomObserver/mushroom-observer/pull/5960), @JoeCohen)
+- Tick an iNat id read into another Field Slip field when it is unbroken ([PR5962](https://github.com/MushroomObserver/mushroom-observer/pull/5962), @mo-nathan)
+- Import an iNat record cited by the MO Observation it points to ([PR5964](https://github.com/MushroomObserver/mushroom-observer/pull/5964), @mo-nathan)
+- Offer no tick box for a Field Slip read that changes nothing ([PR5958](https://github.com/MushroomObserver/mushroom-observer/pull/5958), @mo-nathan)
+
 ## 2026-12-31 (deploy-2026-12-31-13-00)
 
 - Keep only a cleaned dump after `db/download_checkpoint` ([PR5933](https://github.com/MushroomObserver/mushroom-observer/pull/5933), @mo-nathan)
