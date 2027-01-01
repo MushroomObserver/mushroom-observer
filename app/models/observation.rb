@@ -1121,21 +1121,21 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   #
   ##############################################################################
 
-  # Add Image to this Observation, making it the thumbnail if none set already.
-  # Saves changes.  Returns Image.
+  # Add Image to this Observation, making it the thumbnail if none set
+  # already. Saves changes. Returns whether the save succeeded.
   def add_image(img)
-    unless images.include?(img)
-      images << img
-      # Check the FK, not the association: reading `thumb_image` after
-      # the form assigned a new thumb_image_id would lazy-load, which
-      # strict_loading (edit_includes) forbids.
-      self.thumb_image = img unless thumb_image_id
-      self.updated_at = Time.zone.now
-      track_change(:added_image)
-      save
-      reload
-    end
-    img
+    return true if images.include?(img)
+
+    images << img
+    # Check the FK, not the association: reading `thumb_image` after
+    # the form assigned a new thumb_image_id would lazy-load, which
+    # strict_loading (edit_includes) forbids.
+    self.thumb_image = img unless thumb_image_id
+    self.updated_at = Time.zone.now
+    track_change(:added_image)
+    success = save
+    reload
+    success
   end
 
   # An observation with images should always have a thumbnail. Before
