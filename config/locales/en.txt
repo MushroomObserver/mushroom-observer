@@ -1477,10 +1477,12 @@
 
   # names/_form_name
   form_names_locked: Lock this name so users cannot change name, author or rank?
-  form_names_detailed_help: For detailed help see <a href="https://docs.google.com/document/d/1xOEIAGzb2NoGfeC1QMvVmwtWK-gYyZqKkt7yKv61WY0" target="_new">Names in Mushroom Observer</a>.
   form_names_text_name: Scientific Name
+  form_names_name_only_help: "Preferred: enter only [:form_names_text_name], then press [:create.ti]. (MO looks up [:authority.ti], [:citation.ti] and [:form_names_icn_id].)"
+  form_names_leave_blank_help: "Preferred: leave [:authority.ti], [:citation.ti] or [:form_names_icn_id] blank to have MO look it up when you press [:save_edits.ti]."
+  form_names_more_details: More details (optional)
+  form_names_rank_from_name: Determined from Scientific Name
   form_names_icn_id: Identifier
-  form_names_identifier_help: "Preferably include the <a href=\"https://www.indexfungorum.org/\">Index Fungorum</a> Registration Identifier or <a href=\"https://www.mycobank.org/\">MycoBank</a> #."
   form_names_misspelling: This name is misspelt.
   form_names_misspelling_it_should_be: It should be
   form_names_taxonomic_notes: Notes on Taxonomy
@@ -1494,7 +1496,7 @@
   form_names_uses: Uses
   form_names_notes: Notes
   form_names_refs: References
-  form_names_text_name_help: "Unformatted taxon name <i>without</i> author info or status info. E.g.: <br>&nbsp;&nbsp; Amanita muscaria var. flavivolvata <br>For a <b>group or clade</b>, select <b>[:rank.ti]</b> “[:rank_group.ti]” above, and add either “group” or “clade” at the end of <b>[:form_names_text_name]</b>. E.g.: <br>&nbsp;&nbsp; Amanita muscaria group <br>&nbsp;&nbsp; Morchella elata clade"
+  form_names_text_name_help: "Unformatted taxon name <i>without</i> author info or status info. E.g.: <br>&nbsp;&nbsp; Amanita muscaria var. flavivolvata <br>For a <b>group or clade</b>, select <b>[:rank.ti]</b> “[:rank_group.ti]” below, and add either “group” or “clade” at the end of <b>[:form_names_text_name]</b>. E.g.: <br>&nbsp;&nbsp; Amanita muscaria group <br>&nbsp;&nbsp; Morchella elata clade <br>For a new name, you can skip <b>[:rank.ti]</b>. But select it if the name is above genus and its ending does not show its rank."
   form_names_author_help: "Include the author using <a href=\"https://www.iapt-taxon.org/nomen/main.php?page=art46\" target=\"_new\">ICN</a> format. <b>[:authority.ti]</b> may also include “sensu” and/or -- for a name that is not a <a href=\"https://mushroomobserver.org/lookups/lookup_glossary_term/legitimate+name\">legitimate name</a> -- status information. E.g.: <br/>&nbsp;&nbsp; (Singer) Jenkins <br>&nbsp;&nbsp; sensu Ginns <br/>&nbsp;&nbsp; N. Siegel & C.F. Schwarz nom. prov."
   form_names_citation_help: "Citation for the <a href=\"https://mushroomobserver.org/lookups/lookup_glossary_term/protologue\">protologue</a> of this name. Include the name of the journal, volume, number, the page where the protologue begins, and year.<br/> Omit “in”, title of the article, author(s).<br>&nbsp;&nbsp; Good: Brittonia 48(4): 489 (1996)<br>&nbsp;&nbsp; Bad: Halling, R.E. 1996. Notes on Collybia. V. Gymnopus section Levipedes in tropical South America with comments on Collybia. Brittonia. 48(4):487-494 <br/>"
   form_names_citation_textilize_note: Citations can be formatted using the <a href="/info/textile_sandbox/new" target="_new">Textile markup system</a>.
@@ -4343,6 +4345,7 @@
   runtime_object_not_in_index: "Can't find [type] #[id] in the results of the current search or index."
   runtime_object_multiple_matches: Multiple [types] match "[match]".
   runtime_prefs_password_no_match: Password and confirmation did not match.
+  runtime_rank_not_determined: "MO can't determine the rank of '[name]'. Please check the spelling and capitalization, or select a [:rank.ti]. Put any author in the [:authority.ti] field."
   runtime_search_has_expired: Your query has expired, please try again.
   runtime_show_observation_success: Successfully changed vote.
   runtime_species_list_clear_success: Successfully removed all observations from list.

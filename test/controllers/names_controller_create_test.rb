@@ -22,8 +22,16 @@ class NamesControllerCreateTest < FunctionalTestCase
 
     assert_form_action(action: :create)
     assert_select("select#name_rank") do
-      assert_select("option[selected]", text: "Species")
+      assert_select("option[selected][value='']",
+                    { text: :form_names_rank_from_name.l },
+                    "Rank should default to being determined from the name")
     end
+    assert_select("#name_details_inner.collapse", { count: 1 },
+                  "Details should be in a collapsible panel")
+    assert_select(
+      "#name_details_inner.#{Components::Collapsible::EXPANDED_CLASS}",
+      { count: 0 }, "Details should start hidden"
+    )
     assert_select("select#name_deprecated") do
       assert_select("option[selected]", text: :accepted.ti)
     end
@@ -297,6 +305,44 @@ class NamesControllerCreateTest < FunctionalTestCase
 
     assert(name = Name.find_by(text_name: text_name), "Failed to create name")
     assert_equal(author, name.author)
+  end
+
+  def test_create_name_rank_determined_from_name
+    login(rolf.login)
+    { "Testgenus" => "Genus",
+      "Testaceae" => "Family",
+      "Testgenus novus" => "Species",
+      "Testgenus alter Smith" => "Species",
+      "Testgenus novus var. minor" => "Variety",
+      "Testgenus novus group" => "Group" }.each do |text_name, rank|
+      post(:create, params: { name: { text_name: text_name, rank: "" } })
+
+      name = Name.find_by(search_name: text_name)
+      assert_not_nil(name, "Should create #{text_name} without a rank")
+      assert_equal(rank, name.rank, "Wrong rank for #{text_name}")
+    end
+  end
+
+  def test_create_name_rank_not_determined
+    text_name = "Amanita Pantherina"
+    author = "Someone"
+    login(rolf.login)
+
+    assert_no_difference("Name.count", "Invalid Name should not be created") do
+      post(:create, params: { name: { text_name: text_name, author: author,
+                                      rank: "" } })
+    end
+
+    assert_flash_error(:runtime_rank_not_determined, name: text_name)
+    assert_unprocessable
+    assert_select("#name_form[data-turbo='true']", { count: 1 },
+                  "Returned form should still submit by Turbo")
+    assert_select("#name_details_inner.#{Components::Collapsible::EXPANDED_CLASS}",
+                  { count: 1 }, "Returned form should show the details")
+    assert_select("#name_author", { text: author },
+                  "Returned form should keep the author")
+    assert_select("select#name_rank option[selected][value='']", { count: 1 },
+                  "Returned form should keep the blank rank")
   end
 
   def test_create_name_rejects_wrong_rank_for_suffix
