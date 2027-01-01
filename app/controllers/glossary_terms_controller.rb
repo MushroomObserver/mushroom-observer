@@ -89,10 +89,10 @@ class GlossaryTermsController < ApplicationController
     return unless find_glossary_term!
 
     update_good_images
-    detach_removed_images
     assign_glossary_term_attributes
     return reload_form("edit") unless @glossary_term.save
 
+    detach_removed_images
     attach_good_images
     redirect_to(glossary_term_path(@glossary_term.id))
   end

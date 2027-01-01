@@ -28,11 +28,20 @@ module Images
       return find_existing_new_attached_image(record_param, args) if
         args[:file].blank?
 
+      upload_new_attached_image(record_param, args)
+    end
+
+    def upload_new_attached_image(record_param, args)
       result = Image::Upload.create(
         Image::Upload.attributes_from_copyright_params(args, user: @user)
       )
-      flash_object_errors(result.image) unless result.success?
-      result.success? ? result.image : nil
+      return result.image if result.success?
+
+      flash_object_errors(result.image)
+      # A failed replacement upload must not clear whatever image_id the
+      # slot already carried -- only a submitted blank image_id means
+      # "remove the image."
+      Image.safe_find(params[record_param][:image_id].presence)
     end
 
     # Applies submitted metadata to a reused/already-attached image
@@ -49,31 +58,41 @@ module Images
       image
     end
 
+    # Doesn't persist yet -- only stages the edit, in
+    # @pending_image_copyright_edit, for persist_image_copyright_edit!
+    # to apply once the parent record has saved. A reused image's
+    # copyright fields must not change when the parent's save fails.
     def apply_or_warn_about_copyright_params(image, args)
       return if args.blank?
       return flash_warning(:runtime_image_reuse_metadata_not_editable.t) unless
         permission?(image)
 
-      apply_submitted_copyright_params(image, args)
+      @pending_image_copyright_edit =
+        [image, copyright_attributes_from_params(args)]
     end
 
-    def apply_submitted_copyright_params(image, args)
-      return if args.blank?
+    def copyright_attributes_from_params(args)
+      {
+        copyright_holder: args[:copyright_holder].to_s,
+        when: Image::Upload.date_from_params(args),
+        license: Image::Upload.resolved_license(args, user: @user),
+        notes: args[:notes].to_s,
+        original_name: args[:original_name].to_s
+      }
+    end
 
+    # Call only after the parent record has saved.
+    def persist_image_copyright_edit!
+      return unless @pending_image_copyright_edit
+
+      image, attrs = @pending_image_copyright_edit
       # Image#track_copyright_changes (an after_update callback) logs
       # a CopyrightChange attributed to current_user when any of
       # these fields change -- CopyrightChange requires a user, so a
       # nil current_user fails that record's validation and Rails
       # silently turns the whole update into a false/no-op.
       image.current_user = @user
-      success = image.update(
-        copyright_holder: args[:copyright_holder].to_s,
-        when: Image::Upload.date_from_params(args),
-        license: Image::Upload.resolved_license(args, user: @user),
-        notes: args[:notes].to_s,
-        original_name: args[:original_name].to_s
-      )
-      flash_object_errors(image) unless success
+      flash_object_errors(image) unless image.update(attrs)
     end
   end
 end

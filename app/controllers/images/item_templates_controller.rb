@@ -64,11 +64,15 @@ module Images
       render(turbo_stream: slot_stage_stream)
     end
 
+    # `image=`, not `image_id=` -- the latter only sets the FK column,
+    # leaving the `:image` association's cache stale against it, which
+    # raises under strict_loading the next time `slot_fragment` reads
+    # `@target.image`.
     def stage_image
       image = Image.safe_find(params[:image_id])
       return nil unless image
 
-      @target.image_id = image.id
+      @target.image = image
     end
 
     def slot_stage_stream

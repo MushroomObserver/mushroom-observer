@@ -194,14 +194,25 @@ module Views::Controllers::Projects
                   "[data-image-attachment-target='emptyMessage'].d-none")
     end
 
+    # A new project has no id to reset back to -- the reset link
+    # drops back to the new-project form, not the (nonexistent)
+    # admin page a persisted project's reset link uses.
+    def test_reset_staged_image_link_for_new_record
+      html = render_form(model: Project.new, show_reset_link: true)
+
+      assert_html(html, "a[href='#{routes.new_project_path}']",
+                  text: :image_reset_pick.l)
+    end
+
     private
 
-    def render_form(model:, dates_any: true)
+    def render_form(model:, dates_any: true, show_reset_link: false)
       render(Form.new(
                model,
                enctype: "multipart/form-data",
                dates_any: dates_any,
-               user: @user
+               user: @user,
+               show_reset_link: show_reset_link
              ))
     end
   end

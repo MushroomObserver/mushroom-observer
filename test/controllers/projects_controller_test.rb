@@ -645,6 +645,104 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_equal(end_date, project.end_date)
   end
 
+  # Replacing a project's existing image (not removing it, not
+  # attaching its first one) is the only path that logs via
+  # log_create_for/log_reuse_for rather than log_remove_from.
+  def test_update_project_replaces_existing_image
+    project = projects(:eol_project)
+    new_image = images(:disconnected_coprinus_comatus_image)
+    assert_not_equal(new_image, project.image)
+    params = build_params(project.title, project.summary.to_s)
+    params[:id] = project.id
+    params[:project][:image_id] = new_image.id.to_s
+
+    put_requires_user(:update, { action: :show }, params)
+
+    project.reload
+    assert_equal(new_image, project.image)
+  end
+
+  # A failed replacement upload must not clear the banner that's
+  # already there -- only an explicitly blank image_id does that.
+  def test_update_project_failed_replacement_upload_preserves_image
+    setup_image_dirs
+    project = projects(:eol_project)
+    existing_image = project.image
+    assert_not_nil(existing_image)
+
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    params = build_params(project.title, project.summary.to_s)
+    params[:id] = project.id
+    params[:project][:image_id] = existing_image.id.to_s
+    params[:project][:image] = {
+      file: file, copyright_holder: "Someone Else",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
+      license_id: rolf.license.id.to_s
+    }
+    bad_image = images(:peltigera_image)
+
+    bad_image.stub(:save, false) do
+      Image.stub(:new, bad_image) do
+        put_requires_user(:update, { action: :show }, params)
+      end
+    end
+
+    project.reload
+    assert_equal(existing_image, project.image)
+  end
+
+  # A reused image's edited copyright metadata must not persist when
+  # the rest of the submission fails validation.
+  def test_update_project_invalid_does_not_persist_copyright_edit
+    project = projects(:eol_project)
+    image = images(:disconnected_coprinus_comatus_image)
+    assert_equal(project.user, image.user)
+    original_holder = image.copyright_holder
+    start_date = Time.zone.today
+    params = build_params(
+      project.title, project.summary,
+      start_date: start_date, end_date: start_date - 1.day, dates_any: false
+    ).merge(id: project.id)
+    params[:project][:image_id] = image.id.to_s
+    params[:project][:image] = {
+      copyright_holder: "Edited Holder",
+      "when(1i)" => image.when.year.to_s, "when(2i)" => image.when.month.to_s,
+      "when(3i)" => image.when.day.to_s, license_id: image.license_id.to_s,
+      notes: image.notes.to_s
+    }
+
+    login(project.user.login)
+    patch(:update, params: params)
+
+    assert_unprocessable
+    assert_equal(original_holder, image.reload.copyright_holder)
+  end
+
+  # Same gap as the Profile form's test_update_invalid_user_keeps_reset_
+  # for_staged_image -- the Reset link staged by an image pick must
+  # survive the invalid re-render, not just the initial GET.
+  def test_update_project_invalid_keeps_reset_for_staged_image
+    project = projects(:eol_project)
+    other_image = images(:disconnected_coprinus_comatus_image)
+    start_date = Time.zone.today
+    params = build_params(
+      project.title, project.summary,
+      start_date: start_date, end_date: start_date - 1.day, dates_any: false
+    ).merge(id: project.id)
+    params[:project][:image_id] = other_image.id.to_s
+
+    login(project.user.login)
+    patch(:update, params: params)
+
+    assert_unprocessable
+    assert_select("a[href=?]",
+                  project_admin_path(project_id: project.id),
+                  { text: :image_reset_pick.l },
+                  "Reset link should be offered")
+  end
+
   def test_update_project_end_before_start
     proj = projects(:pinned_date_range_project)
     start_date = Time.zone.today

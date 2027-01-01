@@ -158,6 +158,117 @@ module Account
       assert_nil(rolf.reload.location)
     end
 
+    # A failed replacement upload must not clear the profile image
+    # that's already there -- only an explicitly blank image_id does
+    # that.
+    def test_update_failed_upload_preserves_existing_image
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      existing_image_id = rolf.image_id
+      login("rolf", "testpassword")
+      file = Rack::Test::UploadedFile.new(
+        Rails.root.join("test/images/Coprinus_comatus.jpg").to_s,
+        "image/jpeg"
+      )
+      bad_image = images(:peltigera_image)
+
+      bad_image.stub(:save, false) do
+        Image.stub(:new, bad_image) do
+          patch(:update, params: {
+                  user: {
+                    name: rolf.name, notes: "", mailing_address: "",
+                    place_name: "", image_id: existing_image_id.to_s,
+                    image: {
+                      file: file, copyright_holder: "Someone Else",
+                      "when(1i)" => "2020", "when(2i)" => "1",
+                      "when(3i)" => "1", license_id: rolf.license.id.to_s
+                    }
+                  }
+                })
+        end
+      end
+
+      assert_equal(existing_image_id, rolf.reload.image_id)
+    end
+
+    # A staged replacement's Reset link must survive the invalid
+    # re-render the same way the initially-staged pick does (see
+    # test_edit_offers_reset_when_image_and_pick_staged above) --
+    # otherwise the only way to drop the staged pick is to save over
+    # the validation error first.
+    def test_update_invalid_user_keeps_reset_for_staged_image
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      other_image = images(:commercial_inquiry_image)
+      login("rolf", "testpassword")
+      too_long = "x" * 1000
+
+      patch(:update, params: {
+              user: {
+                name: too_long, notes: "", mailing_address: "",
+                place_name: "", image_id: other_image.id.to_s
+              }
+            })
+
+      assert_unprocessable
+      assert_select("a[href=?]", edit_account_profile_path,
+                    { text: :image_reset_pick.l },
+                    "Reset link should be offered")
+    end
+
+    # A reused image's edited copyright metadata must not persist when
+    # the rest of the submission fails validation.
+    def test_update_invalid_user_does_not_persist_copyright_edit
+      image = images(:commercial_inquiry_image)
+      assert_equal(rolf, image.user)
+      original_holder = image.copyright_holder
+      login("rolf", "testpassword")
+      too_long = "x" * 1000
+
+      patch(:update, params: {
+              user: {
+                name: too_long, notes: "", mailing_address: "",
+                place_name: "", image_id: image.id.to_s,
+                image: {
+                  copyright_holder: "Edited Holder",
+                  "when(1i)" => image.when.year.to_s,
+                  "when(2i)" => image.when.month.to_s,
+                  "when(3i)" => image.when.day.to_s,
+                  license_id: image.license_id.to_s, notes: image.notes.to_s
+                }
+              }
+            })
+
+      assert_unprocessable
+      assert_equal(original_holder, image.reload.copyright_holder)
+    end
+
+    # The "no changes" branch doesn't call @user.save -- a reused
+    # image's metadata edit still has to persist there, since nothing
+    # about this submission failed. image_id echoes rolf's current
+    # image back (same as test_no_changes_flash), so @user has no
+    # changes -- only the image's copyright fields do.
+    def test_update_no_user_changes_still_persists_copyright_edit
+      image = rolf.image
+      assert_not_nil(image, "Test needs a user with an image")
+      login("rolf", "testpassword")
+
+      patch(:update, params: {
+              user: {
+                name: rolf.name, notes: "", mailing_address: "",
+                place_name: "", image_id: image.id.to_s,
+                image: {
+                  copyright_holder: "Edited Holder",
+                  "when(1i)" => image.when.year.to_s,
+                  "when(2i)" => image.when.month.to_s,
+                  "when(3i)" => image.when.day.to_s,
+                  license_id: image.license_id.to_s, notes: image.notes.to_s
+                }
+              }
+            })
+
+      assert_flash(:runtime_no_changes)
+      assert_equal("Edited Holder", image.reload.copyright_holder)
+    end
+
     # User save failure → `flash_object_errors` + `render_edit_phlex`
     # (lines 81-82 of profile_controller.rb).
     def test_update_with_invalid_user_renders_edit_form

@@ -64,6 +64,7 @@ module ProjectsController::Creation
     # cleanup_failed_project_creation carries its id forward instead).
     @project.image = new_attached_image(:project)
     if @project.save
+      persist_image_copyright_edit!
       log_new_project_image
       return finalize_saved_project(where)
     end

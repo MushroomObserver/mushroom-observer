@@ -63,6 +63,39 @@ module Images
       )
     end
 
+    # Single belongs_to :image targets (User/Project) stage a reuse
+    # pick in place instead of rendering a carousel prepend.
+    def test_new_for_user_profile_stages_image
+      dick = login("dick")
+      image = images(:in_situ_image)
+      get(:new, params: { target_type: "User", target_id: dick.id,
+                          image_id: image.id })
+
+      assert_response(:success)
+      assert_select("turbo-stream[action='replace'][target='user_image_slot']")
+    end
+
+    def test_new_for_project_stages_image
+      project = projects(:empty_project)
+      image = images(:in_situ_image)
+      login("mary")
+      get(:new, params: { target_type: "Project", target_id: project.id,
+                          image_id: image.id })
+
+      assert_response(:success)
+      assert_select(
+        "turbo-stream[action='replace'][target='project_image_slot']"
+      )
+    end
+
+    def test_new_for_single_slot_bad_image_id
+      dick = login("dick")
+      get(:new, params: { target_type: "User", target_id: dick.id,
+                          image_id: "999999" })
+
+      assert_response(:not_found)
+    end
+
     def test_new_for_reuse_pick_multiple
       login("dick")
       image1 = images(:in_situ_image)

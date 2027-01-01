@@ -14,10 +14,6 @@ module Images
       "Project" => ::Project
     }.freeze
 
-    # Has-many targets use `add_image`/`remove_image`; belongs-to
-    # targets use `image=`. Picks which attach method applies.
-    HAS_MANY_TARGETS = %w[Observation GlossaryTerm].freeze
-
     # `log_reuse_for` needs an `rss_log` on the target. User has
     # none, so logging is skipped there.
     LOGGABLE_TARGETS = %w[Observation GlossaryTerm Project].freeze
@@ -82,14 +78,14 @@ module Images
 
     # Associates `image` with `@target` and logs the change. Returns
     # whether it succeeded, so a caller can report a rejected change.
-    # `Observation#add_image` already saves. `@target.save` only
-    # matters for `GlossaryTerm#add_image`, which doesn't save itself.
+    # Only Observation/GlossaryTerm (has-many targets) reach here --
+    # User/Project stage a pick without attaching (see
+    # Images::ReuseController#attach_reused_profile_image/
+    # #attach_reused_project_image). `Observation#add_image` already
+    # saves; `@target.save` only matters for `GlossaryTerm#add_image`,
+    # which doesn't save itself.
     def attach_image_to_target?(image)
-      success = if HAS_MANY_TARGETS.include?(params[:target_type])
-                  @target.add_image(image) && @target.save
-                else
-                  @target.update(image: image)
-                end
+      success = @target.add_image(image) && @target.save
       return false unless success
 
       log_image_change(image, :log_reuse_for)

@@ -809,6 +809,41 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_equal(old_img3_notes, img3.reload.notes)
   end
 
+  # A reused image newly attached by this update has to be stripped too,
+  # not just the images already on the observation beforehand -- it isn't
+  # in @observation.images until attach_good_images runs.
+  def test_update_observation_strip_images_newly_attached
+    login("mary")
+    obs = observations(:detailed_unknown_obs)
+
+    setup_image_dirs
+    fixture = "#{MO.root}/test/images/geotagged.jpg"
+
+    new_image = images(:unused_image)
+    assert_false(obs.image_ids.include?(new_image.id))
+    assert_false(new_image.gps_stripped)
+
+    orig_file = new_image.full_filepath("orig")
+    path = orig_file.sub(%r{/[^/]*$}, "")
+    FileUtils.mkdir_p(path) unless File.directory?(path)
+    FileUtils.cp(fixture, orig_file)
+
+    put(
+      :update,
+      params: {
+        id: obs.id,
+        observation: {
+          gps_hidden: "1",
+          good_image_ids: new_image.id.to_s
+        }
+      }
+    )
+
+    obs.reload
+    assert_includes(obs.image_ids, new_image.id)
+    assert_true(new_image.reload.gps_stripped)
+  end
+
   def test_update_observation_strip_images
     login("mary")
     obs = observations(:detailed_unknown_obs)

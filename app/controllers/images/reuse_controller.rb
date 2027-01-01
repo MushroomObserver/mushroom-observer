@@ -67,11 +67,10 @@ module Images
 
     # Overrides `@user.layout_count`, which
     # `ApplicationController::Indexes#num_per_page` uses for every
-    # other grid.
-    def num_per_page(display_opts)
-      return GRID_NUM_PER_PAGE if display_opts[:grid]
-
-      super
+    # other grid. `index_display_opts` always forces `grid: true`, so
+    # this is the only value this controller's index uses.
+    def num_per_page(_display_opts)
+      GRID_NUM_PER_PAGE
     end
 
     # Forcing `order_by` (rather than leaving it to pick up

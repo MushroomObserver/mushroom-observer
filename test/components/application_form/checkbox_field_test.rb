@@ -51,6 +51,18 @@ class CheckboxFieldTest < ComponentTestCase
     assert_not_includes(form, "Placeholder")
   end
 
+  # MO's default render order is checkbox-then-label;
+  # label_position: :before flips it to label-then-checkbox.
+  def test_checkbox_field_label_position_before
+    form = render_form do
+      checkbox_field(:placeholder, label: "Before label",
+                                   label_position: :before)
+    end
+
+    assert_html(form, "label", text: "Before label")
+    assert_html(form, "label input[type='checkbox']")
+  end
+
   # rubocop:disable-next MO/NoCosmeticClassAssertion
   def test_checkbox_field_applies_wrap_class_to_wrapper
     form = render_form do

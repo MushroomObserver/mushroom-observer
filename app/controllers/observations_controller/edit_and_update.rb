@@ -172,13 +172,16 @@ module ObservationsController::EditAndUpdate
     resolve_project_aliases
     create_location_object_if_new(@observation)
     warn_if_unchecking_specimen_with_records_present!
-    strip_images! if @observation.gps_hidden
 
     validate_place_name
     validate_projects
     validate_field_slip
     detach_removed_images
     try_to_upload_images
+    # After try_to_upload_images, like Create -- a reused or freshly
+    # uploaded image isn't in @observation.images until attach_good_images
+    # runs, so stripping earlier missed it.
+    strip_images! if @observation.gps_hidden
     ensure_thumb_image
     try_to_save_location_if_new(@observation)
     try_to_update_observation_if_there_are_changes

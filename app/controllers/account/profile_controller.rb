@@ -17,7 +17,11 @@ module Account
     end
 
     def update
+      # Captured before reassignment: whether a validation failure's
+      # re-render has an existing image to offer Reset back to.
+      original_image_id = @user.image_id
       @user.image = new_attached_image(:user)
+      @show_reset_link = @user.image_id_changed? && original_image_id.present?
 
       [:name, :notes, :mailing_address].each do |arg|
         val = params[:user][arg].to_s
@@ -56,12 +60,14 @@ module Account
 
     def deal_with_possible_profile_changes
       if !@user.changed?
+        persist_image_copyright_edit!
         flash_notice(:runtime_no_changes.t)
         redirect_to(user_path(@user.id))
       elsif !@user.save
         flash_object_errors(@user)
         render_edit_view_invalid and return
       else
+        persist_image_copyright_edit!
         maybe_update_location_and_finish
       end
     end

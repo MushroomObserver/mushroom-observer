@@ -160,12 +160,12 @@ class ProjectsController < ApplicationController
 
     @summary = params[:project][:summary]
     @field_slip_prefix = params[:project][:field_slip_prefix]
-    old_image = @project.image
-    @project.image = new_attached_image(:project)
+    old_image = assign_new_attached_image
     if valid_title && valid_where && valid_dates
       if @project.update(project_create_params)
         override_fixed_dates
         @project.save
+        persist_image_copyright_edit!
         log_project_image_change(old_image)
         @project.log_update
         update_alert_subscriptions
@@ -176,6 +176,17 @@ class ProjectsController < ApplicationController
       end
     end
     render_edit_view_invalid
+  end
+
+  # Sets `@show_reset_link` before any save attempt, so a validation
+  # failure's re-render still knows whether there's an existing image
+  # to offer Reset back to. Returns the pre-request image, for
+  # log_project_image_change.
+  def assign_new_attached_image
+    old_image = @project.image
+    @project.image = new_attached_image(:project)
+    @show_reset_link = @project.image_id_changed? && old_image.present?
+    old_image
   end
 
   # Callback to destroy a project.
@@ -249,7 +260,8 @@ class ProjectsController < ApplicationController
              project: @project, user: @user,
              dates_any: @project_dates_any,
              dubious_where_reasons: @dubious_where_reasons,
-             raw_place_name: @raw_place_name
+             raw_place_name: @raw_place_name,
+             show_reset_link: @show_reset_link || false
            ),
            status: status, **render_opts)
   end

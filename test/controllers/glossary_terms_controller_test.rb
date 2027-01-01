@@ -564,6 +564,25 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_flash(:glossary_error_duplicate_name)
   end
 
+  # A removed image must not be detached when the rest of the
+  # submission fails validation -- the duplicate-name failure here
+  # must leave conic_glossary_term's only image in place.
+  def test_update_glossary_term_duplicate_name_does_not_detach_image
+    term = glossary_terms(:conic_glossary_term)
+    image = images(:conic_image)
+    assert(term.images.member?(image))
+    existing_name = GlossaryTerm.where.not(name: "Conic").first.name
+    params = changes_to_conic.merge
+    params[:glossary_term][:name] = existing_name
+    params[:glossary_term][:good_image_ids] = ""
+    login
+
+    post(:update, params: params)
+
+    assert_flash(:glossary_error_duplicate_name)
+    assert(term.reload.images.member?(image))
+  end
+
   # ***** destroy *****
   def test_destroy_glossary_term_lacking_images
     term = glossary_terms(:no_images_glossary_term)
