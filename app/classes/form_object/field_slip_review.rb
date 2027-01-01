@@ -29,8 +29,12 @@ class FormObject::FieldSlipReview < FormObject::Base
     # serves, the existing values are mostly the create form's defaults
     # (today's date, the owner as collector, the Project's catch-all
     # Location), and both values stay on screen. A value moved from
-    # another field (`suggested_from`) is a guess and starts clear.
-    def default_use? = savable && present? && suggested_from.nil? && changes
+    # another field (`suggested_from`) starts clear unless it is an
+    # unbroken iNat id: a separator in it may be a misread digit.
+    def default_use?
+      savable && present? && changes &&
+        (suggested_from.nil? || UNBROKEN_INAT_ID.match?(extracted.to_s))
+    end
 
     def name_row? = role == :name
     def location_row? = role == :location
@@ -66,6 +70,7 @@ class FormObject::FieldSlipReview < FormObject::Base
   # outside its box. A longer run of digits is something else.
   MISPLACED_INAT_ID =
     %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
+  UNBROKEN_INAT_ID = /\A\d{8,9}\z/
 
   def self.build(extract:, observation:, user: nil)
     template = extract.template
@@ -108,8 +113,8 @@ class FormObject::FieldSlipReview < FormObject::Base
         attachable_code }
   end
 
-  # The iNat row shows the misplaced id unticked and as read, since a
-  # separator in it may be a misread digit ("3873/4240" was 387314240).
+  # The iNat row shows the misplaced id as read, since a separator in it
+  # may be a misread digit ("3873/4240" was 387314240).
   def self.with_suggestion(rows, suggestion)
     return rows unless suggestion
 
@@ -117,7 +122,8 @@ class FormObject::FieldSlipReview < FormObject::Base
       next row unless row.inat_row?
 
       row.with(extracted: suggestion[:value],
-               suggested_from: suggestion[:field])
+               suggested_from: suggestion[:field],
+               changes: row.current.to_s.strip != suggestion[:value])
     end
   end
 

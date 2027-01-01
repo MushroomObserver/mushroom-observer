@@ -272,6 +272,15 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert(review.inat_code)
   end
 
+  def test_an_unbroken_misplaced_inat_number_is_ticked
+    review = build(fields: { "Notes" => "Photo 386905304" })
+    row = row_for(review, "Other Codes")
+
+    assert_equal("386905304", row.extracted)
+    assert_equal("Notes", row.suggested_from)
+    assert(row.default_use?)
+  end
+
   def test_no_suggestion_beside_a_read_of_the_inat_field_or_from_dates
     assert_nil(row_for(build(fields: { "Notes" => "Photo 3873/4240",
                                        "Other Codes" => "DNA 12" }),
