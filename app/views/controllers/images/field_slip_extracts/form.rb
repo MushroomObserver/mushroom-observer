@@ -211,7 +211,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     # what the slip read.
     def render_location_section
       row = model.location_row
-      return if row.nil? || row.blank? || !row.own_section?
+      return if row.blank? || !row.own_section?
 
       panel = Components::Panel.new(id: "field_slip_extract_location")
       render(panel) { |p| p.with_body { render_location_fields(row) } }
@@ -255,7 +255,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     # an attribute.
     def render_name_section
       row = model.name_row
-      return if row.nil? || row.blank?
+      return if row.blank?
 
       # `with_body`, not a bare block: Panel is slot-based, and content
       # passed straight to it is discarded rather than rendered.
