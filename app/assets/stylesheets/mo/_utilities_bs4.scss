@@ -579,6 +579,18 @@
   @extend .stretched-link;
 }
 
+// The stretched label's ::after (z-index 1, absolutely positioned)
+// paints above a plain static-position descendant, so a click
+// landing on the checkbox's tiny rect hits the overlay instead --
+// a browser still forwards that click to the nested control, but
+// Cuprite's coordinate-based click checks the top element at that
+// point and fails when it isn't the checkbox. Lifting the checkbox
+// into its stacking context keeps it directly hit-testable.
+[data-checkbox-zone-target="checkbox"] {
+  position: relative;
+  z-index: 2;
+}
+
 .list-group-flush {
   border-radius: 0;
 
