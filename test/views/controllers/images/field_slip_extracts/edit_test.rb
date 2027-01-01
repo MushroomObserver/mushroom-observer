@@ -292,6 +292,16 @@ module Views::Controllers::Images::FieldSlipExtracts
       assert_no_html(html, "input[name='inat'][checked]")
     end
 
+    def test_an_unbroken_misplaced_inat_number_says_it_is_ticked
+      html = render_page(fields: { "Notes" => "Photo 386693046" })
+
+      assert_html(html, "input[name='use[Other Codes]'][checked]")
+      assert_html(html, "small",
+                  text: :field_slip_extract_inat_suggested_ticked.l(
+                    field: "Notes"
+                  ))
+    end
+
     def test_the_observations_inat_link_opens_a_new_tab
       @obs.update_columns(
         notes: { Other_Codes: FieldSlipNotesBuilder.inat_link("386905304") }

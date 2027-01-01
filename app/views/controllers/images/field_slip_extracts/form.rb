@@ -105,12 +105,21 @@ module Views::Controllers::Images::FieldSlipExtracts
       render_confidence(row)
     end
 
+    def suggestion_note(row)
+      tag = if row.default_use?
+              :field_slip_extract_inat_suggested_ticked
+            else
+              :field_slip_extract_inat_suggested
+            end
+      tag.l(field: row.suggested_from)
+    end
+
     def render_suggestion_source(row)
       return unless row.suggested_from
 
       div do
         small do
-          plain(:field_slip_extract_inat_suggested.l(field: row.suggested_from))
+          plain(suggestion_note(row))
         end
       end
     end
