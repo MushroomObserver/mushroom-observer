@@ -353,6 +353,43 @@ class InatImportJobTest < ActiveJob::TestCase
     assert_equal(1, @inat_import.reload.ignored_already_imported_count)
   end
 
+  # An MO Observation that cites the iNat record it is cross-referenced
+  # from (a foray slip citing the collector's iNat number) gets the
+  # record imported as a copy, even past the cross-reference link an
+  # earlier import recorded.
+  def test_import_imports_a_record_the_crosslinked_obs_cites
+    mo_obs = mutually_cited_obs
+    ExternalLink.create!(
+      user: @user, target: mo_obs, external_site: ExternalSite.inaturalist,
+      external_id: @parsed_results.first[:id].to_s,
+      relationship: :remote_manual
+    )
+
+    stub_inat_interactions
+    assert_difference("Observation.count", 1,
+                      "A record its cross-referenced obs cites is a copy") do
+      InatImportJob.perform_now(@inat_import)
+    end
+    assert_equal(0, @inat_import.reload.ignored_already_imported_count)
+  end
+
+  # An earlier import of the record still blocks a second one.
+  def test_import_skips_a_cited_record_already_imported
+    mutually_cited_obs
+    ExternalLink.create!(
+      user: @user, target: observations(:detailed_unknown_obs),
+      external_site: ExternalSite.inaturalist,
+      external_id: @parsed_results.first[:id].to_s, relationship: :import
+    )
+
+    stub_inat_interactions
+    assert_no_difference("Observation.count",
+                         "An imported record must not import again") do
+      InatImportJob.perform_now(@inat_import)
+    end
+    assert_equal(1, @inat_import.reload.ignored_already_imported_count)
+  end
+
   # A dead MO URL field value (the MO obs was deleted) blocks nothing:
   # the obs is importable again (#4565 orphan reimport). Pins the
   # "DEAD LINK:" annotation form used by the iNat-side cleanup sweep.
@@ -1959,6 +1996,16 @@ class InatImportJobTest < ActiveJob::TestCase
 
   # Add a "Mushroom Observer URL" observation field (5005) to the mocked
   # iNat response. Call after create_ivars_from_filename, before stubbing.
+  def mutually_cited_obs
+    create_ivars_from_filename("calostoma_lutescens")
+    @user.update(inat_username: @inat_import.inat_username)
+    inat_id = @parsed_results.first[:id]
+    mo_obs = observations(:minimal_unknown_obs)
+    mo_obs.update_columns(notes: { Other_Codes: "iNat #{inat_id}" })
+    inject_mo_url_field("https://mushroomobserver.org/#{mo_obs.id}")
+    mo_obs
+  end
+
   def inject_mo_url_field(value)
     parsed = JSON.parse(@mock_inat_response, symbolize_names: true)
     parsed[:results].first[:ofvs] << {

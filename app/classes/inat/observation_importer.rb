@@ -140,11 +140,7 @@ class Inat
     # import ExternalLink's unique index is the backstop if two
     # imports race each other.
     def already_linked?
-      return false unless ExternalLink.exists?(
-        target_type: "Observation",
-        external_site_id: inat_site.id,
-        external_id: @inat_obs[:id].to_s
-      )
+      return false unless blocking_links.exists?
 
       log("Skipped #{@inat_obs[:id]} already linked to an MO observation")
       inat_import.add_ignored_obs(:already_imported)
@@ -158,7 +154,7 @@ class Inat
     # nothing: the obs is importable again.
     def crosslinked_to_live_mo_obs?
       mo_obs = live_crosslinked_mo_obs
-      return false unless mo_obs
+      return false if !mo_obs || citing_crosslinked_obs
 
       link = create_crosslink(mo_obs)
       outcome = link ? "recorded the link" : "failed to record the link"
@@ -168,7 +164,40 @@ class Inat
       true
     end
 
+    # A cross-reference to an MO Observation that also cites this iNat
+    # record is no duplicate: the two point at each other because the
+    # iNat record is a copy of that Observation's collection (a foray
+    # slip citing the collector's iNat number), which is imported into
+    # its Occurrence like any cited record.
+    def blocking_links
+      links = ExternalLink.where(target_type: "Observation",
+                                 external_site_id: inat_site.id,
+                                 external_id: @inat_obs[:id].to_s)
+      citing = citing_crosslinked_obs
+      return links unless citing
+
+      links.where.not(id: links.remote_manual.where(target_id: citing.id))
+    end
+
+    def citing_crosslinked_obs
+      return @citing_crosslinked_obs if defined?(@citing_crosslinked_obs)
+
+      mo_obs = live_crosslinked_mo_obs
+      @citing_crosslinked_obs = (mo_obs if mo_obs && cites_this?(mo_obs))
+    end
+
+    def cites_this?(mo_obs)
+      Inat::CitationLinker.cited_ids(mo_obs.notes).
+        include?(@inat_obs[:id].to_s)
+    end
+
     def live_crosslinked_mo_obs
+      return @live_crosslinked_mo_obs if defined?(@live_crosslinked_mo_obs)
+
+      @live_crosslinked_mo_obs = find_crosslinked_mo_obs
+    end
+
+    def find_crosslinked_mo_obs
       value = @inat_obs.mo_url_field_value
       return nil if value.blank?
 
