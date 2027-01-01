@@ -33,9 +33,23 @@ module Views::Controllers::Images::FieldSlipExtracts
       p(class: "mb-3") do
         render_back_link
         Link(type: :get, name: :field_slip_extract_observation_link.l,
-             target: permanent_observation_path(@observation.id))
+             target: permanent_observation_path(@observation.id),
+             new_tab: true)
         render_sibling_links
+        render_aliases_link
       end
+    end
+
+    # Every reviewer gets it: the aliases also work on the form for
+    # someone who can't edit them.
+    def render_aliases_link
+      project = @context&.project || @observation.field_slip&.project
+      return unless project
+
+      plain(" | ")
+      Link(type: :get, name: :project_aliases.ti,
+           target: project_aliases_path(project_id: project.id),
+           new_tab: true)
     end
 
     def render_back_link
@@ -93,7 +107,8 @@ module Views::Controllers::Images::FieldSlipExtracts
       whitespace
       siblings.each_with_index do |id, index|
         plain(", ") if index.positive?
-        Link(type: :get, name: id.to_s, target: permanent_observation_path(id))
+        Link(type: :get, name: id.to_s, target: permanent_observation_path(id),
+             new_tab: true)
       end
     end
 
@@ -161,18 +176,28 @@ module Views::Controllers::Images::FieldSlipExtracts
       return unless project
 
       Link(type: :get, name: :field_slip_extract_add_alias.l,
-           target: new_project_alias_path(project_id: project.id))
+           target: new_project_alias_path(project_id: project.id),
+           new_tab: true)
     end
 
+    # The form comes first, so it leads on a narrow screen: the photo
+    # is only needed now and then to settle a value.
     def render_main_row
       Row do
-        div(class: left_column_class_for(:four_eight)) { render_slip_photo }
-        div(class: right_column_class_for(:four_eight)) { render_form }
+        div(class: Components::Column.classes_for(xs: 12, md: 7, lg: 8)) do
+          render_form
+        end
+        div(class: Components::Column.classes_for(xs: 12, md: 5, lg: 4)) do
+          render_slip_photo
+          render(Edit::NamePanels.new(groups: @extract.observation_groups,
+                                      user: @user))
+        end
       end
     end
 
     def render_slip_photo
-      InteractiveImage(image: @extract.image, user: @user, votes: false)
+      InteractiveImage(image: @extract.image, user: @user, votes: false,
+                       class: "mb-3")
     end
 
     def render_form

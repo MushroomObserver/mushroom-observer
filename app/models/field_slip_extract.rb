@@ -139,6 +139,15 @@ class FieldSlipExtract < AbstractModel
   # hang off several; the review form works on one at a time.
   def observation = image.observations.first
 
+  # The Observations the photo is on, grouped as the review page lists
+  # their Names: each Occurrence with all its Observations, including
+  # those the photo isn't on, and each Observation outside one alone.
+  def observation_groups
+    image.observations.includes(occurrence: :observations).sort_by(&:id).
+      map { |obs| obs.occurrence&.observations&.sort_by(&:id) || [obs] }.
+      uniq
+  end
+
   # The printed code the model read, when it disagrees with the slip
   # actually attached to the observation -- the strongest signal that
   # this image is not the slip for this observation. nil when they

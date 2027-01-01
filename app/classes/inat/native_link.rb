@@ -25,6 +25,7 @@ class Inat
         @reflection.update!(occurrence: @native.occurrence)
         Occurrence.touch_primary(@native.occurrence, exclude: [@reflection],
                                                      user: @user)
+        @native.occurrence.recalculate_consensus!(@user)
       end
       adopt_reflection_location
     end

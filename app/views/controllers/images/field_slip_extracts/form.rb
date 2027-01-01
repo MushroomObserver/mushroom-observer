@@ -241,8 +241,20 @@ module Views::Controllers::Images::FieldSlipExtracts
       return if row.current.to_s.blank?
 
       div do
-        small { plain(:field_slip_extract_currently.l(value: row.current)) }
+        small do
+          plain(:field_slip_extract_currently_label.l)
+          whitespace
+          render_current_place(row.current)
+        end
       end
+    end
+
+    def render_current_place(place)
+      location = model.current_location
+      return plain(place) unless location
+
+      Link(type: :get, name: place, target: location_path(location.id),
+           new_tab: true)
     end
 
     # The ID gets a separate section rather than a table cell. Two

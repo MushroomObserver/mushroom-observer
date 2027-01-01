@@ -29,9 +29,10 @@ module Views::Controllers::Images::FieldSlipExtracts
       )
     end
 
-    def render_page(**)
+    # `view:` holds the page's other props.
+    def render_page(view: {}, **)
       render(Edit.new(extract: extract_with(**), observation: @obs,
-                      user: @user))
+                      user: @user, **view))
     end
 
     def test_renders_a_row_per_field_read
@@ -435,14 +436,158 @@ module Views::Controllers::Images::FieldSlipExtracts
     # looped on the ambiguous name.
     def test_ambiguous_name_feedback_radios_render_inside_the_form
       options = [names(:coprinus_comatus), names(:agaricus_campestris)]
-      html = render(Edit.new(
-                      extract: extract_with(fields: { "ID" => "Mycena" }),
-                      observation: @obs, user: @user, given_name: "Mycena",
-                      name_feedback: { names: options }
-                    ))
+      html = render_page(fields: { "ID" => "Mycena" },
+                         view: { given_name: "Mycena",
+                                 name_feedback: { names: options } })
 
       assert_html(html,
                   "form input[type='radio'][name='chosen_name[name_id]']")
+    end
+
+    # ---------- proposed Names ----------
+
+    def name_panels(html)
+      Nokogiri::HTML(html).css("[id^='field_slip_extract_names_']")
+    end
+
+    def propose(obs, name, vote_cache)
+      Naming.create!(observation: obs, name: name, user: @user,
+                     vote_cache: vote_cache)
+    end
+
+    def test_names_panel_lists_the_consensus_first_in_a_new_tab
+      @obs.update_column(:occurrence_id, nil)
+      @obs.namings.destroy_all
+      propose(@obs, names(:agaricus_campestris), 3)
+      consensus = names(:coprinus_comatus)
+      propose(@obs, consensus, 1)
+      @obs.update_column(:name_id, consensus.id)
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).first
+      links = panel.css("a[href^='/names/']")
+
+      assert_includes(panel.text, :observation.ti)
+      assert_equal(routes.name_path(consensus.id), links.first["href"])
+      assert_equal(2, links.size)
+      assert(links.all? { |link| link["target"] == "_blank" })
+    end
+
+    # The Observations in an Occurrence can disagree on the consensus;
+    # the primary's comes first, though it isn't the lowest id and its
+    # Naming has the lower score.
+    def test_an_occurrences_primary_supplies_the_first_name
+      occurrence = @obs.occurrence
+      other = observations(:coprinus_comatus_obs)
+      other.update_column(:occurrence_id, occurrence.id)
+      first, primary = [@obs, other].sort_by(&:id)
+      occurrence.update_column(:primary_observation_id, primary.id)
+      [first, primary].each { |obs| obs.namings.destroy_all }
+      primary_name = names(:coprinus_comatus)
+      other_name = names(:agaricus_campestris)
+      propose(primary, primary_name, 1)
+      propose(first, other_name, 3)
+      primary.update_column(:name_id, primary_name.id)
+      first.update_column(:name_id, other_name.id)
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).
+              find { |node| node["id"].end_with?("_#{primary.id}") }
+
+      assert_not_nil(panel, "No panel for the Occurrence's primary")
+      assert_equal(routes.name_path(primary_name.id),
+                   panel.at_css("a[href^='/names/']")["href"])
+    end
+
+    def test_an_observation_without_namings_says_so
+      @obs.update_column(:occurrence_id, nil)
+      @obs.namings.destroy_all
+
+      panel = name_panels(render_page(fields: { "Collector" => "X" })).first
+
+      assert_includes(panel.text, :field_slip_extract_no_proposed_names.l)
+    end
+
+    def test_one_panel_per_occurrence_and_per_lone_observation
+      other = observations(:coprinus_comatus_obs)
+      other.update_column(:occurrence_id, nil)
+      ObservationImage.where(image: @image).where.not(observation: @obs).
+        delete_all
+      other.images << @image
+      occurrence = @obs.occurrence
+
+      panels = name_panels(render_page(fields: { "Collector" => "X" }))
+
+      assert_equal(2, panels.size)
+      ids = panels.pluck("id")
+      assert_includes(ids,
+                      "field_slip_extract_names_#{other.id}")
+      assert_includes(
+        ids, "field_slip_extract_names_#{occurrence.primary_observation_id}"
+      )
+      occurrence_panel = panels.find do |panel|
+        panel["id"].end_with?(occurrence.primary_observation_id.to_s)
+      end
+      occurrence.observations.each do |obs|
+        assert_includes(occurrence_panel.at_css(".panel-heading").text,
+                        obs.id.to_s)
+      end
+    end
+
+    # ---------- links ----------
+
+    def test_observation_links_open_in_a_new_tab
+      html = render_page(fields: { "Collector" => "Scott Shapiro" })
+
+      assert_html(html, "a[href='#{routes.permanent_observation_path(
+        @obs.id
+      )}'][target='_blank']",
+                  text: :field_slip_extract_observation_link.l)
+    end
+
+    def test_aliases_link_uses_the_review_queues_project
+      queue = projects(:open_membership_project)
+      context = FieldSlip::ReviewContext.new(user: @user, observation: @obs,
+                                             project: queue)
+      html = render_page(fields: { "Collector" => "X" },
+                         view: { context: context })
+
+      assert_html(html, "a[href='#{routes.project_aliases_path(
+        project_id: queue.id
+      )}'][target='_blank']", text: :project_aliases.ti)
+    end
+
+    def test_aliases_link_falls_back_to_the_slips_project
+      slip_project = @obs.field_slip.project
+
+      html = render_page(fields: { "Collector" => "X" })
+
+      assert_html(html, "a[href='#{routes.project_aliases_path(
+        project_id: slip_project.id
+      )}']")
+    end
+
+    def test_current_locality_links_to_its_location
+      html = render_page(fields: { "Location" => "Fulton, Co" })
+
+      assert_html(html, "#field_slip_extract_location a[href='#{
+        routes.location_path(@obs.location_id)
+      }'][target='_blank']", text: @obs.where)
+    end
+
+    def test_current_place_without_a_location_is_plain_text
+      @obs.update_columns(location_id: nil, where: "Somewhere, Ohio, USA")
+
+      html = render_page(fields: { "Location" => "Fulton, Co" })
+      section = Nokogiri::HTML(html).at_css("#field_slip_extract_location")
+
+      assert_includes(section.text, "Somewhere, Ohio, USA")
+      assert_empty(section.css("a[href^='/locations/']"))
+    end
+
+    def test_the_form_comes_before_the_photo
+      html = render_page(fields: { "Collector" => "X" })
+
+      assert_operator(html.index("<form"), :<,
+                      html.index("field_slip_extract_names_"))
     end
 
     private

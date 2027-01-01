@@ -1606,8 +1606,10 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # `current_user` may be nil (e.g. an automated consensus recalculation
   # with no attributable acting user) - `user_log_consensus_change` and
   # `ConsensusChangeMailer`'s sender both handle that.
-  def announce_consensus_change(old_name, new_name, current_user)
+  def announce_consensus_change(old_name, new_name, current_user,
+                                email: true)
     user_log_consensus_change(old_name, new_name, current_user)
+    return unless email
 
     # Change can trigger emails.
     owner  = user

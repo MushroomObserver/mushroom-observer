@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-31 (deploy-2026-12-31-13-00)
+
+- Keep only a cleaned dump after `db/download_checkpoint` ([PR5933](https://github.com/MushroomObserver/mushroom-observer/pull/5933), @mo-nathan)
+- Offer OS updates and a restart during `script/deploy.sh` ([PR5934](https://github.com/MushroomObserver/mushroom-observer/pull/5934), @mo-nathan)
+- Remove the StackShare `techstack.md` and `techstack.yml` ([PR5935](https://github.com/MushroomObserver/mushroom-observer/pull/5935), @mo-nathan)
+- Bump terser from 1.2.8 to 1.2.9 ([PR5948](https://github.com/MushroomObserver/mushroom-observer/pull/5948), @app/dependabot)
+- Bump image_processing from 2.3.1 to 2.3.3 ([PR5947](https://github.com/MushroomObserver/mushroom-observer/pull/5947), @app/dependabot)
+- Bump puma from 8.1.4 to 8.2.1 ([PR5946](https://github.com/MushroomObserver/mushroom-observer/pull/5946), @app/dependabot)
+- Bump RedCloth from 4.3.4 to 4.4.0 ([PR5944](https://github.com/MushroomObserver/mushroom-observer/pull/5944), @app/dependabot)
+- Report progress while `script/score_slip_reads.rb` scores ([PR5932](https://github.com/MushroomObserver/mushroom-observer/pull/5932), @mo-nathan)
+- Bump google-cloud-storage from 1.63.0 to 1.63.1 ([PR5945](https://github.com/MushroomObserver/mushroom-observer/pull/5945), @app/dependabot)
+- Complete new and edited Names ([PR5907](https://github.com/MushroomObserver/mushroom-observer/pull/5907), @JoeCohen)
+- Show proposed Names and more links on the slip review page ([PR5949](https://github.com/MushroomObserver/mushroom-observer/pull/5949), @mo-nathan)
+- Settle slip reads that change nothing; stop filling a known ID By ([PR5936](https://github.com/MushroomObserver/mushroom-observer/pull/5936), @mo-nathan)
+- Recalculate the shared consensus whenever an Occurrence gains members ([PR5952](https://github.com/MushroomObserver/mushroom-observer/pull/5952), @mo-nathan)
+
 ## 2026-12-28 (deploy-2026-12-28-13-00)
 
 - Bump arel_extensions from 2.5.0 to 2.6.0 ([PR5921](https://github.com/MushroomObserver/mushroom-observer/pull/5921), @app/dependabot)
