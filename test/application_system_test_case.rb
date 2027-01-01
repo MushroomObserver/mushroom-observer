@@ -93,8 +93,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   def teardown
-    close_action_cable_connections
-    Capybara.reset_sessions!
+    silence_action_cable_disconnect_noise do
+      close_action_cable_connections
+      Capybara.reset_sessions!
+    end
     Capybara.use_default_driver
 
     DatabaseCleaner.clean
@@ -117,5 +119,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     rescue StandardError
       nil
     end
+  end
+
+  # Even with the graceful close above, a message already in flight
+  # when the browser tears down (e.g. a "subscribe" the worker pool
+  # hasn't dispatched yet, or a write racing the socket's close) can
+  # still have ActionCable log an ERROR for the now-dead connection
+  # -- ActionCable's connection/worker loggers all delegate to this
+  # same Rails.logger instance, so raising its level for this span
+  # silences that specific, expected noise.
+  def silence_action_cable_disconnect_noise
+    logger = Rails.logger
+    previous_level = logger.level
+    logger.level = Logger::FATAL
+    yield
+  ensure
+    logger.level = previous_level
   end
 end
