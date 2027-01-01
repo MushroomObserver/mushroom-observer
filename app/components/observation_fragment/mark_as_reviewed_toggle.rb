@@ -13,7 +13,7 @@
 #   ObservationFragment(type: :mark_as_reviewed_toggle,
 #                        observation_view: obs_view,
 #                        selector: "box_reviewed",
-#                        label_class: "stretched-link")
+#                        label_class: "stretched-checkbox")
 #
 class Components::ObservationFragment::MarkAsReviewedToggle <
       Components::ApplicationForm
@@ -42,8 +42,7 @@ class Components::ObservationFragment::MarkAsReviewedToggle <
   end
 
   def around_template
-    div(class: class_names("d-inline", stretched_link_class),
-        data: outer_data,
+    div(class: "d-inline", data: outer_data,
         id: "#{@selector}_toggle_#{model.observation_id}") do
       super
     end
@@ -69,27 +68,25 @@ class Components::ObservationFragment::MarkAsReviewedToggle <
   end
 
   def label_class_value
-    classes = ["caption-reviewed-link", @label_class]
-    classes.compact_blank.join(" ").split.reject { |c| c == "stretched-link" }.
-      join(" ")
+    class_names("caption-reviewed-link", @label_class)
   end
 
   def stretched?
-    @label_class.split.include?("stretched-link")
-  end
-
-  def stretched_link_class
-    "stretched-link" if stretched?
+    @label_class.split.include?("stretched-checkbox")
   end
 
   def outer_data
     data = { controller: "reviewed-toggle" }
-    data[:action] = "click->reviewed-toggle#toggleCheckbox" if stretched?
+    if stretched?
+      data[:controller] += " checkbox-zone"
+      data[:action] = "click->checkbox-zone#toggle"
+    end
     data
   end
 
   def checkbox_data
-    { reviewed_toggle_target: "toggle",
-      action: "reviewed-toggle#submitForm" }
+    data = { action: "reviewed-toggle#submitForm" }
+    data[:checkbox_zone_target] = "checkbox" if stretched?
+    data
   end
 end

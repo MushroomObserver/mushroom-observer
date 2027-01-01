@@ -41,8 +41,13 @@ module Views::Controllers::Images::Reuse
       assert_html(
         html,
         "input[type='checkbox'][name='image_ids[]'][value='#{@image.id}']" \
-        "[data-action='change->form-images--reuse-selections#toggle']"
+        "[data-action='change->form-images--reuse-selections#toggle']" \
+        "[data-checkbox-zone-target='checkbox']"
       )
+      assert_html(html, "label.stretched-checkbox")
+      assert_html(html,
+                  "[data-controller='checkbox-zone']" \
+                  "[data-action='click->checkbox-zone#toggle']")
       assert_no_html(html, "button[type='submit']", text: :use.ti)
     end
 
@@ -55,6 +60,7 @@ module Views::Controllers::Images::Reuse
       assert_html(html, "form[action='#{expected}'][method='post']")
       assert_html(html, "button[type='submit']", text: :use.ti)
       assert_no_html(html, "[data-action*='content-pane#stage']")
+      assert_no_html(html, "[data-controller*='checkbox-zone']")
     end
 
     def test_pane_mode_renders_stage_button_instead_of_posting

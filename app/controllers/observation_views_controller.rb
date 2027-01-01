@@ -55,7 +55,7 @@ class ObservationViewsController < ApplicationController
         type: :mark_as_reviewed_toggle,
         observation_view: @observation_view,
         selector: "box_reviewed",
-        label_class: "stretched-link"
+        label_class: "stretched-checkbox"
       )
     )
   end

@@ -1,9 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Connects to data-controller="reviewed-toggle", on a wrapper div
-// (not the form -- it can also carry a stretched-link data-action).
+// (not the form). The stretched-click-toggles-checkbox behavior
+// lives in the generic checkbox-zone_controller.js instead, composed
+// alongside this one when the toggle is stretched.
 export default class extends Controller {
-  static targets = ['toggle', 'form']
+  static targets = ['form']
 
   connect() {
     this.element.dataset.reviewedToggle = "connected";
@@ -12,18 +14,5 @@ export default class extends Controller {
   // https://stackoverflow.com/questions/68624668/how-can-i-submit-a-form-on-input-change-with-turbo-streams
   submitForm() {
     this.formTarget.requestSubmit();
-  }
-
-  // A click on the label itself already natively toggles the nested
-  // checkbox -- only handle clicks elsewhere in the stretched area,
-  // or this double-toggles back to unchecked.
-  toggleCheckbox(event) {
-    if (event.target.closest(".caption-reviewed-link")) return;
-
-    this.toggleTarget.checked = !this.toggleTarget.checked;
-    // Stimulus's default action event for an <input> is "input", not
-    // "change" -- a real checkbox toggle fires both; match that.
-    this.toggleTarget.dispatchEvent(new Event("input", { bubbles: true }));
-    this.toggleTarget.dispatchEvent(new Event("change", { bubbles: true }));
   }
 }

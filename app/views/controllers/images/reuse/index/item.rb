@@ -25,7 +25,7 @@ module Views::Controllers::Images::Reuse
         Panel(sizing: true) do |panel|
           panel.with_thumbnail { render_thumbnail }
           panel.with_body { render_body }
-          panel.with_footer(classes: "log-footer text-center") do
+          panel.with_footer(classes: footer_classes, data: footer_data) do
             render_action
           end
         end
@@ -33,6 +33,22 @@ module Views::Controllers::Images::Reuse
     end
 
     private
+
+    # The checkbox's label is the stretched click target (see
+    # render_select_checkbox) -- position-relative gives its
+    # ::after something to stretch to fill, panel-active gives the
+    # same hover affordance as Grid::Box::Footer's identify footer.
+    def footer_classes
+      return "log-footer text-center" unless @multi_select
+
+      "log-footer text-center panel-active position-relative"
+    end
+
+    def footer_data
+      return {} unless @multi_select
+
+      { controller: "checkbox-zone", action: "click->checkbox-zone#toggle" }
+    end
 
     def render_thumbnail
       InteractiveImage(
@@ -89,12 +105,14 @@ module Views::Controllers::Images::Reuse
       render(::Components::ApplicationForm::CheckboxField.new(
                proxy, wrapper_options: { label: :image_reuse_select.l,
                                          wrap_class: "my-1",
+                                         label_class: "stretched-checkbox",
                                          label_row_class:
                                            "justify-content-center" }
              )) do |cb|
         cb.option(@image.id, checked: @checked,
                              data: { action:
-                            "change->form-images--reuse-selections#toggle" })
+                              "change->form-images--reuse-selections#toggle",
+                                     checkbox_zone_target: "checkbox" })
       end
     end
   end

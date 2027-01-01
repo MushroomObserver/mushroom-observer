@@ -25,7 +25,6 @@ class ObservationFragmentMarkAsReviewedToggleTest < ComponentTestCase
     assert_html(html,
                 "input#caption_reviewed_123_lb[type='checkbox']" \
                 "[name='observation_view[reviewed]'][value='1']" \
-                "[data-reviewed-toggle-target='toggle']" \
                 "[data-action='reviewed-toggle#submitForm']")
     assert_no_html(html, "input#caption_reviewed_123_lb[checked]")
     assert_html(html, "label.caption-reviewed-link",
@@ -43,19 +42,21 @@ class ObservationFragmentMarkAsReviewedToggleTest < ComponentTestCase
     assert_html(html, "label", text: :mark_as_reviewed.l)
   end
 
-  # "stretched-link" is special-cased: filtered out of the label's
-  # class list, added to the outer wrapper instead, and only there
-  # does it bring the click-to-toggle action along with it.
-  def test_stretched_link_label_class
+  # "stretched-checkbox" brings the click-anywhere-in-the-zone
+  # toggle (checkbox-zone_controller.js) along with it, composed
+  # onto the same wrapper div reviewed-toggle already controls.
+  def test_stretched_checkbox_label_class
     html = render_component(observation_view: build_obs_view(789),
-                            label_class: "stretched-link")
+                            label_class: "stretched-checkbox")
 
     assert_html(html,
-                "div#caption_reviewed_toggle_789.stretched-link" \
-                "[data-action='click->reviewed-toggle#toggleCheckbox']")
-    assert_html(html, "label.caption-reviewed-link")
-    assert_no_html(html, "label.stretched-link")
-    assert_no_html(html, "label[data-action]")
+                "div#caption_reviewed_toggle_789" \
+                "[data-controller='reviewed-toggle checkbox-zone']" \
+                "[data-action='click->checkbox-zone#toggle']")
+    assert_html(html, "label.caption-reviewed-link.stretched-checkbox")
+    assert_html(html,
+                "input[data-checkbox-zone-target='checkbox']" \
+                "[data-action='reviewed-toggle#submitForm']")
   end
 
   def test_renders_with_reviewed_true

@@ -570,6 +570,15 @@
   }
 }
 
+// Marks a checkbox's label as the stretched click target for
+// checkbox-zone_controller.js -- same stretch effect as
+// .stretched-link, plus a Bootstrap-version-independent class the
+// controller's click guard checks for (BS3 nests the checkbox inside
+// the label; BS4 makes them siblings joined by for=).
+.stretched-checkbox {
+  @extend .stretched-link;
+}
+
 .list-group-flush {
   border-radius: 0;
 
