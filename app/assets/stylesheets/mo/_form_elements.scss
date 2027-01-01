@@ -317,6 +317,13 @@ form {
   align-items: center;
   margin-bottom: 0;
 
+  // Opt-out for a field whose own wrapper carries both classes
+  // (DateField's `inline: true`) -- restores the margin `.form-inline`
+  // zeroes above.
+  &.field-group {
+    margin-bottom: $form-group-margin-bottom;
+  }
+
   .form-control {
     display: inline-block;
     width: auto;

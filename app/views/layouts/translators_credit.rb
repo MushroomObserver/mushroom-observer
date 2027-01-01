@@ -1,18 +1,17 @@
 # frozen_string_literal: true
 
 module Views::Layouts
-  # Translator credits + edit-translation links rendered at the
-  # bottom of every page by the application layout. Empty render
-  # for the official language UNLESS `Language.tracking_usage?` is
-  # on (admin-controlled translation-tracking mode that adds
-  # per-page edit links for translators).
+  # Translator credits + edit-translation links, rendered inside the
+  # page's `<footer>` (`Views::Layouts::Footer`). Empty render for the
+  # official language UNLESS `Language.tracking_usage?` is on
+  # (admin-controlled translation-tracking mode that adds per-page
+  # edit links for translators).
   class TranslatorsCredit < Views::Base
     def view_template
       lang = Language.for_locale(I18n.locale)
       return unless lang && (!lang.official || Language.tracking_usage?)
 
       div(id: "translators_credit", class: "hidden-print") do
-        hr
         render_translators_credit(lang) unless lang.official
         render_translation_links if Language.tracking_usage?
       end

@@ -127,6 +127,7 @@ module Views::Controllers::FieldSlips
       date_field(:date,
                  label: :date.ti,
                  inline: true,
+                 wrap_class: "field-group",
                  start_year: today.year - 10,
                  end_year: today.year + 10)
     end

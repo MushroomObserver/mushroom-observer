@@ -32,7 +32,6 @@ module Views::Layouts
         html = render_component
 
         assert_html(html, "#translators_credit.hidden-print")
-        assert_html(html, "hr")
         # Should render credit section with user links
         assert_html(html, "a[class^='user_link_']")
         # Should not render edit links when not tracking

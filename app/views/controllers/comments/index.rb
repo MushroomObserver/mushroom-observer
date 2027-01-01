@@ -33,7 +33,7 @@ module Views::Controllers::Comments
           # Editable on logged-out viewers matches the legacy
           # `controls: @user.nil?` semantics — leaving the
           # apparent inversion intact pending a separate review.
-          list.item(class: "comment", id: dom_id(comment)) do
+          list.item(class: "comment p-card", id: dom_id(comment)) do
             render(CommentItem.new(comment: comment, user: @user,
                                    show_name: true, editable: @user.nil?))
           end

@@ -124,6 +124,7 @@ module Views::Layouts
       Column(id: "right_side", xs: 12, md: 10) do
         render_nav_chrome(banner: banner)
         render_header_and_main(&block)
+        render(Views::Layouts::Footer.new)
       end
     end
 
@@ -167,7 +168,6 @@ module Views::Layouts
           comment { "MAIN_PAGE_CONTENT" }
           yield
           comment { "/MAIN_PAGE_CONTENT" }
-          render(Views::Layouts::TranslatorsCredit.new)
         end
       end
     end
