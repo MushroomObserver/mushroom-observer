@@ -314,6 +314,27 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
                        "Other Codes").suggested_from)
   end
 
+  # The save keeps a coordinate only with its pair, so a matching
+  # latitude stays on offer beside a changed longitude.
+  def test_a_matching_coordinate_is_offered_with_its_changed_pair
+    @obs.update_columns(lat: 40.5, lng: -77.5)
+    review = build(template: "dbg",
+                   fields: { "Latitude" => "40.5", "Longitude" => "-77.25" })
+
+    assert(row_for(review, "Latitude").default_use?)
+    assert(row_for(review, "Longitude").default_use?)
+    assert_not(row_for(review, "Latitude").matches?)
+  end
+
+  # A date the save cannot parse changes nothing, but it does not agree
+  # with the Observation either.
+  def test_an_unparsable_date_does_not_match
+    row = row_for(build(fields: { "Date" => "July 30" }), "Date")
+
+    assert_not(row.matches?)
+    assert_not(row.default_use?)
+  end
+
   # ---------- DBG template ----------
 
   # The rows follow the extract's own template, and the special rows

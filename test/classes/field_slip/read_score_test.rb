@@ -177,6 +177,13 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_nil(@obs.reload.notes[:Field_Slip_ID_By])
   end
 
+  def test_an_unparsable_date_needs_a_person
+    read = score({ "Date" => "July 30" })
+
+    assert_equal(["Date"], read.unusable_fields)
+    assert_not(read.settles_itself?)
+  end
+
   def test_a_value_written_another_way_settles_and_is_kept
     @obs.update_columns(collector: "Dorothy C. Smullen (dcs)")
     read = score({ "Collector" => "D. Smullen" })

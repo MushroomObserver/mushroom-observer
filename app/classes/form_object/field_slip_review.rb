@@ -12,7 +12,8 @@
 # controller's read a straight lookup against the extract's template.
 class FormObject::FieldSlipReview < FormObject::Base
   Row = Data.define(:field, :extracted, :current, :confidence, :savable,
-                    :editable, :role, :suggested_from, :changes) do
+                    :editable, :role, :suggested_from, :changes,
+                    :usable) do
     # Nothing to decide when the model read nothing.
     def blank? = extracted.to_s.strip.empty?
 
@@ -27,8 +28,9 @@ class FormObject::FieldSlipReview < FormObject::Base
 
     # The read says what the Observation already holds, perhaps written
     # another way ("TFE" for its ID-by User), so saving it does nothing
-    # and the form offers no tick box.
-    def matches? = savable && !changes && suggested_from.nil?
+    # and the form offers no tick box. A read the save could not use
+    # (`usable` false) agrees with nothing.
+    def matches? = savable && usable && !changes && suggested_from.nil?
 
     # A value ticks when it would change the Observation (`changes`, from
     # FieldSlip::ReadScore), conflicts included: on the Observations this
@@ -86,7 +88,7 @@ class FormObject::FieldSlipReview < FormObject::Base
           extract.value_for(template.inat_codes_field)
         ),
         rows: with_suggestion(rows_for(extract, template, observation,
-                                       changing_fields(score)),
+                                       score),
                               suggestion))
   end
 
@@ -96,8 +98,9 @@ class FormObject::FieldSlipReview < FormObject::Base
     score.differences.reject { |diff| diff.kind == :format }.map(&:field)
   end
 
-  def self.rows_for(extract, template, observation, changing)
+  def self.rows_for(extract, template, observation, score)
     attachable = code_attachable?(extract, template, observation)
+    flags = change_flags(template, score)
     template.fields.map do |field, target|
       code = field == template.code_field
       Row.new(field: field, extracted: extract.value_for(field),
@@ -105,7 +108,20 @@ class FormObject::FieldSlipReview < FormObject::Base
               confidence: extract.confidence_for(field),
               **write_flags(template, field, target, code && attachable),
               role: role_for(template, field), suggested_from: nil,
-              changes: code || changing.include?(field))
+              **flags.call(field, code))
+    end
+  end
+
+  # A coordinate saves only with its pair, so when one changes, both
+  # are offered.
+  def self.change_flags(template, score)
+    changing = changing_fields(score)
+    coords = template.fields.select { |_, t| [:lat, :lng].include?(t) }.keys
+    changing |= coords if changing.intersect?(coords)
+    unusable = score.unusable_fields
+    lambda do |field, code|
+      { changes: code || changing.include?(field),
+        usable: unusable.exclude?(field) }
     end
   end
 
