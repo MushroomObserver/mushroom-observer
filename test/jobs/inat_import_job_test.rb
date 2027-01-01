@@ -359,6 +359,11 @@ class InatImportJobTest < ActiveJob::TestCase
   # earlier import recorded.
   def test_import_imports_a_record_the_crosslinked_obs_cites
     mo_obs = mutually_cited_obs
+    project = projects(:open_membership_project)
+    @inat_import.update!(project: project)
+    mo_obs.update_column(:occurrence_id, nil)
+    mo_obs.update!(field_slip: FieldSlip.find_or_create_by_code("OPEN-9030",
+                                                                @user))
     ExternalLink.create!(
       user: @user, target: mo_obs, external_site: ExternalSite.inaturalist,
       external_id: @parsed_results.first[:id].to_s,
@@ -371,6 +376,12 @@ class InatImportJobTest < ActiveJob::TestCase
       InatImportJob.perform_now(@inat_import)
     end
     assert_equal(0, @inat_import.reload.ignored_already_imported_count)
+    copy = ExternalLink.find_by(external_id: @parsed_results.first[:id].to_s,
+                                relationship: :import)&.target
+    assert_not_nil(copy, "Cannot find the imported copy")
+    assert_not_nil(mo_obs.reload.occurrence_id)
+    assert_equal(mo_obs.occurrence_id, copy.occurrence_id,
+                 "The copy joins the citing Observation's Occurrence")
   end
 
   # An earlier import of the record still blocks a second one.
@@ -388,6 +399,33 @@ class InatImportJobTest < ActiveJob::TestCase
       InatImportJob.perform_now(@inat_import)
     end
     assert_equal(1, @inat_import.reload.ignored_already_imported_count)
+  end
+
+  # Each record in a job is checked against its MO URL field, not an
+  # earlier record's: here the first is a mutual citation already
+  # imported, the second a cross-reference from an Observation that does
+  # not cite it.
+  def test_import_checks_each_records_crosslink_separately
+    mutually_cited_obs
+    first_id = @parsed_results.first[:id]
+    ExternalLink.create!(
+      user: @user, target: observations(:detailed_unknown_obs),
+      external_site: ExternalSite.inaturalist,
+      external_id: first_id.to_s, relationship: :import
+    )
+    other = observations(:coprinus_comatus_obs)
+    add_crosslinked_result(id: first_id + 1, mo_obs: other)
+
+    stub_inat_interactions
+    assert_no_difference("Observation.count",
+                         "Neither record should be imported") do
+      InatImportJob.perform_now(@inat_import)
+    end
+    link = ExternalLink.find_by(external_id: (first_id + 1).to_s,
+                                relationship: :remote_manual)
+    assert_equal(other, link&.target,
+                 "The second record cross-references the obs its MO URL names")
+    assert_equal(2, @inat_import.reload.ignored_already_imported_count)
   end
 
   # A dead MO URL field value (the MO obs was deleted) blocks nothing:
@@ -1994,8 +2032,6 @@ class InatImportJobTest < ActiveJob::TestCase
     @inat_import = create_inat_import(**attrs)
   end
 
-  # Add a "Mushroom Observer URL" observation field (5005) to the mocked
-  # iNat response. Call after create_ivars_from_filename, before stubbing.
   def mutually_cited_obs
     create_ivars_from_filename("calostoma_lutescens")
     @user.update(inat_username: @inat_import.inat_username)
@@ -2006,6 +2042,27 @@ class InatImportJobTest < ActiveJob::TestCase
     mo_obs
   end
 
+  # A copy of the first mocked result under another id, whose MO URL
+  # field names mo_obs.
+  def add_crosslinked_result(id:, mo_obs:)
+    parsed = JSON.parse(@mock_inat_response, symbolize_names: true)
+    result = parsed[:results].first.deep_dup.merge(id: id)
+    result[:ofvs] = result[:ofvs].reject do |ofv|
+      ofv[:field_id] == MO_URL_OBSERVATION_FIELD_ID
+    end
+    result[:ofvs] << { field_id: MO_URL_OBSERVATION_FIELD_ID,
+                       name: "Mushroom Observer URL",
+                       value: "https://mushroomobserver.org/#{mo_obs.id}" }
+    parsed[:results] << result
+    parsed[:total_results] = parsed[:results].size
+    @mock_inat_response = JSON.generate(parsed)
+    @parsed_results = parsed[:results]
+    @inat_import.update!(inat_ids: @parsed_results.pluck(:id).join(","),
+                         importables: @parsed_results.size)
+  end
+
+  # Add a "Mushroom Observer URL" observation field (5005) to the mocked
+  # iNat response. Call after create_ivars_from_filename, before stubbing.
   def inject_mo_url_field(value)
     parsed = JSON.parse(@mock_inat_response, symbolize_names: true)
     parsed[:results].first[:ofvs] << {

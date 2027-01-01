@@ -51,6 +51,7 @@ class Inat
       @inat_import.reset_last_obs_start
       @inat_obs = Inat::Obs.new(result)
       @observation = nil
+      @crosslink = {}
       return if skip?
 
       builder = create_mo_observation
@@ -180,10 +181,10 @@ class Inat
     end
 
     def citing_crosslinked_obs
-      return @citing_crosslinked_obs if defined?(@citing_crosslinked_obs)
-
-      mo_obs = live_crosslinked_mo_obs
-      @citing_crosslinked_obs = (mo_obs if mo_obs && cites_this?(mo_obs))
+      @crosslink.fetch(:citing) do
+        mo_obs = live_crosslinked_mo_obs
+        @crosslink[:citing] = (mo_obs if mo_obs && cites_this?(mo_obs))
+      end
     end
 
     def cites_this?(mo_obs)
@@ -192,9 +193,7 @@ class Inat
     end
 
     def live_crosslinked_mo_obs
-      return @live_crosslinked_mo_obs if defined?(@live_crosslinked_mo_obs)
-
-      @live_crosslinked_mo_obs = find_crosslinked_mo_obs
+      @crosslink.fetch(:live) { @crosslink[:live] = find_crosslinked_mo_obs }
     end
 
     def find_crosslinked_mo_obs
