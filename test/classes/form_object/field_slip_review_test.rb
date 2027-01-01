@@ -308,6 +308,20 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
                        "Other Codes").suggested_from)
   end
 
+  def test_a_date_in_notes_is_no_inat_number
+    review = build(fields: { "Notes" => "Seen 2026-08-15, photo 386905304" })
+
+    assert_equal("386905304", row_for(review, "Other Codes").extracted)
+    assert_nil(row_for(build(fields: { "Notes" => "Seen 2026/08/15" }),
+                       "Other Codes").suggested_from)
+  end
+
+  def test_an_unbroken_date_like_number_is_offered
+    row = row_for(build(fields: { "Notes" => "20260815" }), "Other Codes")
+
+    assert_equal("20260815", row.extracted)
+  end
+
   def test_no_suggestion_from_an_id_date
     review = build(template: "dbg", fields: { "ID Date" => "2026-08-15" })
 

@@ -71,6 +71,10 @@ class FormObject::FieldSlipReview < FormObject::Base
   MISPLACED_INAT_ID =
     %r{(?<!\d)(?<!\d[\s/\-–])\d(?:[\s/\-–]?\d){7,8}(?![\s/\-–]?\d)}
   UNBROKEN_INAT_ID = /\A\d{8,9}\z/
+  # "2026-08-15" or "2026/08/15" is a date; an unbroken 20260815 may
+  # still be an iNat id.
+  DATE_SHAPED = %r{\A(?:19|20)\d\d([-/])(?:0[1-9]|1[0-2])
+                   \1(?:0[1-9]|[12]\d|3[01])\z}x
   # A common way of writing a long number ("387 307 044"), so the spaces
   # are no misread digits.
   GROUPED_INAT_ID = /\A\d{2,3}(?: \d{3}){2}\z/
@@ -140,18 +144,26 @@ class FormObject::FieldSlipReview < FormObject::Base
   # Only offered while the iNat field itself reads blank, so nothing the
   # slip says there is ever displaced. Looks in the fields that land in
   # the notes, other than dates: dates and coordinates hold digit runs
-  # of their own, and an ISO date ("2026-08-15") reads as eight digits.
+  # of their own, and an ISO date ("2026-08-15") reads as eight digits,
+  # so one written in another field is passed over too.
   def self.misplaced_inat_id(extract, template)
     return nil if extract.value_for(template.inat_codes_field).present?
 
     template.fields.each do |field, target|
-      next unless target.to_s.start_with?("notes.")
-      next if field.match?(/\bdate\b/i)
+      next unless searched_for_inat_id?(field, target)
 
-      raw = extract.value_for(field).to_s[MISPLACED_INAT_ID]
+      raw = inat_id_in(extract.value_for(field))
       return { field: field, value: raw } if raw
     end
     nil
+  end
+
+  def self.searched_for_inat_id?(field, target)
+    target.to_s.start_with?("notes.") && !field.match?(/\bdate\b/i)
+  end
+
+  def self.inat_id_in(text)
+    text.to_s.scan(MISPLACED_INAT_ID).find { |raw| !DATE_SHAPED.match?(raw) }
   end
 
   # Ticking the read code applies it. That does something in three
