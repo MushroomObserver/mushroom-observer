@@ -323,6 +323,33 @@ class ImageUploadSystemTest < ApplicationSystemTestCase
     assert_equal(original_image, user.reload.image)
   end
 
+  # Submitting the pattern field filters the picker's grid in place,
+  # via a turbo-stream pane refresh -- no navigation, no page reload.
+  def test_profile_reuse_pattern_filter_replaces_grid
+    user = users(:rolf)
+    match = images(:connected_coprinus_comatus_image)
+    other = images(:agaricus_campestris_image)
+    assert_equal(user, match.user)
+    assert_equal(user, other.user)
+
+    login!(user)
+    visit(edit_account_profile_path)
+    find("[data-action='image-attachment#remove']").click
+    click_link(:image_attachment_reuse.l)
+    assert_selector("#reuse_panel")
+    assert_selector("#box_#{match.id}")
+    assert_selector("#box_#{other.id}")
+
+    within("#reuse_panel") do
+      fill_in("pattern", with: "Coprinus")
+      click_button(:image_reuse_search.l)
+    end
+
+    assert_selector("#reuse_panel", wait: 5)
+    assert_selector("#box_#{match.id}")
+    assert_no_selector("#box_#{other.id}")
+  end
+
   # Reuse/select/paste-drag stay hidden while there's already an
   # image showing -- Remove is the only offer until the slot is
   # empty.

@@ -50,9 +50,10 @@ export default class extends Controller {
   // Pagination links carry their own full href. The all-users toggle
   // is a <select> with no href of its own -- baseUrlParam supplies
   // the path, and the chosen value becomes its query string. The
-  // pattern filter is a GET form -- serialize its fields onto its
-  // action, since preventDefault (below) skips the browser's own
-  // query-string submission.
+  // pattern filter is a GET form whose action already carries
+  // target_id/target_type -- merge its field(s) into that query
+  // rather than appending a second "?", since preventDefault (below)
+  // skips the browser's own query-string submission.
   async refresh(event) {
     event.preventDefault()
     const url = this.refreshUrl(event)
@@ -62,8 +63,11 @@ export default class extends Controller {
   refreshUrl(event) {
     const target = event.currentTarget
     if (target.tagName === "FORM") {
-      const params = new URLSearchParams(new FormData(target))
-      return `${target.getAttribute("action")}?${params}`
+      const url = new URL(target.getAttribute("action"), window.location.href)
+      new URLSearchParams(new FormData(target)).forEach((value, key) => {
+        url.searchParams.set(key, value)
+      })
+      return url.toString()
     }
     if (target.tagName === "SELECT") {
       return `${event.params.baseUrl}?all_users=${encodeURIComponent(target.value)}`
