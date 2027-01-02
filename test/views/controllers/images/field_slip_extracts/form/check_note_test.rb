@@ -12,24 +12,23 @@ module Views::Controllers::Images::FieldSlipExtracts
 
       note = Nokogiri::HTML(html).at_css("small").text.squish
       assert_equal(
-        "#{:field_slip_extract_check_out_of_range.l(number: "384675256")} " \
+        "384675256 #{:field_slip_extract_check_out_of_range.l} " \
         "386675256 #{:or.l} 386675257 " \
         "#{:field_slip_extract_check_probably.l}", note
       )
-      %w[386675256 386675257].each do |number|
+      %w[384675256 386675256 386675257].each do |number|
         assert_html(html, "a[href='#{Inat::Constants::SITE}/observations/" \
                           "#{number}']", text: number)
       end
     end
 
-    def test_an_unlinked_number_in_range
+    def test_an_unlinked_number_in_range_is_linked
       html = render_note(problem(:inat_not_linked))
 
       assert_html(html, "small",
-                  text: :field_slip_extract_check_not_linked.l(
-                    number: "384675256"
-                  ))
-      assert_no_html(html, "a")
+                  text: "384675256 #{:field_slip_extract_check_not_linked.l}")
+      assert_html(html, "a[href='#{Inat::Constants::SITE}/observations/" \
+                        "384675256']")
     end
 
     def test_a_code_with_no_digits

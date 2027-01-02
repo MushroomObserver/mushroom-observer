@@ -27,7 +27,9 @@ module Views::Controllers::Images::FieldSlipExtracts
             else
               :field_slip_extract_check_not_linked
             end
-      plain(key.l(number:))
+      inat_link(number)
+      whitespace
+      plain(key.l)
     end
 
     def render_likely
@@ -40,11 +42,15 @@ module Views::Controllers::Images::FieldSlipExtracts
           plain(:or.l)
         end
         whitespace
-        Link(type: :external, content: number,
-             path: "#{Inat::Constants::SITE}/observations/#{number}")
+        inat_link(number)
       end
       whitespace
       plain(:field_slip_extract_check_probably.l)
+    end
+
+    def inat_link(number)
+      Link(type: :external, content: number,
+           path: "#{Inat::Constants::SITE}/observations/#{number}")
     end
 
     def kind?(kind) = @problems.any? { |problem| problem.kind == kind }
