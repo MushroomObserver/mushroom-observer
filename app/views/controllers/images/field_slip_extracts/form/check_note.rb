@@ -7,7 +7,7 @@ module Views::Controllers::Images::FieldSlipExtracts
     prop :problems, _Array(::FieldSlip::ReadChecks::Problem)
 
     def view_template
-      div(class: "text-danger") do
+      div do
         small do
           render_inat
           render_likely
