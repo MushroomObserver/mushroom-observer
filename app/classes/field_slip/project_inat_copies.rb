@@ -9,12 +9,14 @@ class FieldSlip
     # The outer 1% each side is left out of the span, so a stray copy
     # from another year does not widen it.
     TRIM = 0.01
+    DIGITS = ("0".."9").to_a.freeze
 
     def initialize(project)
       @project = project
     end
 
-    # The copies one digit away from `number`, nearest first by value.
+    # The copies one digit away from `number` -- a digit misread, dropped
+    # or added -- nearest first by value.
     def near(number)
       found = variants(number).select { |variant| numbers.include?(variant) }
       found.sort_by { |variant| (variant.to_i - number.to_i).abs }.presence
@@ -30,12 +32,27 @@ class FieldSlip
     private
 
     def variants(number)
-      number.each_char.with_index.flat_map do |digit, index|
-        ("0".."9").filter_map do |other|
-          next if other == digit
+      (misread(number) + dropped(number) + added(number)).uniq
+    end
 
+    def misread(number)
+      number.each_char.with_index.flat_map do |digit, index|
+        (DIGITS - [digit]).map do |other|
           number.dup.tap { |copy| copy[index] = other }
         end
+      end
+    end
+
+    # 38667488 for 386667488: a digit in a run is the one most often lost.
+    def dropped(number)
+      (0..number.size).flat_map do |index|
+        DIGITS.map { |digit| number.dup.insert(index, digit) }
+      end
+    end
+
+    def added(number)
+      (0...number.size).map do |index|
+        number.dup.tap { |copy| copy.slice!(index) }
       end
     end
 

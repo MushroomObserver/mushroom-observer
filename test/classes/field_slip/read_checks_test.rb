@@ -61,6 +61,16 @@ class FieldSlip::ReadChecksTest < UnitTestCase
     assert_nil(far.first.suggestion, "two digits off is no near miss")
   end
 
+  def test_a_dropped_or_added_digit_suggests_the_copy
+    copies = copies_of([386_667_488])
+
+    dropped = checks({ "Other Codes" => "38667488" }, copies:).problems
+    assert_equal(["386667488"], dropped.first.suggestion)
+
+    added = checks({ "Other Codes" => "3866674888" }, copies:).problems
+    assert_equal(["386667488"], added.first.suggestion)
+  end
+
   def test_too_few_copies_give_no_range
     read = checks({ "Other Codes" => "999999999" },
                   copies: copies_of([386_668_182]))
