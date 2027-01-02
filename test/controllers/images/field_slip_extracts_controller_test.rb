@@ -279,6 +279,18 @@ module Images
       assert_select("#field_slip_extract_name")
     end
 
+    def test_edit_notes_an_unlinked_inat_number_and_a_login_as_a_code
+      record_extract(fields: { "Other Codes" => "iNat 386448182",
+                               "MycoMap Voucher Number" => "@swampwytch" })
+      login_as_site_admin
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_select("small",
+                    text: :field_slip_extract_check_inat_not_linked.l)
+      assert_select("small", text: :field_slip_extract_check_not_a_code.l)
+    end
+
     # ---------- update ----------
 
     # ---------- opened from the Slip Review list ----------

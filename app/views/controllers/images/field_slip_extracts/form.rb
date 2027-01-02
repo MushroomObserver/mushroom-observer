@@ -103,6 +103,10 @@ module Views::Controllers::Images::FieldSlipExtracts
       end
       render_inat_flag(row)
       render_suggestion_source(row)
+      row.checks.each do |problem|
+        render(Views::Controllers::Images::FieldSlipExtracts::Form::CheckNote.
+               new(problem:))
+      end
       render_confidence(row)
     end
 

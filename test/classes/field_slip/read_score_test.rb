@@ -197,6 +197,25 @@ class FieldSlip::ReadScoreTest < UnitTestCase
     assert_nil(read.extract.reviewed_by)
   end
 
+  # The Observation's number may have been filled from this same read,
+  # so agreeing with it confirms nothing until its copy is linked.
+  def test_an_inat_number_with_no_copy_linked_needs_a_person
+    read = score({ "Other Codes" => "iNat 386670839" })
+
+    assert_equal({ "Other Codes" => :format }, kinds(read))
+    assert_equal([:inat_not_linked], read.checks.problems.map(&:kind))
+    assert_not(read.settles_itself?)
+  end
+
+  def test_an_inat_number_whose_copy_is_linked_settles
+    ExternalLink.create!(user: rolf, target: @obs,
+                         external_site: external_sites(:inaturalist),
+                         external_id: "386670839", relationship: :import)
+
+    assert_predicate(score({ "Other Codes" => "iNat 386670839" }),
+                     :settles_itself?)
+  end
+
   def test_a_photo_on_two_observations_needs_a_person
     observations(:coprinus_comatus_obs).images << @image
     read = score({})

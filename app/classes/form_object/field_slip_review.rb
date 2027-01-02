@@ -13,7 +13,7 @@
 class FormObject::FieldSlipReview < FormObject::Base
   Row = Data.define(:field, :extracted, :current, :confidence, :savable,
                     :editable, :role, :suggested_from, :changes,
-                    :usable) do
+                    :usable, :checks) do
     # Nothing to decide when the model read nothing.
     def blank? = extracted.to_s.strip.empty?
 
@@ -120,6 +120,7 @@ class FormObject::FieldSlipReview < FormObject::Base
               confidence: extract.confidence_for(field),
               **write_flags(template, field, target, code && attachable),
               role: role_for(template, field), suggested_from: nil,
+              checks: score.checks.for_field(field),
               **flags.call(field, code))
     end
   end

@@ -51,9 +51,11 @@ class FieldSlip
 
     attr_reader :extract
 
-    def initialize(extract)
+    # copies: see ReadChecks.
+    def initialize(extract, copies: nil)
       @extract = extract
       @template = extract.template
+      @copies = copies
     end
 
     def score = differences.sum(&:points)
@@ -61,11 +63,17 @@ class FieldSlip
 
     # Nothing for a person to check: the read would change nothing on the
     # one Observation the photo belongs to, though it may write a value
-    # another way, and every value read could be used. A photo shared by
-    # several Observations was scored against only the first of them.
+    # another way, every value read could be used, and nothing in it
+    # fails a ReadChecks check. A photo shared by several Observations
+    # was scored against only the first of them.
     def settles_itself?
       sole_observation? && unusable_fields.empty? &&
-        differences.all? { |diff| diff.kind == :format }
+        differences.all? { |diff| diff.kind == :format } &&
+        checks.problems.empty?
+    end
+
+    def checks
+      @checks ||= ReadChecks.new(@extract, copies: @copies)
     end
 
     # Marks the read reviewed, with no reviewer. The Observation keeps
