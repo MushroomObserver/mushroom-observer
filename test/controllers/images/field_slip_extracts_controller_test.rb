@@ -291,6 +291,29 @@ module Images
       assert_select("small", text: :field_slip_extract_check_not_a_code.l)
     end
 
+    # A misread one digit from the Project's copy is offered corrected,
+    # unticked, even though the Observation holds the misread.
+    def test_edit_offers_the_likely_inat_number_for_a_held_misread
+      copy = observations(:coprinus_comatus_obs)
+      @project.add_observation(copy)
+      ExternalLink.create!(user: rolf, target: copy,
+                           external_site: external_sites(:inaturalist),
+                           external_id: "386675256", relationship: :import)
+      @obs.update!(notes: { Other_Codes: "384675256" })
+      record_extract(fields: { "Field Slip Code" => "EOL-1",
+                               "Other Codes" => "384675256" })
+      login_as_site_admin
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_select("input[name='value[Other Codes]'][value='386675256']")
+      assert_select("input[name='use[Other Codes]'][type='checkbox']")
+      assert_select("input[name='use[Other Codes]'][checked]", count: 0)
+      assert_select("small", text: /#{:field_slip_extract_check_read_as.l(
+        value: "384675256"
+      )}/)
+    end
+
     # ---------- update ----------
 
     # ---------- opened from the Slip Review list ----------
