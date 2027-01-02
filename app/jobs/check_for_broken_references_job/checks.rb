@@ -159,11 +159,19 @@ class CheckForBrokenReferencesJob
       [ObservationHerbariumRecord,   :observation,          :delete],
       [ObservationImage,             :image,                :delete],
       [ObservationImage,             :observation,          :delete],
+      [ObservationParticipant,       :observation,          :delete],
+      [ObservationParticipant,       :participant,          :delete],
       [ObservationView,              :observation,          :delete],
       [ObservationView,              :user,                 :delete],
       [Occurrence,                   :field_slip,           :nil],
       [Occurrence,                   :primary_observation,  :delete],
       [Occurrence,                   :user,                 :alert],
+      [Participant,                  :user,                 :nil],
+      # A merged Participant redirects to its survivor; with the survivor
+      # gone, a person decides where the redirect goes.
+      [Participant,                  :merged_into,          :alert],
+      [ParticipantDistinction,       :user,                 :nil],
+      [ParticipantSpelling,          :participant,          :delete],
       [Project,                      :admin_group,          :alert],
       [Project,                      :image,                :alert],
       [Project,                      :location,             :alert],
@@ -252,7 +260,13 @@ class CheckForBrokenReferencesJob
       [ProjectAlert,    Naming],
       [ProjectAlert,    Observation],
       [ProjectAlias,    Location],
+      [ProjectAlias,    Participant],
       [ProjectAlias,    User]
     ].freeze
+
+    # References meant to outlive their record: a change log keeps the
+    # entries of a deleted Participant, and of a deleted link.
+    UNCHECKED = %w[ParticipantVersion.item ParticipantVersion.participant].
+                freeze
   end
 end

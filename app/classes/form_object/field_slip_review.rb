@@ -11,6 +11,8 @@
 # attributes of anything, and keying the params by them keeps the
 # controller's read a straight lookup against the extract's template.
 class FormObject::FieldSlipReview < FormObject::Base
+  PERSON_TARGETS = FieldSlip::ReadScore::PERSON_TARGETS
+
   Row = Data.define(:field, :extracted, :current, :confidence, :savable,
                     :editable, :role, :suggested_from, :changes,
                     :usable) do
@@ -48,6 +50,7 @@ class FormObject::FieldSlipReview < FormObject::Base
     def location_row? = role == :location
     def inat_row? = role == :inat
     def code_row? = role == :code
+    def person_row? = role == :person
 
     # Both get a labelled section rather than a table cell: an
     # autocompleter only renders its dropdown and hidden id field when
@@ -219,6 +222,8 @@ class FormObject::FieldSlipReview < FormObject::Base
     when template.name_field then :name
     when template.location_field then :location
     when template.inat_codes_field then :inat
+    else
+      :person if PERSON_TARGETS.include?(template.fields[field])
     end
   end
 

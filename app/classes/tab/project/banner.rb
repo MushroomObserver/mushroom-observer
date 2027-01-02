@@ -8,6 +8,7 @@
 #                              species_lists.any? otherwise)
 #            →  Names
 #            →  Locations
+#            →  [Participants if obs.any? && is_admin?]
 #            →  [Analytics if obs.any?]
 #            →  [Updates if has_targets? && is_admin?]
 #            →  [Admin if is_admin?]
@@ -42,6 +43,7 @@ class Tab::Project::Banner < Tab::Collection
       Tab::Project::SpeciesLists.new(project: @project),
       Tab::Project::Names.new(project: @project),
       Tab::Project::Locations.new(project: @project),
+      *participants_tab,
       Tab::Project::Analytics.new(project: @project),
       *update_tab
     ]
@@ -60,6 +62,12 @@ class Tab::Project::Banner < Tab::Collection
     return [] unless @project.species_lists.any?
 
     [Tab::Project::SpeciesLists.new(project: @project)]
+  end
+
+  def participants_tab
+    return [] unless @project.is_admin?(@user)
+
+    [Tab::Project::Participants.new(project: @project)]
   end
 
   def update_tab

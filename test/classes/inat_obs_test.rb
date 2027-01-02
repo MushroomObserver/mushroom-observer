@@ -366,6 +366,12 @@ class InatObsTest < UnitTestCase
     )
   end
 
+  def test_collector_source
+    assert_equal(:inat_field, mock_observation("lycoperdon").collector_source)
+    assert_equal(:inat_login,
+                 mock_observation("arrhenia_sp_NY02").collector_source)
+  end
+
   def test_tags
     assert_equal(3, mock_observation("inocybe")[:tags].length)
     assert_empty(mock_observation("evernia")[:tags])

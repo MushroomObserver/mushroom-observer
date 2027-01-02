@@ -116,7 +116,7 @@ class AccountIntegrationTest < CapybaraIntegrationTestCase
     visit("/")
     assert_selector("#user_drop_down")
     links = find_all("#user_drop_down a")
-    assert_equal(7, links.length)
+    assert_equal(8, links.length)
   end
 
   # ----------------------------

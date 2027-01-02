@@ -103,8 +103,7 @@ class Inat
     # collector field, else the iNat login) matches a User#inat_username;
     # otherwise store the iNat name as free text. See PR #4452 / Joe.
     def collector_attrs
-      Observation.resolve_collector(inat_obs.collector, owner: user,
-                                                        match_inat: true)
+      Inat::ObsCollector.attributes(inat_obs, owner: user)
     end
 
     # The MO name for the iNat Observation Taxon, creating it if needed.

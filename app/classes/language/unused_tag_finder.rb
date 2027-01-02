@@ -79,6 +79,7 @@ class Language::UnusedTagFinder
     email_object_change_reason_ api_ source_credit_ log_
     field_slip_attach_reason_ field_slip_review_scan_
     field_slip_review_citation_ field_slip_review_kind_
+    participant_event_ participant_reason_ participant_source_
   ].freeze
   KNOWN_DYNAMIC_SUFFIXES = %w[_help _with_text _success _note].freeze
   KNOWN_DYNAMIC_SUBSTRINGS = %w[_term_ _title_].freeze
@@ -87,7 +88,8 @@ class Language::UnusedTagFinder
     %w[show_ _creator],
     %w[show_ _editor],
     %w[name_ _comment_summary],
-    %w[email_occurrence_ _intro]
+    %w[email_occurrence_ _intro],
+    %w[participant_role_ _count]
   ].freeze
   KNOWN_DYNAMIC_EXACT = %w[
     prev_object next_object

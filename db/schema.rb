@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_30_140000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -696,6 +696,17 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
     t.index ["observation_id"], name: "index_observation_images_on_observation_id"
   end
 
+  create_table "observation_participants", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.integer "observation_id", null: false
+    t.bigint "participant_id", null: false
+    t.integer "role", null: false
+    t.integer "source", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["observation_id", "participant_id", "role"], name: "index_obs_participants_unique", unique: true
+    t.index ["participant_id", "role"], name: "index_observation_participants_on_participant_id_and_role"
+  end
+
   create_table "observation_views", charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.integer "observation_id"
     t.integer "user_id"
@@ -775,6 +786,54 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
     t.integer "image_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "participant_distinctions", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "text_a", null: false
+    t.string "text_b", null: false
+    t.integer "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["text_a", "text_b"], name: "index_participant_distinctions_pair", unique: true
+  end
+
+  create_table "participant_spellings", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "participant_id", null: false
+    t.string "spelling", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "match_key", default: "", null: false
+    t.index ["match_key"], name: "index_participant_spellings_on_match_key"
+    t.index ["participant_id"], name: "index_participant_spellings_on_participant_id"
+    t.index ["spelling"], name: "index_participant_spellings_on_spelling", unique: true
+  end
+
+  create_table "participant_versions", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "item_type", null: false
+    t.bigint "item_id", null: false
+    t.string "event", null: false
+    t.string "whodunnit"
+    t.text "object", size: :long
+    t.text "object_changes", size: :long
+    t.bigint "participant_id"
+    t.text "note"
+    t.text "moved_links", size: :long
+    t.datetime "created_at"
+    t.index ["item_type", "item_id"], name: "index_participant_versions_on_item_type_and_item_id"
+    t.index ["participant_id", "created_at"], name: "index_participant_versions_on_participant_id_and_created_at"
+  end
+
+  create_table "participants", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "name", null: false
+    t.integer "user_id"
+    t.string "inat_username"
+    t.boolean "hidden", default: false, null: false
+    t.bigint "merged_into_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["inat_username"], name: "index_participants_on_inat_username", unique: true
+    t.index ["name"], name: "index_participants_on_name"
+    t.index ["user_id"], name: "index_participants_on_user_id", unique: true
   end
 
   create_table "project_alerts", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|

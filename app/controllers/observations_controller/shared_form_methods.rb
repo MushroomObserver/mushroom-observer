@@ -52,7 +52,8 @@ module ObservationsController::SharedFormMethods
   def permitted_observation_args
     [:lat, :lng, :alt, :gps_hidden, :place_name, :where, :location_id,
      :is_collection_location, :when, "when(1i)", "when(2i)", "when(3i)",
-     :collector, :collector_user_id, :notes, :specimen, :thumb_image_id]
+     :collector, :collector_user_id, :collector_participant_id, :notes,
+     :specimen, :thumb_image_id]
   end
 
   def update_permitted_observation_attributes
@@ -60,6 +61,7 @@ module ObservationsController::SharedFormMethods
     # HasPlaceName) reads `current_user` to decide postal vs
     # scientific parsing.
     @observation.current_user = @user
+    @observation.form_creates_participants = true
     @observation.attributes = permitted_observation_params || {}
   end
 

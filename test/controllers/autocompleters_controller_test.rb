@@ -248,6 +248,16 @@ class AutocompletersControllerTest < FunctionalTestCase
   # `autologin` does, so an unverified user's session resolves to a
   # nil @user here too - autocompleting still works (no login_required
   # on this controller), just without a personalized location_format.
+  def test_autocomplete_participant
+    login("rolf")
+    good_autocompleter_request(type: :participant, string: "Karw")
+    results = response.parsed_body
+
+    assert_includes(results,
+                    { "name" => "Andrew Karwowski",
+                      "id" => participants(:karwowski_participant).id })
+  end
+
   def test_autocomplete_unverified_user_session_yields_nil_user
     login(users(:unverified).login)
     good_autocompleter_request(type: :location, string: "Modesto")

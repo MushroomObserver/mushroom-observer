@@ -87,6 +87,15 @@ class FieldSlip::Extractor::ContextTest < UnitTestCase
     assert_includes(pairs, ["9", locations(:albion).name])
   end
 
+  def test_person_aliases_include_participants
+    join_project
+    ProjectAlias.create!(project: @project, name: "AK",
+                         target: participants(:karwowski_participant))
+
+    assert_includes(context_for.aliases(%w[User Participant]),
+                    ["AK", "Andrew Karwowski"])
+  end
+
   def test_user_aliases_use_the_legal_name
     join_project
     fixture = project_aliases(:one) # "RS" -> rolf, in eol_project

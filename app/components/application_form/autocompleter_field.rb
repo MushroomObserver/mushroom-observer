@@ -10,7 +10,7 @@ class Components::ApplicationForm < Superform::Rails::Form
     # Types with dedicated Stimulus controllers
     SUPPORTED_TYPE_CONTROLLERS = [
       :name, :user, :location, :herbarium, :project, :user_project,
-      :species_list, :clade, :region
+      :species_list, :clade, :region, :participant
     ].freeze
 
     slot :append

@@ -281,6 +281,7 @@ MushroomObserver::Application.routes.draw do
                               controller: "password_resets"
 
     resource :preferences, only: [:edit, :update]
+    resource :participant, only: [:show]
     get("no_email/:id", to: "preferences#no_email", as: "no_email")
 
     resource :profile, only: [:edit, :update], controller: "profile"
@@ -362,6 +363,16 @@ MushroomObserver::Application.routes.draw do
   match("/export/set_ml_status(/:id)",
         to: "export#set_ml_status", via: [:put, :patch],
         id: /\d+/, as: "export_set_ml_status")
+
+  # ----- Participants: standard actions, hide, merge, undo merge, split -----
+  resources :participants, id: /\d+/ do
+    resource :visibility, only: [:edit, :update],
+                          controller: "participants/visibility"
+    resource :merge, only: [:new, :create], controller: "participants/merges"
+    resource :unmerge, only: [:new, :create],
+                       controller: "participants/unmerges"
+    resource :split, only: [:new, :create], controller: "participants/splits"
+  end
 
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
@@ -718,6 +729,16 @@ MushroomObserver::Application.routes.draw do
                           controller: "projects/locations"
     resources :analytics, only: [:index],
                           controller: "projects/analytics"
+    resources :participants, only: [:index],
+                             controller: "projects/participants"
+    # Collector text waiting to be confirmed, one cluster at a time.
+    resource :collector_review, only: [:show, :create],
+                                controller: "projects/collector_reviews" do
+      post :split
+    end
+    # Occurrences whose Observations disagree on the collector.
+    resource :collector_conflict, only: [:show, :create],
+                                  controller: "projects/collector_conflicts"
     resources :members, only: [:new, :create, :edit, :update, :index],
                         controller: "projects/members",
                         param: :candidate do

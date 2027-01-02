@@ -168,6 +168,16 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # the collector (the collector is written on the physical slip). See
   # build_observation and default_collector_to_creator.
   attr_accessor :skip_collector_default
+  # Where a collector being saved came from, for the collected
+  # Participant link (an ObservationParticipant source); :entered if unset.
+  attr_accessor :collector_source
+  # The Participant picked from the collector autocompleter.
+  attr_accessor :collector_participant_id
+  # Set by the Observation form: a Collector or ID By name no
+  # Participant claims gets a new Participant.
+  attr_accessor :form_creates_participants
+  # Set while ParticipantSync rebuilds the collector from the links.
+  attr_accessor :syncing_participants
 
   include Scopes
 
@@ -181,6 +191,8 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Distinct from `user` (who entered the record). Null for imports until
   # the identity is claimed (#4217) and for legacy native obs. See #4211.
   belongs_to :collector_user, class_name: "User", optional: true
+  has_many :observation_participants, dependent: :destroy
+  has_many :participants, through: :observation_participants
   belongs_to :inat_import, optional: true
 
   # Has to go before "has many interests" or interests will be destroyed
@@ -274,6 +286,9 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   before_destroy :notify_species_lists
   after_destroy :destroy_dependents
   after_destroy :cleanup_occurrence
+  after_save :sync_collected_participants
+  after_save :apply_occurrence_collector_rules
+  after_save :sync_identified_participants
   after_commit :flush_observation_change_emails, on: [:create, :update]
   # A project watching this name in this place hears about it when the
   # action that made it finishes (#5721).
@@ -396,14 +411,49 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # Normalize a resolved collector (User, free-text String, or nil) into
   # the column attributes. A User sets both the display string and the FK;
   # a string sets the free-text column; nil leaves both blank.
+  # The autocompleter clears the chosen id when the text is edited, so a
+  # Participant still chosen is the one the text names.
+  def chosen_collector_participant
+    id = collector_participant_id.to_i
+    return if id <= 0
+
+    Participant.find_by(id:)&.current
+  end
+
+  # The collected Participant, when there is exactly one.
+  def sole_collector_participant_id
+    return unless id
+
+    ids = ObservationParticipant.collected.where(observation_id: id).
+          pluck(:participant_id)
+    ids.first if ids.one?
+  end
+
   def self.collector_attrs(collector)
     case collector
     when User
       { collector: collector.unique_text_name, collector_user_id: collector.id }
+    when Participant
+      { collector: collector.collector_text,
+        collector_user_id: collector.user_id }
     when String
       collector.blank? ? {} : { collector: collector }
     else
       {}
+    end
+  end
+
+  # The ID By value in a notes hash; old records hold notes as a String.
+  def self.id_by_note(notes)
+    notes.to_h[:Field_Slip_ID_By] unless notes.is_a?(String)
+  end
+
+  # The "ID By" note for a person: a textile user link for an account,
+  # the name of a Participant with none, nil for anything else.
+  def self.id_by_text(person)
+    case person
+    when User then person.textile_name
+    when Participant then person.user&.textile_name || person.name
     end
   end
 
@@ -1817,6 +1867,7 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
 
     self.collector = user&.unique_text_name
     self.collector_user_id = user_id
+    self.collector_source ||= :owner_default
   end
 
   # When the collector string changes, re-resolve it through the shared
@@ -1827,12 +1878,46 @@ class Observation < AbstractModel # rubocop:disable Metrics/ClassLength
   # string to the linked user's unique_text_name. An unchanged collector
   # (e.g. a view-stats save) is left untouched.
   def reconcile_collector_user
+    return if syncing_participants
     return unless will_save_change_to_attribute?(:collector) ||
                   will_save_change_to_attribute?(:collector_user_id)
 
-    resolved = self.class.resolve_collector(collector, owner: user,
+    resolved = chosen_collector_attrs ||
+               self.class.resolve_collector(collector, owner: user,
                                                        existing: collector_user)
     self.collector = resolved[:collector]
     self.collector_user_id = resolved[:collector_user_id]
+  end
+
+  def chosen_collector_attrs
+    participant = chosen_collector_participant
+    self.class.collector_attrs(participant) if participant
+  end
+
+  def sync_collected_participants
+    return if syncing_participants
+    return unless saved_change_to_collector? ||
+                  saved_change_to_collector_user_id?
+
+    Observation::ParticipantSync.new(self).
+      from_collector(collector_source || :entered)
+  end
+
+  def sync_identified_participants
+    return unless saved_change_to_notes?
+
+    before, after = saved_change_to_notes.map { |n| self.class.id_by_note(n) }
+    return if before == after
+
+    Observation::IdentifierSync.new(self).sync!
+  end
+
+  def apply_occurrence_collector_rules
+    return if syncing_participants || occurrence_id.nil?
+    return unless saved_change_to_occurrence_id? ||
+                  saved_change_to_collector? ||
+                  saved_change_to_collector_user_id?
+
+    Occurrence::CollectorRules.new(occurrence).apply!
   end
 end

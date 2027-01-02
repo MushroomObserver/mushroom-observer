@@ -926,6 +926,7 @@ class ObservationsControllerIndexTest < FunctionalTestCase
       overrides: {
         id_in_set: observations(:minimal_unknown_obs).id,
         by_users: rolf.id,
+        collected_by: rolf.id,
         look_alikes: names(:fungi).id,
         related_taxa: names(:fungi).id,
         within_locations: locations(:burbank).id,
@@ -940,6 +941,7 @@ class ObservationsControllerIndexTest < FunctionalTestCase
         project_new_candidates: projects(:bolete_project).id,
         project_excluded: projects(:bolete_project).id,
         project_review_queue: projects(:bolete_project).id,
+        participants: participants(:rolf_participant).id,
         species_lists: species_lists(:first_species_list).id,
         inat_import: inat_imports(:rolf_inat_import).id,
         external_sites: external_sites(:mycoportal).id

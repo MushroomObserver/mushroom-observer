@@ -45,7 +45,7 @@ module Tab::UserNav
       tabs = Tab::UserNav::LoggedIn.new(user: @user).to_a
 
       assert_equal(
-        [Tab::User::Observations, Tab::User::CommentsFor,
+        [Tab::User::Observations, Tab::User::CollectedBy, Tab::User::CommentsFor,
          Tab::Project::ForUser, Tab::SpeciesList::ForUser,
          Tab::Account::ShowInterests, Tab::Account::EditProfile,
          Tab::Account::EditPreferences],

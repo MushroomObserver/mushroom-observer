@@ -218,15 +218,18 @@ class FieldSlip
     end
 
     def text_kind(target, read, was, now)
-      return person_kind(read, was, now) if PERSON_TARGETS.include?(target)
+      if PERSON_TARGETS.include?(target)
+        return person_kind(target, read, was, now)
+      end
       return identifier_kind(read, was) if identifier?(target)
       return :format if [read, now].any? { |text| loose(text) == loose(was) }
 
       loose(was).percent_match(loose(now)) >= NEAR_TEXT ? :near : :differs
     end
 
-    def person_kind(read, was, now)
-      return :format if same_person?(person(read), person(was))
+    def person_kind(target, read, was, now)
+      return :format if Participant::NameMatch.same_person?(read, was) ||
+                        same_participant?(target, read, was)
 
       was = loose(person(was))
       names = [read, now].map { |text| loose(person(text)) }
@@ -236,26 +239,23 @@ class FieldSlip
       was.percent_match(names.last) >= NEAR_TEXT ? :near : :differs
     end
 
-    # "D. Smullen" and "Dorothy C. Smullen" name the same person: the
-    # same surname, and each given name either spelled out or as its
-    # initial.
-    def same_person?(read, was)
-      read, was = [read, was].map { |text| name_words(text) }
-      return false unless read.size > 1 && was.size > 1
-      return false unless read.last == was.last
+    # The read is a spelling of the Participant the current value names,
+    # or, for Collector, of one linked as the collector.
+    def same_participant?(target, read, was)
+      found = Participant.matching(read)
+      return false unless found
+      return true if found == Participant.matching(person(was))
 
-      givens_agree?(read[...-1], was[...-1])
+      target == :collector && collector_participant_ids.include?(found.id)
     end
 
-    def name_words(text) = text.downcase.scan(/[[:alpha:]]+/)
-
-    def givens_agree?(read, was)
-      fewer, more = [read, was].sort_by(&:size)
-      fewer.zip(more).all? { |a, b| a.start_with?(b) || b.start_with?(a) }
+    def collector_participant_ids
+      @collector_participant_ids ||=
+        ObservationParticipant.collected.
+        where(observation_id: observation&.id).pluck(:participant_id)
     end
 
-    # "George Hungerford (GeorgeHungerford)" names George Hungerford.
-    def person(text) = text.to_s.sub(/\s*\(.*\)\s*\z/, "")
+    def person(text) = Participant::NameMatch.without_handle(text)
 
     def owner_names
       user = observation.user

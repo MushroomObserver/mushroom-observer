@@ -57,6 +57,7 @@ class ApplicationController < ActionController::Base
   before_action :verify_authenticity_token
   before_action :fix_bad_domains
   before_action :autologin
+  before_action :set_paper_trail_whodunnit
   before_action :set_locale
   before_action :set_timezone
   before_action :track_translations

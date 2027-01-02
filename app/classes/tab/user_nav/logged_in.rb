@@ -16,6 +16,7 @@ class Tab::UserNav::LoggedIn < Tab::Collection
       Tab::User::Observations.new(
         user: @user, text: :app_your_observations.t
       ),
+      Tab::User::CollectedBy.new(user: @user, text: :app_collected_by_you.t),
       Tab::User::CommentsFor.new(
         user: @user, text: :app_comments_for_you.t
       ),

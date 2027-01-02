@@ -298,6 +298,9 @@
   news: news
   notification: notification
   notifications: notifications
+  participant: participant
+  participants: participants
+  spellings: spellings
   label: label
   mo_id: MO ID
   # generic object
@@ -1231,6 +1234,7 @@
   app_mobile: Get Mobile App
   app_qrcode: Enter Field Slip Code
   app_your_observations: Your Observations
+  app_collected_by_you: Collected by You
   app_your_lists: Your Lists
   app_your_interests: Your Interests
   app_your_projects: Your Projects
@@ -2263,6 +2267,7 @@
   show_user_about: About [user]
   show_user_title: Contribution Summary for [user]
   show_user_observations_by: Observations by [name]
+  show_user_collected_by: Collected by [name]
   show_user_your_observations: Your Observations
   show_user_comments_for: Comments for [name]
   show_user_comments_for_you: Comments for You
@@ -2433,6 +2438,136 @@
 
   # glossary_term#index
   glossary_term_index: Glossary
+
+  # Participants: the people who collect and identify Observations.
+  participant_index: Participants
+  participant_index_hidden: Hidden Participants
+  create_participant: "[:create_object(type=:participant)]"
+  edit_participant: "[:edit_object(type=:participant)]"
+  destroy_participant: "[:destroy_object(type=:participant)]"
+  hide_participant: Hide Participant
+  unhide_participant: Unhide Participant
+  hide_participant_title: Hide [name]
+  unhide_participant_title: Unhide [name]
+  hide_participant_help: A hidden Participant drops out of autocomplete and can't be newly attached as a collector. Observations already naming them keep the link. Say why in the note; it goes in the change log.
+  unhide_participant_help: Unhiding brings the Participant back to autocomplete and the collector field. Say why in the note; it goes in the change log.
+  participant_name: Name
+  account_participant_link: Your Collector Name
+  participant_account: MO Account
+  participant_account_help: The login of this person's MO account, if they have one.
+  participant_inat_handle: iNat Handle
+  participant_inat_handle_help: This person's iNaturalist login, if known and they have no MO account. With an account, the handle comes from it.
+  participant_spellings: Spellings
+  participant_spellings_help: Ways this person's name has been written, one a line. A collector written this way links to this Participant.
+  participant_merged_into: Merged into
+  participant_is_hidden: This Participant is hidden.
+  participant_role_collected_count: "Observations collected: [count]"
+  participant_role_identified_count: "Observations identified: [count]"
+  participant_change_log: Change Log
+  participant_change_log_empty: No changes recorded.
+  participant_log_event: Change
+  participant_log_details: Details
+  participant_log_note: Note
+  participant_visibility_note_required: Please give a note saying why.
+  participant_hidden: "[name] is now hidden."
+  participant_unhidden: "[name] is no longer hidden."
+  participant_event_create: Created
+  participant_event_update: Edited
+  participant_event_destroy: Deleted
+  participant_event_hide: Hidden
+  participant_event_unhide: Unhidden
+  participant_event_merge: Merged
+  participant_event_unmerge: Merge undone
+  participant_event_split: Split
+  participant_event_spelling_create: Spelling added
+  participant_event_spelling_update: Spelling changed
+  participant_event_spelling_destroy: Spelling removed
+  participant_event_link_create: Observation linked
+  participant_event_link_update: Observation link changed
+  participant_event_link_destroy: Observation unlinked
+  participant_merge_same: A Participant can't be merged into itself.
+  participant_merge_already: This Participant has already been merged.
+  participant_merge_two_accounts: Both Participants have MO accounts. Two accounts can't be merged here.
+  participant_merge_into_account: Merge the other way, into the Participant with the MO account. This one stores an iNat handle, which the account would replace.
+  participant_unmerge_not_merged: This Participant hasn't been merged.
+  participant_unmerge_no_log: The change log has no record of this merge, so it can't be undone here.
+  participant_split_name_required: Please give a name for the new Participant.
+  participant_split_nothing_chosen: Choose at least one spelling or Observation to move.
+  participant_back_to: Back to [name]
+  participant_merge: Merge
+  participant_unmerge: Undo Merge
+  participant_split: Split
+  participant_split_submit: Split
+  participant_merge_title: Merge [name]
+  participant_unmerge_title: Undo the Merge of [name]
+  participant_split_title: Split [name]
+  participant_merge_help: Merge when two Participants are the same person. This one's spellings and Observations move to the other, and this one stays, hidden, pointing to it. A merge can be undone.
+  participant_unmerge_help: Undoing the merge moves back the spellings and Observations it moved. An Observation changed since the merge is listed for you to sort out instead.
+  participant_split_help: Split when this Participant is two people. A new Participant takes the spellings and Observations you choose. Merging back undoes a split.
+  participant_merge_into: Merge into
+  participant_merge_into_help: The other Participant's name, a spelling of it, or its number.
+  participant_merge_not_found: No Participant matches "[name]".
+  participant_merged: "[name] is merged into [into]."
+  participant_unmerged: The merge of [name] is undone.
+  participant_unmerge_conflicts: "These Observations changed since the merge and were not moved back: [ids]"
+  participant_split_done: "[name] is split off."
+  participant_split_name: Name of the new Participant
+  participant_split_spellings: Spellings to move
+  participant_split_observations: Observations to move
+  participant_split_observations_help: Observation numbers, separated by spaces, commas or new lines.
+  participant_log_moved: "Observations moved: [observations]; spellings moved: [spellings]"
+  participant_log_conflicts: Not moved back
+  participant_collected: Collected
+  participant_identified: Identified
+  participant_suggestions_none: Every collector on this Project's Observations is linked to a Participant.
+  participant_reason_known: a known spelling
+  collector_review_title: Collector Names to Review
+  collector_review_back: Back to Participants
+  collector_review_link: Review
+  collector_review_position: "[n] of [total]"
+  collector_review_help: Check the names that mean this person. An "@" or "(iNat)" marks an iNaturalist username. Unchecked names are kept apart from this person and come back in another group.
+  collector_review_no_candidate: No one on this Project matches these names yet. Check the names that mean one person and create a Participant for them.
+  collector_review_suggested: Suggested
+  collector_review_reason: "([reason])"
+  collector_review_inat: "iNat username: [handle]"
+  collector_review_participant_page: Participant page
+  collector_review_text: Name as written
+  collector_review_slips: Slips read
+  collector_review_slip: "Observation [id]"
+  collector_review_more_slips: "and [count] more"
+  collector_review_split_help: This name lists several people. Check the slips, correct the names below, one a line, and press Split. Each name is matched to a known person or becomes a new Participant, and all of them become collectors of these Observations.
+  collector_review_new_name: Or a new Participant named
+  collector_review_create: Create a Participant from the checked names
+  collector_review_attach: "Add the checked names to [name]"
+  collector_review_waiting: "Collector names to review: [count] groups"
+  collector_review_kept_apart: "Kept apart from [name], for review in another group: [texts]."
+  collector_review_page: "[text] (page [page])"
+  collector_conflict_waiting: "Occurrences that disagree on the collector: [count]"
+  collector_conflict_none: No Occurrences on this Project disagree on the collector.
+  participant_reason_alias: a Project alias
+  participant_reason_inat: iNat handle
+  participant_reason_name: same name
+  participant_reason_similar: similar surname
+  participant_split_text: "People named in \"[text]\""
+  participant_split_text_help: One name a line. Each becomes a collector of these Observations.
+  participant_attach_nothing: Choose at least one collector text.
+  participant_attach_no_one: Choose a Participant or give a name for a new one.
+  participant_split_names_needed: Give at least two names to split into.
+  participant_attached: "[count] Observations now name [name]."
+  participant_spellings_kept: "These spellings belong to another Participant and were left with it: [texts]"
+  participant_conflicts: Occurrences that disagree on the collector
+  participant_conflicts_help: These Observations are one specimen, and sources of equal weight name different collectors. Keep one side, keep everyone named, or merge two Participants who are one person.
+  participant_conflict_heading: Occurrence [id]
+  participant_conflict_source: Source
+  participant_conflict_keep: Keep this
+  participant_conflict_keep_all: Keep everyone named
+  participant_conflict_same: Same person?
+  participant_conflict_resolved: The collectors now agree.
+  participant_conflict_gone: That Occurrence no longer has a collector conflict.
+  participant_source_entered: Slip or typed
+  participant_source_inat_field: iNat collector field
+  participant_source_inat_login: iNat login
+  participant_source_owner_default: Owner, by default
   glossary_term_index_title: Glossary of Mycology Terms
   glossary_term_index_documentation: Documentation and Guidelines
 
@@ -4822,6 +4957,8 @@
   query_external_sites: "[:external_sites]"
   query_field_slips: "[:field_slips]"
   query_herbaria: "[:herbaria]"
+  query_participants: "[:participants]"
+  query_collected_by: collected by
   query_herbarium_records: "[:herbarium_records]"
   query_inat_import: iNat Import
   query_locations: "[:locations]"

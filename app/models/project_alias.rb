@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 class ProjectAlias < AbstractModel
-  # Project admins can define a set of "aliases" for users and
-  # locations to facilitate data entry in the field. E.g., "NJW" can
-  # be made to represent the user `nathan`, or "Walk 10" for the
+  # Project admins can define a set of "aliases" for users,
+  # Participants and locations to facilitate data entry in the field.
+  # E.g., "NJW" can be made to represent the user `nathan`, or "Walk 10"
+  # for the
   # location`USA, Massachusetts, Wellfleet, Marconi Beach`.  The
   # aliases only work in the context of the project (specifically when
   # filling in field slip forms).
@@ -50,12 +51,13 @@ class ProjectAlias < AbstractModel
   def verify_target(term)
     return nil if target_id
 
-    if target_type == "User"
-      user = User.find_by(login: term)
-      if user
-        self.target = user
-        return nil
-      end
+    found = case target_type
+            when "User" then User.find_by(login: term)
+            when "Participant" then Participant.matching(term)
+            end
+    if found
+      self.target = found
+      return nil
     end
     [:project_alias_no_match, { target_type: target_type, term: term }]
   end

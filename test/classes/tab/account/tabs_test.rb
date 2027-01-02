@@ -15,6 +15,13 @@ module Tab::Account
       assert_equal(routes.edit_account_preferences_path, tab.path)
     end
 
+    def test_edit_participant
+      tab = Tab::Account::EditParticipant.new
+
+      assert_equal(:account_participant_link.t, tab.title)
+      assert_equal(routes.account_participant_path, tab.path)
+    end
+
     def test_edit_profile
       tab = Tab::Account::EditProfile.new
 

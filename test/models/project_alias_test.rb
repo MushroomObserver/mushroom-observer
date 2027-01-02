@@ -8,6 +8,17 @@ class ProjectAliasTest < ActiveSupport::TestCase
     assert_instance_of(User, pa.target)
   end
 
+  def test_verify_target_finds_a_participant_by_spelling
+    pa = ProjectAlias.new(project: projects(:eol_project), name: "AK",
+                          target_type: "Participant")
+
+    assert_nil(pa.verify_target("A. Karwowski"))
+    assert_equal(participants(:karwowski_participant), pa.target)
+    assert_equal(:project_alias_no_match,
+                 ProjectAlias.new(target_type: "Participant").
+                   verify_target("Nobody At All").first)
+  end
+
   def test_valid_location_aliases
     pa = ProjectAlias.find_by(target_type: "Location")
     assert_instance_of(Location, pa.target)

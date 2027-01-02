@@ -49,15 +49,31 @@ class FieldSlip
         observation&.field_slip&.code
       end
 
-      # [name, target-name] pairs for the project's aliases of one type,
+      # [name, target-name] pairs for the project's aliases of these types,
       # newest first so a corrected alias outranks a stale one when the
       # list is truncated.
-      def aliases(target_type)
+      def aliases(target_types)
         return [] unless project
 
-        ProjectAlias.where(project: project, target_type: target_type).
+        ProjectAlias.where(project: project, target_type: target_types).
           includes(:target).order(updated_at: :desc).
           filter_map { |a| [a.name, alias_target_name(a)] if a.target }
+      end
+
+      # Names of the visible Participants on the project's Observations,
+      # the most often seen first.
+      def participant_names(limit)
+        return [] unless project
+
+        counts = project_participant_counts
+        Participant.visible.where(id: counts.keys).
+          sort_by { |p| [-counts[p.id], p.name] }.first(limit).map(&:name)
+      end
+
+      def project_participant_counts
+        ObservationParticipant.
+          where(observation_id: project.observations.select(:id)).
+          group(:participant_id).count
       end
 
       def date_range
@@ -71,7 +87,7 @@ class FieldSlip
       def alias_target_name(project_alias)
         target = project_alias.target
         case target
-        when Location then target.name
+        when Location, Participant then target.name
         when User then target.legal_name.presence || target.login
         else target.to_s
         end

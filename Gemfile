@@ -108,6 +108,9 @@ gem("blankslate")
 gem("mo_acts_as_versioned", ">= 0.8.0",
     git: "https://github.com/MushroomObserver/acts_as_versioned")
 
+# Change log for Participants: field changes and merge/split events
+gem("paper_trail", "~> 17.1")
+
 # Use ActiveModel has_secure_password
 gem("bcrypt")
 

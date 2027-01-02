@@ -2,7 +2,7 @@
 
 # Form for creating or editing project aliases. Rendered by
 # `Projects::AliasesController#{new,edit}`. Project aliases map
-# short names to Users or Locations for field slip forms.
+# short names to Users, Participants or Locations for field slip forms.
 #
 # Uses a collapse-switch controller to show/hide the appropriate
 # autocompleter based on the target_type select value.
@@ -20,6 +20,7 @@ module Views::Controllers::Projects::Aliases
       render(Components::Form::Errors.new(model: model))
       render_name_and_type_row
       render_user_autocompleter
+      render_participant_autocompleter
       render_location_autocompleter
       submit(submit_text, class: "mb-5")
     end
@@ -53,7 +54,8 @@ module Views::Controllers::Projects::Aliases
     def target_type_options
       [
         [:location.ti, "location"],
-        [:user.ti, "user"]
+        [:user.ti, "user"],
+        [:participant.ti, "participant"]
       ]
     end
 
@@ -68,6 +70,21 @@ module Views::Controllers::Projects::Aliases
           value: user_term_value,
           hidden_name: :user_id,
           hidden_value: user_hidden_value
+        )
+      end
+    end
+
+    def render_participant_autocompleter
+      Collapsible(expanded: panel_expanded?("participant"),
+                  data: { collapse_switch_target: "panel",
+                          collapse_switch_type: "participant" }) do
+        autocompleter_field(
+          :term,
+          type: :participant,
+          label: :participant.ti,
+          value: term_value("Participant"),
+          hidden_name: :participant_id,
+          hidden_value: hidden_value("Participant")
         )
       end
     end
@@ -95,24 +112,19 @@ module Views::Controllers::Projects::Aliases
       (model.target_type || "location").downcase
     end
 
-    def user_term_value
-      return "" unless model.target_type == "User"
+    def user_term_value = term_value("User")
+    def location_term_value = term_value("Location")
+    def user_hidden_value = hidden_value("User")
+    def location_hidden_value = hidden_value("Location")
+
+    def term_value(type)
+      return "" unless model.target_type == type
 
       model.target&.format_name || ""
     end
 
-    def location_term_value
-      return "" unless model.target_type == "Location"
-
-      model.target&.format_name || ""
-    end
-
-    def user_hidden_value
-      model.target_type == "User" ? model.target_id : nil
-    end
-
-    def location_hidden_value
-      model.target_type == "Location" ? model.target_id : nil
+    def hidden_value(type)
+      model.target_type == type ? model.target_id : nil
     end
 
     def submit_text

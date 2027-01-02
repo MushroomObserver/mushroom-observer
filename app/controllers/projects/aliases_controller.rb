@@ -2,6 +2,9 @@
 
 module Projects
   class AliasesController < ApplicationController
+    # The last one present wins when the form gives no target type.
+    TARGET_FIELDS = [:participant_id, :location_id, :user_id].freeze
+
     before_action :login_required
     before_action :set_project_alias, only: [:show, :edit, :update, :destroy]
     before_action :must_be_admin!, only: [:edit, :update, :destroy]
@@ -261,24 +264,19 @@ module Projects
     # project A move an alias into project B without being an admin
     # there. `create` gets its `project_id` from the already-
     # authorized top-level route param instead (see `#create`).
+    # Each autocompleter submits its own *_id; the one matching the
+    # target type becomes target_id. Mapping it in the model instead
+    # would have AbstractModel.set_user_and_autolog set user_id.
     def project_alias_params
-      result = params.require(:project_alias).permit(:name,
-                                                     :target_type, :target_id,
-                                                     :location_id, :user_id)
-      # Autocompleter automatically uses location_id and user_id, but
-      # doing the mapping to target_id in the model causes
-      # AbstractModel.set_user_and_autolog to try to set the user_id
-      # which it shouldn't.  So clean up the params here.
-      update_target(result, :location_id)
-      update_target(result, :user_id)
+      result = params.require(:project_alias).
+               permit(:name, :target_type, :target_id, *TARGET_FIELDS)
+      fields = TARGET_FIELDS.select { |field| result.include?(field) }
+      chosen = fields.find do |field|
+        field == :"#{result[:target_type].to_s.downcase}_id"
+      end || fields.last
+      result[:target_id] = result[chosen] if chosen
+      fields.each { |field| result.delete(field) }
       result
-    end
-
-    def update_target(result, field)
-      return unless result.include?(field)
-
-      result[:target_id] = result[field]
-      result.delete(field)
     end
   end
 end

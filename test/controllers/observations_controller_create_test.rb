@@ -278,6 +278,52 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     assert_equal(rolf.id, obs.collector_user_id)
   end
 
+  def test_create_links_the_chosen_participant
+    andrew = participants(:karwowski_participant)
+
+    login("mary")
+    post(:create,
+         params: { naming: { name: "", vote: { value: "" } },
+                   observation: { place_name: locations.first.name,
+                                  collector: andrew.name,
+                                  collector_participant_id: andrew.id } })
+
+    obs = assigns(:observation)
+    assert_equal([andrew], obs.participants.to_a)
+  end
+
+  def test_create_makes_a_participant_for_a_new_collector_name
+    login("mary")
+    post(:create,
+         params: { naming: { name: "", vote: { value: "" } },
+                   observation: { place_name: locations.first.name,
+                                  collector: "Zelda Newcomer" } })
+
+    created = Participant.find_by(name: "Zelda Newcomer")
+    assert_not_nil(created, "Cannot find the new Participant")
+    assert_equal([created], assigns(:observation).participants.to_a)
+  end
+
+  def test_create_resolves_a_participant_alias
+    slip = field_slips(:field_slip_no_obs)
+    andrew = participants(:karwowski_participant)
+    ProjectAlias.create!(project: slip.project, name: "AK", target: andrew)
+
+    login("mary")
+    post(:create,
+         params: { naming: { name: "", vote: { value: "" } },
+                   field_code: slip.code,
+                   observation: { place_name: locations.first.name,
+                                  collector: "AK",
+                                  notes: { Field_Slip_ID_By: "AK" } } })
+
+    obs = assigns(:observation)
+    assert_equal("Andrew Karwowski", obs.collector)
+    assert_equal([andrew], obs.observation_participants.collected.
+                             map(&:participant))
+    assert_equal("Andrew Karwowski", obs.notes[:Field_Slip_ID_By])
+  end
+
   # A stale hidden location_id must not beat the typed alias. The
   # autocompleter clears it client-side, but the form still supports
   # non-JS submission, so the server has to win this on its own.

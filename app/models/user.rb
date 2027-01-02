@@ -216,6 +216,7 @@ class User < AbstractModel # rubocop:disable Metrics/ClassLength
        suffix: :filenames, default: :toss, instance_methods: false
 
   has_one :user_stats, dependent: :destroy
+  has_one :participant, dependent: :nullify
 
   has_many :api_keys, dependent: :destroy
   has_many :comments
