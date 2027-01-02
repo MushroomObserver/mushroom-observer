@@ -287,7 +287,9 @@ module Images
       get(:edit, params: { image_id: @image.id })
 
       assert_select("small",
-                    text: :field_slip_extract_check_inat_not_linked.l)
+                    text: :field_slip_extract_check_not_linked.l(
+                      number: "386448182"
+                    ))
       assert_select("small", text: :field_slip_extract_check_not_a_code.l)
     end
 
@@ -309,9 +311,9 @@ module Images
       assert_select("input[name='value[Other Codes]'][value='386675256']")
       assert_select("input[name='use[Other Codes]'][type='checkbox']")
       assert_select("input[name='use[Other Codes]'][checked]", count: 0)
-      assert_select("small", text: /#{:field_slip_extract_check_read_as.l(
-        value: "384675256"
-      )}/)
+      assert_select("small", text: /\A#{:field_slip_extract_check_not_linked.l(
+        number: "384675256"
+      )} 386675256/)
     end
 
     # ---------- update ----------

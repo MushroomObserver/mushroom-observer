@@ -1,38 +1,52 @@
 # frozen_string_literal: true
 
-# A FieldSlip::ReadChecks problem, shown under the read value it is
-# about, with the iNat copies the number was likely misread from.
+# A read value's FieldSlip::ReadChecks problems as one short line under
+# it: "384675256 out of range. 386675256 is probably intended".
 module Views::Controllers::Images::FieldSlipExtracts
   class Form::CheckNote < Views::Base
-    prop :problem, ::FieldSlip::ReadChecks::Problem
-    # What the slip read, when the value shown is the likely copy.
-    prop :read_as, _Nilable(String), default: nil
+    prop :problems, _Array(::FieldSlip::ReadChecks::Problem)
 
     def view_template
       div(class: "text-danger") do
         small do
-          plain(:"field_slip_extract_check_#{@problem.kind}".l)
-          render_near_numbers if @problem.suggestion
-          render_read_as if @read_as && @problem.suggestion
+          render_inat
+          render_likely
+          plain(:field_slip_extract_check_not_a_code.l) if kind?(:not_a_code)
         end
       end
     end
 
     private
 
-    def render_read_as
-      whitespace
-      plain(:field_slip_extract_check_read_as.l(value: @read_as))
+    def render_inat
+      number = @problems.filter_map(&:number).first
+      return unless number
+
+      key = if kind?(:inat_out_of_range)
+              :field_slip_extract_check_out_of_range
+            else
+              :field_slip_extract_check_not_linked
+            end
+      plain(key.l(number:))
     end
 
-    def render_near_numbers
-      whitespace
-      plain(:field_slip_extract_check_inat_near.l)
-      @problem.suggestion.each do |number|
+    def render_likely
+      numbers = @problems.filter_map(&:suggestion).first
+      return unless numbers
+
+      numbers.each_with_index do |number, index|
+        if index.positive?
+          whitespace
+          plain(:or.l)
+        end
         whitespace
         Link(type: :external, content: number,
              path: "#{Inat::Constants::SITE}/observations/#{number}")
       end
+      whitespace
+      plain(:field_slip_extract_check_probably.l)
     end
+
+    def kind?(kind) = @problems.any? { |problem| problem.kind == kind }
   end
 end

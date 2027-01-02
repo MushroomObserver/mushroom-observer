@@ -4,32 +4,49 @@ require("test_helper")
 
 module Views::Controllers::Images::FieldSlipExtracts
   class Form::CheckNoteTest < ComponentTestCase
-    def test_links_the_copies_the_number_was_likely_misread_from
-      html = render_note(kind: :inat_not_linked,
-                         suggestion: %w[386668182 386448183])
+    def test_out_of_range_with_the_likely_copies_linked
+      html = render_note(
+        problem(:inat_not_linked, suggestion: %w[386675256 386675257]),
+        problem(:inat_out_of_range)
+      )
 
-      assert_includes(html, :field_slip_extract_check_inat_near.l)
-      %w[386668182 386448183].each do |number|
+      note = Nokogiri::HTML(html).at_css("small").text.squish
+      assert_equal(
+        "#{:field_slip_extract_check_out_of_range.l(number: "384675256")} " \
+        "386675256 #{:or.l} 386675257 " \
+        "#{:field_slip_extract_check_probably.l}", note
+      )
+      %w[386675256 386675257].each do |number|
         assert_html(html, "a[href='#{Inat::Constants::SITE}/observations/" \
                           "#{number}']", text: number)
       end
     end
 
-    def test_a_note_with_no_suggestion_links_nothing
-      html = render_note(kind: :not_a_code, suggestion: nil)
+    def test_an_unlinked_number_in_range
+      html = render_note(problem(:inat_not_linked))
+
+      assert_html(html, "small",
+                  text: :field_slip_extract_check_not_linked.l(
+                    number: "384675256"
+                  ))
+      assert_no_html(html, "a")
+    end
+
+    def test_a_code_with_no_digits
+      html = render_note(problem(:not_a_code, number: nil))
 
       assert_html(html, "small", text: :field_slip_extract_check_not_a_code.l)
-      assert_no_html(html, "a")
     end
 
     private
 
-    def render_note(kind:, suggestion:)
-      render(Form::CheckNote.new(
-               problem: FieldSlip::ReadChecks::Problem.new(
-                 field: "Other Codes", kind:, suggestion:
-               )
-             ))
+    def problem(kind, suggestion: nil, number: "384675256")
+      FieldSlip::ReadChecks::Problem.new(field: "Other Codes", kind:,
+                                         suggestion:, number:)
+    end
+
+    def render_note(*problems)
+      render(Form::CheckNote.new(problems:))
     end
   end
 end

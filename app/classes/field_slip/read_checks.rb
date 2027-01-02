@@ -15,7 +15,7 @@ class FieldSlip
   #
   # A read with any of these stays on the Slip Review list.
   class ReadChecks
-    Problem = Data.define(:field, :kind, :suggestion)
+    Problem = Data.define(:field, :kind, :suggestion, :number)
 
     CODE_NOTES = %w[DNA VCP Other_Codes MycoMap_Voucher_Number
                     Voucher_Number].freeze
@@ -71,15 +71,16 @@ class FieldSlip
     def inat_problems
       return [] if !inat_number || inat_linked? || held_number_confirmed?
 
-      field = @template.inat_codes_field
-      near = copies&.near(inat_number)
-      problems = [Problem.new(field:, kind: :inat_not_linked,
-                              suggestion: near)]
+      problems = [inat_problem(:inat_not_linked, copies&.near(inat_number))]
       if copies&.outside?(inat_number)
-        problems << Problem.new(field:, kind: :inat_out_of_range,
-                                suggestion: nil)
+        problems << inat_problem(:inat_out_of_range, nil)
       end
       problems
+    end
+
+    def inat_problem(kind, suggestion)
+      Problem.new(field: @template.inat_codes_field, kind:, suggestion:,
+                  number: inat_number)
     end
 
     # A read that agrees with a number the Observation holds and the
@@ -102,7 +103,7 @@ class FieldSlip
         value = @extract.value_for(field).to_s.strip
         next if value.empty? || value.match?(/\d/)
 
-        Problem.new(field:, kind: :not_a_code, suggestion: nil)
+        Problem.new(field:, kind: :not_a_code, suggestion: nil, number: nil)
       end
     end
 
