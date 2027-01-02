@@ -772,8 +772,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
                     visible: :all, count: 2, wait: 10)
     image_wrappers = all(".carousel-item[data-image-status='upload']",
                          visible: :all)
-    # The new one is prepended, so second is "first"
-    second_image_wrapper = image_wrappers[0]
+    # The new one is appended, so it's last
+    second_image_wrapper = image_wrappers.last
 
     # Check that it's the right image: this is geotagged_s_pasadena.jpg's date
     within(second_image_wrapper) do
@@ -833,13 +833,13 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       end
     end
 
-    all(".carousel-indicator").last.click
+    first(".carousel-indicator").click
     assert_selector("#added_images", visible: :visible, wait: 3)
     assert_selector(".carousel-item[data-image-status='upload']",
                     text: /Coprinus_comatus/, wait: 3)
-    # Set the first (last) one as the thumb_image. The radio is
-    # visually hidden (opacity: 0) behind its `.btn`-styled label, so
-    # a coordinate-based click (`choose`) risks landing on the label
+    # Set the first one as the thumb_image. The radio is visually
+    # hidden (opacity: 0) behind its `.btn`-styled label, so a
+    # coordinate-based click (`choose`) risks landing on the label
     # instead -- flip the DOM state directly.
     within(first_image_wrapper) do
       thumb_button = find(".thumb_img_btn")

@@ -50,7 +50,7 @@ export default class extends Controller {
   }
 
   // Stimulus "target callback" on carousel item added.
-  // When Turbo prepends the carousel item to the page, we need to
+  // When Turbo appends the carousel item to the page, we need to
   // populate the form with a few details about the file from the EXIF data
   itemTargetConnected(itemElement) {
     // Skip if already initialized to avoid re-extracting EXIF data

@@ -3,7 +3,7 @@
 # Single-thumbnail wrapper for the upload turbo_stream path —
 # sibling of `Components::Form::UploadGallery::TurboStreamSlide`.
 # Emits the `<li class="carousel-indicator">` wrapper around an
-# `ImageGallery::Thumbnail` so the turbo_stream prepend lands
+# `ImageGallery::Thumbnail` so the turbo_stream append lands
 # correctly inside `#added_thumbnails`.
 class Components::Form::UploadGallery::TurboStreamThumb < Components::Base
   prop :user, _Nilable(::User), default: nil

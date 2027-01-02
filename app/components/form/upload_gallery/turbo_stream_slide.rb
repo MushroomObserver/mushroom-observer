@@ -2,7 +2,7 @@
 
 # Single-slide wrapper for the upload turbo_stream path. When the user
 # adds an image, `Images::ItemTemplatesController#new` (see that
-# controller) turbo_stream-prepends a slide to `#added_images` and a
+# controller) turbo_stream-appends a slide to `#added_images` and a
 # thumbnail to `#added_thumbnails`. In the gallery's `view_template`,
 # the slide's `<div class="item carousel-item active" data-…>` wrapper
 # is emitted by the shared `Components::Carousel` primitive's

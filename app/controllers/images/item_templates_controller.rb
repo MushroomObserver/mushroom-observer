@@ -14,7 +14,7 @@ module Images
 
     # Single belongs_to :image targets reach #new to stage a reuse
     # pick in place (see content-pane_controller.js), instead of the
-    # carousel prepend the other branches render.
+    # carousel append the other branches render.
     SINGLE_SLOT_TARGETS = %w[User Project].freeze
 
     TARGET_CONFIG = {
@@ -108,9 +108,9 @@ module Images
 
     def reuse_templates
       Image.where(id: reuse_image_ids).flat_map do |image|
-        [prepend_item_template(image:, image_status: :good, reused: true),
-         prepend_thumbnail_template(image:, image_status: :good,
-                                    reused: true)]
+        [append_item_template(image:, image_status: :good, reused: true),
+         append_thumbnail_template(image:, image_status: :good,
+                                   reused: true)]
       end
     end
 
@@ -118,17 +118,17 @@ module Images
       @image = Image.new(user: @user, when: Time.zone.now,
                          copyright_holder: @user.legal_name)
       render(turbo_stream: [
-               prepend_item_template(image: @image,
-                                     img_id: params.permit(:img_id)[:img_id]),
-               prepend_thumbnail_template(
+               append_item_template(image: @image,
+                                    img_id: params.permit(:img_id)[:img_id]),
+               append_thumbnail_template(
                  image: @image, img_id: params.permit(:img_id)[:img_id]
                )
              ])
     end
 
-    def prepend_item_template(image:, img_id: image.id.to_s,
-                              image_status: :upload, reused: false)
-      turbo_stream.prepend(
+    def append_item_template(image:, img_id: image.id.to_s,
+                             image_status: :upload, reused: false)
+      turbo_stream.append(
         "added_images",
         ::Components::Form::UploadGallery::TurboStreamSlide.new(
           user: @user, image:, img_id:,
@@ -143,9 +143,9 @@ module Images
       )
     end
 
-    def prepend_thumbnail_template(image:, img_id: image.id.to_s,
-                                   image_status: :upload, reused: false)
-      turbo_stream.prepend(
+    def append_thumbnail_template(image:, img_id: image.id.to_s,
+                                  image_status: :upload, reused: false)
+      turbo_stream.append(
         "added_thumbnails",
         ::Components::Form::UploadGallery::TurboStreamThumb.new(
           user: @user, image:, img_id:,

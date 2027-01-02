@@ -305,7 +305,7 @@ export default class BaseImageUploadController extends Controller {
 
   // requestjs-rails fetches the carousel-item template (image + its
   // form) and the thumbnail template; it calls renderStreamMessage on
-  // the response, so Turbo prepends it automatically, and
+  // the response, so Turbo appends it automatically, and
   // itemTargetConnected populates it with the file data.
   async loadAndDisplayItem(item, i) {
     const _file_size = item.is_file ?
@@ -333,7 +333,7 @@ export default class BaseImageUploadController extends Controller {
   }
 
   // Stimulus "target callback" on carousel item added.
-  // When Turbo prepends the carousel item to the page, we need to
+  // When Turbo appends the carousel item to the page, we need to
   // - re-sort the carousel
   // - read the file with FileReader to display the image
   // Idempotent: a "good" item's id is already here at initial page
@@ -371,7 +371,7 @@ export default class BaseImageUploadController extends Controller {
 
   itemTargetConnected(itemElement) {
     itemElement.dataset.formImagesItem = "connected";
-    this.sortCarousel();
+    this.sortCarousel(this.newlyAddedUuid(itemElement));
     if (itemElement.dataset.imageStatus == "good") {
       this.registerReuseIfNeeded(itemElement);
       return;
@@ -400,7 +400,7 @@ export default class BaseImageUploadController extends Controller {
   thumbnailTargetConnected(thumbElement) {
     thumbElement.dataset.formImagesThumbnail = "connected";
     if (thumbElement.dataset.imageStatus == "good") {
-      this.sortCarousel();
+      this.sortCarousel(this.newlyAddedUuid(thumbElement));
       return;
     }
 
@@ -415,12 +415,23 @@ export default class BaseImageUploadController extends Controller {
     }
     item.thumbnail_element = thumbElement;
     this.setImgSrc(item, thumbElement);
-    this.sortCarousel();
+    this.sortCarousel(this.newlyAddedUuid(thumbElement));
+  }
+
+  // Items/thumbnails are appended, so a pre-existing attached image
+  // (status "good", not a reuse pick) connecting at page load must
+  // not steal the active slide from the carousel's first item --
+  // only a genuinely new item (a pending upload, or a fresh reuse
+  // pick) should become the active slide.
+  newlyAddedUuid(element) {
+    const _isNew = element.dataset.imageStatus !== "good" ||
+      element.dataset.reused === "true";
+    return _isNew ? element.dataset.imageUuid : null;
   }
 
   // Adjust the carousel controls and indicators for the new/removed item.
   // Can't bind to targetDisconnected because there are two targets to remove.
-  sortCarousel() {
+  sortCarousel(newItemUuid = null) {
     const items = this.carouselTarget.querySelectorAll('.carousel-item'),
       indicators = this.carouselTarget.querySelectorAll('.carousel-indicator'),
       _active = this.carouselTarget.querySelectorAll('.active');
@@ -428,9 +439,14 @@ export default class BaseImageUploadController extends Controller {
     // Remove all active classes from items and indicators
     _active.forEach((elem) => { elem.classList.remove('active') });
 
-    // This always makes the new (or first) element in the carousel active.
-    items[0]?.classList?.add('active');
-    indicators[0]?.classList?.add('active');
+    // Activate the newly added item/indicator if given, else default
+    // to the first (initial page load, or after a removal).
+    const _activeItem = newItemUuid &&
+      [...items].find((item) => item.dataset.imageUuid === newItemUuid);
+    const _activeIndicator = newItemUuid &&
+      [...indicators].find((ind) => ind.dataset.imageUuid === newItemUuid);
+    (_activeItem || items[0])?.classList?.add('active');
+    (_activeIndicator || indicators[0])?.classList?.add('active');
 
     this.showOrHideCarouselControls();
     this.resortCarouselIndicators(items, indicators);
