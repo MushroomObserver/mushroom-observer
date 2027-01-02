@@ -103,11 +103,15 @@ module Views::Controllers::Images::FieldSlipExtracts
       end
       render_inat_flag(row)
       render_suggestion_source(row)
-      if row.checks.any?
-        render(Views::Controllers::Images::FieldSlipExtracts::Form::CheckNote.
-               new(problems: row.checks))
-      end
+      render_check_note(row)
       render_confidence(row)
+    end
+
+    def render_check_note(row)
+      return if row.checks.empty?
+
+      note = Views::Controllers::Images::FieldSlipExtracts::Form::CheckNote
+      render(note.new(problems: row.checks))
     end
 
     def suggestion_note(row)
