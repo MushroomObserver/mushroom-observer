@@ -2718,6 +2718,10 @@
   field_slip_extract_inat: is an iNat ID
   field_slip_extract_inat_suggested: "Read from [field], possibly an iNaturalist number. Check it against the slip, then tick the box to keep it."
   field_slip_extract_inat_suggested_ticked: "Read from [field], probably an iNaturalist number. Check it against the slip before saving."
+  field_slip_extract_check_out_of_range: out of range.
+  field_slip_extract_check_not_linked: not in this Occurrence.
+  field_slip_extract_check_probably: is probably intended
+  field_slip_extract_check_not_a_code: No digits, so probably not a code.
   field_slip_extract_currently_label: "Currently:"
   field_slip_extract_no_proposed_names: No proposed names
   field_slip_extract_location_guess: "The slip reads [written]. This project already uses [suggestion], which is filled in below — check it before saving."

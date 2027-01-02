@@ -56,6 +56,7 @@ module Images
       return rerender_for_name_approval(outcome) if outcome.needs_approval?
 
       @extract.mark_reviewed!(@user)
+      review_context.item&.settle!(@user)
       FieldSlipClaim.release(observation_id: @observation.id, user: @user)
       flash_extract_saved(outcome)
       redirect_after_save
@@ -82,7 +83,8 @@ module Images
       @review_context ||= FieldSlip::ReviewContext.for(
         user: @user, observation: @observation,
         project_id: safe_integer(params[:review]),
-        page: safe_integer(params[:page])
+        page: safe_integer(params[:page]),
+        item: { id: safe_integer(params[:item]), image_id: @image.id }
       )
     end
 
@@ -111,9 +113,9 @@ module Images
 
     def redirect_to_next_read
       project = review_context.project
-      read = Project::SlipReview.new(project).
-             claim_next_read(user: @user, except_image_id: @image.id)
-      return redirect_to(listed_read_path(read.image_id)) if read
+      row = Project::SlipReview.new(project).
+            claim_next_row(user: @user, except_image_id: @image.id)
+      return redirect_to(listed_read_path(row)) if row
 
       flash_notice(:field_slip_review_none_left.t)
       redirect_to(project_field_slip_review_items_path(
@@ -121,10 +123,12 @@ module Images
                   ))
     end
 
-    # The review page of `image_id`, still on the Slip Review list.
-    def listed_read_path(image_id)
-      edit_image_field_slip_extract_path(image_id,
-                                         **review_context.list_params)
+    # The review page of a row's photo, still on the Slip Review list, and
+    # carrying the row's scan or citation item when it has one.
+    def listed_read_path(row)
+      list = review_context.list_params.except(:item)
+      list[:item] = row.record.id unless row.read?
+      edit_image_field_slip_extract_path(row.record.image_id, **list)
     end
 
     # No return value: a `before_action` halts the chain when it

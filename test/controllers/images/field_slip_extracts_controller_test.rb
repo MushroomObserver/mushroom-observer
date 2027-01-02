@@ -52,6 +52,12 @@ module Images
       [obs, image]
     end
 
+    def scan_item(obs, image, code)
+      FieldSlipReviewItem.create!(project: @project, observation: obs,
+                                  image: image, kind: "scan", code: code,
+                                  reason: "occurrence_conflict")
+    end
+
     def join_project_as_admin(user)
       @project.observations << @obs unless @project.observations.include?(@obs)
       login(user.login)
@@ -273,6 +279,43 @@ module Images
       assert_select("#field_slip_extract_name")
     end
 
+    def test_edit_notes_an_unlinked_inat_number_and_a_login_as_a_code
+      record_extract(fields: { "Other Codes" => "iNat 386448182",
+                               "MycoMap Voucher Number" => "@swampwytch" })
+      login_as_site_admin
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_select("small",
+                    text: "386448182 " \
+                          "#{:field_slip_extract_check_not_linked.l}")
+      assert_select("small", text: :field_slip_extract_check_not_a_code.l)
+    end
+
+    # A misread one digit from the Project's copy is offered corrected,
+    # unticked, even though the Observation holds the misread.
+    def test_edit_offers_the_likely_inat_number_for_a_held_misread
+      copy = observations(:coprinus_comatus_obs)
+      @project.add_observation(copy)
+      ExternalLink.create!(user: rolf, target: copy,
+                           external_site: external_sites(:inaturalist),
+                           external_id: "386675256", relationship: :import)
+      @obs.update!(notes: { Other_Codes: "384675256" })
+      record_extract(fields: { "Field Slip Code" => "EOL-1",
+                               "Other Codes" => "384675256" })
+      login_as_site_admin
+
+      get(:edit, params: { image_id: @image.id })
+
+      assert_select("input[name='value[Other Codes]'][value='386675256']")
+      assert_select("input[name='use[Other Codes]'][type='checkbox']")
+      assert_select("input[name='use[Other Codes]'][checked]", count: 0)
+      assert_select("small",
+                    text: "384675256 " \
+                          "#{:field_slip_extract_check_not_linked.l} " \
+                          "386675256 #{:field_slip_extract_check_probably.l}")
+    end
+
     # ---------- update ----------
 
     # ---------- opened from the Slip Review list ----------
@@ -370,6 +413,63 @@ module Images
                              next_image.id, review: @project.id, page: 2
                            ))
       assert_equal(rolf, FieldSlipClaim.holder(next_obs.id).user)
+    end
+
+    def test_edit_from_a_scan_row_carries_the_item
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      item = scan_item(@obs, @image, "NEMF-14105")
+
+      get(:edit, params: { image_id: @image.id, review: @project.id,
+                           item: item.id })
+
+      assert_select("input[name='item'][value=?]", item.id.to_s)
+    end
+
+    # The reviewer unticked the slip code, so the Observation does not
+    # hold it, and the scan item settles anyway: someone looked.
+    def test_saving_a_read_opened_from_a_scan_settles_the_scan
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      item = scan_item(@obs, @image, "NEMF-14105")
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             item: item.id, use: { "Collector" => "0" },
+                             value: { "Collector" => "A" } })
+
+      assert_equal(rolf, item.reload.settled_by)
+    end
+
+    def test_an_item_for_another_photo_is_not_settled
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      other_obs, other_image = another_unreviewed_read
+      item = scan_item(other_obs, other_image, "NEMF-14103")
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             item: item.id, use: { "Collector" => "0" },
+                             value: { "Collector" => "A" } })
+
+      assert_nil(item.reload.settled_at)
+    end
+
+    def test_save_and_next_goes_to_the_next_scan_before_any_read
+      record_extract(fields: { "Collector" => "A" })
+      join_project_as_admin(rolf)
+      item = scan_item(@obs, @image, "NEMF-14105")
+      other_obs, other_image = another_unreviewed_read
+      next_item = scan_item(other_obs, other_image, "NEMF-14103")
+
+      put(:update, params: { image_id: @image.id, review: @project.id,
+                             page: 2, item: item.id, next: "1",
+                             use: { "Collector" => "0" },
+                             value: { "Collector" => "A" } })
+
+      assert_redirected_to(edit_image_field_slip_extract_path(
+                             other_image.id, review: @project.id, page: 2,
+                                             item: next_item.id
+                           ))
+      assert_equal(rolf, FieldSlipClaim.holder(other_obs.id).user)
     end
 
     def test_save_and_next_with_nothing_left_returns_to_the_list

@@ -13,7 +13,7 @@
 class FormObject::FieldSlipReview < FormObject::Base
   Row = Data.define(:field, :extracted, :current, :confidence, :savable,
                     :editable, :role, :suggested_from, :changes,
-                    :usable) do
+                    :usable, :checks, :read_as) do
     # Nothing to decide when the model read nothing.
     def blank? = extracted.to_s.strip.empty?
 
@@ -30,7 +30,15 @@ class FormObject::FieldSlipReview < FormObject::Base
     # another way ("TFE" for its ID-by User), so saving it does nothing
     # and the form offers no tick box. A read the save could not use
     # (`usable` false) agrees with nothing.
-    def matches? = savable && usable && !changes && suggested_from.nil?
+    def matches?
+      savable && usable && !changes && suggested_from.nil? &&
+        !doubted?
+    end
+
+    # An iNat number ReadChecks doubts is offered for correction, even
+    # when the Observation holds it: the held copy may come from this
+    # read.
+    def doubted? = checks.any? { |check| check.kind.to_s.start_with?("inat_") }
 
     # A value ticks when it would change the Observation (`changes`, from
     # FieldSlip::ReadScore), conflicts included: on the Observations this
@@ -40,7 +48,7 @@ class FormObject::FieldSlipReview < FormObject::Base
     # another field (`suggested_from`) starts clear unless it is an
     # unbroken iNat id: a separator in it may be a misread digit.
     def default_use?
-      savable && present? && changes &&
+      savable && present? && changes && read_as.nil? &&
         (suggested_from.nil? || UNBROKEN_INAT_ID.match?(extracted.to_s))
     end
 
@@ -99,9 +107,10 @@ class FormObject::FieldSlipReview < FormObject::Base
         inat_code: suggestion.present? || template.inat_code?(
           extract.value_for(template.inat_codes_field)
         ),
-        rows: with_suggestion(rows_for(extract, template, observation,
-                                       score),
-                              suggestion))
+        rows: with_likely_inat(
+          with_suggestion(rows_for(extract, template, observation, score),
+                          suggestion)
+        ))
   end
 
   # The fields whose read would change the Observation: anything
@@ -120,6 +129,7 @@ class FormObject::FieldSlipReview < FormObject::Base
               confidence: extract.confidence_for(field),
               **write_flags(template, field, target, code && attachable),
               role: role_for(template, field), suggested_from: nil,
+              checks: score.checks.for_field(field), read_as: nil,
               **flags.call(field, code))
     end
   end
@@ -156,6 +166,17 @@ class FormObject::FieldSlipReview < FormObject::Base
 
       row.with(extracted: value, suggested_from: suggestion[:field],
                changes: stored_inat_code(row.current) != value)
+    end
+  end
+
+  # A doubted iNat number one digit from a single copy on the Project
+  # is shown corrected, with what was read beside it.
+  def self.with_likely_inat(rows)
+    rows.map do |row|
+      near = row.checks.filter_map(&:suggestion).first
+      next row unless row.inat_row? && near&.one?
+
+      row.with(extracted: near.first, read_as: row.extracted, changes: true)
     end
   end
 

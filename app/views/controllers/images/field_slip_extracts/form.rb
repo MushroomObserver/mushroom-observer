@@ -54,6 +54,7 @@ module Views::Controllers::Images::FieldSlipExtracts
 
       hidden_field("review", value: @context.project.id)
       hidden_field("page", value: @context.page) if @context.page
+      hidden_field("item", value: @context.item.id) if @context.item
       whitespace
       submit(:field_slip_review_save_and_next.l, name: "next")
     end
@@ -102,7 +103,15 @@ module Views::Controllers::Images::FieldSlipExtracts
       end
       render_inat_flag(row)
       render_suggestion_source(row)
+      render_check_note(row)
       render_confidence(row)
+    end
+
+    def render_check_note(row)
+      return if row.checks.empty?
+
+      note = Views::Controllers::Images::FieldSlipExtracts::Form::CheckNote
+      render(note.new(problems: row.checks))
     end
 
     def suggestion_note(row)

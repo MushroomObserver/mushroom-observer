@@ -50,6 +50,11 @@ module Projects
       assert_select("#slip_review form[action=?]",
                     project_field_slip_extract_path(@project.id, read.id,
                                                     page: 1))
+      assert_select("#slip_review a[href=?]",
+                    edit_image_field_slip_extract_path(
+                      @read_image.id, review: @project.id, page: 1,
+                                      item: scan.id
+                    ))
       assert_select("#slip_review td",
                     text: :field_slip_review_scan_occurrence_full.l)
       assert_select("#slip_review form[action=?]",

@@ -7,6 +7,7 @@
 class Project::SlipReview
   # Listed in this order: the ones that need a person most come first.
   KINDS = [:failed_read, :scan, :citation, :unreviewed_read].freeze
+  NEXT_KINDS = (KINDS - [:failed_read]).freeze
 
   Row = Data.define(:kind, :record) do
     def read? = [:failed_read, :unreviewed_read].include?(kind)
@@ -41,27 +42,34 @@ class Project::SlipReview
       index_by(&:observation_id)
   end
 
-  # The first unreviewed read down the list that this user can claim,
-  # claimed for them, for "Save and next". A read someone claims between
-  # the query and the claim is passed over.
-  def claim_next_read(user:, except_image_id:)
+  # The first row down the list with a photo to review that this user
+  # can claim, claimed for them, for "Save and next". A row someone
+  # claims between the query and the claim is passed over.
+  def claim_next_row(user:, except_image_id:)
     skipped = [except_image_id]
-    while (read = next_read(user:, except_image_id: skipped))
-      return read if read.observation &&
-                     FieldSlipClaim.take(observation_id: read.observation.id,
-                                         user:)
+    while (row = next_row(user:, except_image_ids: skipped))
+      return row if row.observation &&
+                    FieldSlipClaim.take(observation_id: row.observation.id,
+                                        user:)
 
-      skipped << read.image_id
+      skipped << row.record.image_id
     end
   end
 
-  # The first unreviewed read down the list that nobody else has
-  # claimed.
-  def next_read(user:, except_image_id:)
-    others = FieldSlipClaim.held_by_others(user).select(:observation_id)
-    claimed = ObservationImage.where(observation_id: others).select(:image_id)
-    relation(:unreviewed_read).where.not(image_id: except_image_id).
-      where.not(image_id: claimed).first
+  # The first scan, citation or unreviewed read down the list, in list
+  # order, whose photo nobody else has claimed. A failed read has no
+  # review page, and an item with no photo has nothing to open.
+  def next_row(user:, except_image_ids:)
+    claimed = ObservationImage.where(
+      observation_id: FieldSlipClaim.held_by_others(user).
+                      select(:observation_id)
+    ).select(:image_id)
+    NEXT_KINDS.each do |kind|
+      record = relation(kind).where.not(image_id: [nil, *except_image_ids]).
+               where.not(image_id: claimed).first
+      return Row.new(kind:, record:) if record
+    end
+    nil
   end
 
   # The rows from `offset`, at most `limit` of them, reading each kind

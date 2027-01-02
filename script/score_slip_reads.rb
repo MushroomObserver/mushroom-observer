@@ -38,6 +38,7 @@ class ScoreSlipReads
 
   def initialize(project, apply: false, csv: nil)
     @project = project
+    @copies = FieldSlip::ProjectInatCopies.new(project)
     @apply = apply
     @csv = csv || Rails.root.join("projects/slip_scores/#{project.id}.csv").
            to_s
@@ -69,7 +70,7 @@ class ScoreSlipReads
       progress(index)
       next unless extract.observation
 
-      score = FieldSlip::ReadScore.new(extract)
+      score = FieldSlip::ReadScore.new(extract, copies: @copies)
       score.score # scored here, so the progress lines count the scoring
       scores << score
     end
