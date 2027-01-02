@@ -347,6 +347,12 @@ export default class BaseImageUploadController extends Controller {
     this.goodImageIdsTarget.value = [..._ids, id].join(" ");
   }
 
+  removeGoodImageId(id) {
+    const _ids = this.goodImageIdsTarget.value.split(" ").filter(Boolean);
+    this.goodImageIdsTarget.value =
+      _ids.filter((existing) => existing !== String(id)).join(" ");
+  }
+
   addReusedImageId(id) {
     if (!this.hasReusedImageIdsTarget) return;
 
@@ -712,6 +718,12 @@ export default class BaseImageUploadController extends Controller {
     // remove element from the dom;
     item.dom_element.remove();
     item.thumbnail_element.remove();
+
+    // A partially-failed batch re-enables the remove button on its
+    // successful siblings (handleUploadFailures) -- their id already
+    // landed in good_image_ids (uploadBatch), so removing one here
+    // has to strip it back out, or a "removed" image still attaches.
+    if (item.uploaded_image) this.removeGoodImageId(item.uploaded_image.id);
 
     // remove item from items
     const idx = this.fileStore.items.indexOf(item);

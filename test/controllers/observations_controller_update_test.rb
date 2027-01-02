@@ -1547,6 +1547,35 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_flash_error
   end
 
+  # attach_good_images' add_image persists the join immediately, ahead
+  # of the update's final save -- a failed internal save there must
+  # flag @any_errors and flash, not just skip logging, or the join is
+  # left behind while the controller acts as though the update
+  # succeeded. rollback_and_reload_edit_form then detaches it.
+  def test_update_attach_good_images_save_failure_flags_any_errors
+    obs = observations(:minimal_unknown_obs)
+    login(obs.user.login)
+    new_image = images(:unused_image)
+    assert_false(obs.image_ids.include?(new_image.id))
+
+    obs.stub(:save, false) do
+      Observation.stub(:edit_includes, Observation) do
+        Observation.stub(:safe_find, obs) do
+          put(:update,
+              params: { id: obs.id,
+                        observation: obs_params(obs).merge(
+                          good_image_ids:
+                            (obs.image_ids + [new_image.id]).join(" ")
+                        ) })
+        end
+      end
+    end
+
+    assert_flash(:runtime_no_save_observation)
+    assert_unprocessable
+    assert_not_includes(obs.reload.image_ids, new_image.id)
+  end
+
   # Update assigned `notes` from the raw params AFTER resolving them, so
   # every field-slip note resolution was computed and then thrown away.
   # Create never had the bug (it assigns notes first). See #4932.

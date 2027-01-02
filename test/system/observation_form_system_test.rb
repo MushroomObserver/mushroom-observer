@@ -322,6 +322,75 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_no_selector(".remove_image_button[disabled]", visible: :all)
   end
 
+  # A partially-failed batch re-enables the remove button on every
+  # item, including the ones that already succeeded -- clicking it on
+  # a succeeded one has to strip that image's id from good_image_ids,
+  # not just pull the carousel item, or a "removed" image still
+  # attaches on submit.
+  def test_remove_succeeded_upload_from_partially_failed_batch
+    setup_image_dirs
+    login!(katrina)
+    visit(new_observation_path)
+    assert_selector("body.observations__new")
+
+    click_attach_file("Coprinus_comatus.jpg")
+    click_attach_file("geotagged.jpg")
+    assert_selector(".carousel-item[data-image-status='upload']",
+                    visible: :all, count: 2, wait: 10)
+    succeeded_uuid =
+      first(".carousel-item[data-image-status='upload']",
+            visible: :all)["data-image-uuid"]
+
+    # Only geotagged.jpg's upload fails -- Coprinus_comatus.jpg's
+    # succeeds, landing its id in good_image_ids before the batch
+    # reports the failure.
+    original_new = Image.method(:new)
+    Image.define_singleton_method(:new) do |attrs, *args, **kwargs|
+      image = original_new.call(attrs, *args, **kwargs)
+      image.define_singleton_method(:process_image) { |**| false } if
+        attrs[:original_name] == "geotagged.jpg"
+      image
+    end
+
+    alert_text = begin
+                   Rails.logger.stub(:error, nil) do
+                     accept_alert(wait: 8) do
+                       within("#observation_form") { click_commit }
+                     end
+                   end
+                 ensure
+                   Image.singleton_class.remove_method(:new)
+                 end
+    assert_match(:form_observations_upload_error.t, alert_text)
+
+    succeeded_image = Image.find_by(original_name: "Coprinus_comatus.jpg")
+    assert_not_nil(succeeded_image, "Coprinus_comatus.jpg should have uploaded")
+    good_image_ids_field = "input[name='observation[good_image_ids]']"
+    assert_includes(
+      find(good_image_ids_field, visible: :all).value.split,
+      succeeded_image.id.to_s
+    )
+
+    # The succeeded upload's remove button is enabled again, same as
+    # the failed one's. Its slide may not be the active one -- an
+    # inactive carousel-item is hidden, so activate it first.
+    assert_no_selector(".remove_image_button[disabled]", visible: :all)
+    find(".carousel-indicator[data-image-uuid='#{succeeded_uuid}']",
+         visible: :all).trigger("click")
+    assert_selector(
+      ".carousel-item.active[data-image-uuid='#{succeeded_uuid}']"
+    )
+    within(".carousel-item[data-image-uuid='#{succeeded_uuid}']") do
+      find(".remove_image_button").click
+    end
+
+    assert_no_selector(".carousel-item[data-image-uuid='#{succeeded_uuid}']")
+    assert_not_includes(
+      find(good_image_ids_field, visible: :all).value.split,
+      succeeded_image.id.to_s
+    )
+  end
+
   # JoeCohen's review on #5055: the "MO does not recognize the name"
   # message used to appear alone, missing the "To proceed..." help
   # text telling the user to fix the spelling or click Create.

@@ -67,12 +67,17 @@ module Images
     # `image=`, not `image_id=` -- the latter only sets the FK column,
     # leaving the `:image` association's cache stale against it, which
     # raises under strict_loading the next time `slot_fragment` reads
-    # `@target.image`.
+    # `@target.image`. Captures the pre-pick image first, so
+    # `slot_fragment` can offer a Reset button when this pick is
+    # replacing an image that was already attached.
     def stage_image
       image = Image.safe_find(params[:image_id])
       return nil unless image
 
+      old_image = @target.image
       @target.image = image
+      @show_reset_link = @target.image_id_changed? && old_image.present?
+      @target.image
     end
 
     def slot_stage_stream
@@ -85,15 +90,17 @@ module Images
     def slot_fragment
       case @target
       when ::User
-        Components::Form::ImageAttachment::Manager.new(
+        Views::Controllers::Images::ItemTemplates::SlotFragment.new(
           target: @target, user: @target, record_param: :user,
-          preview_class: "profile-image-wrap mx-auto", centered: true
+          preview_class: "profile-image-wrap mx-auto", centered: true,
+          show_reset_link: @show_reset_link
         )
       when ::Project
-        Components::Form::ImageAttachment::Manager.new(
+        Views::Controllers::Images::ItemTemplates::SlotFragment.new(
           target: @target, user: @user, record_param: :project,
           preview_class: "banner-image-wrap banner-image-wrap-form mb-2",
-          crop_hint: :form_projects_image_crop_hint.l
+          crop_hint: :form_projects_image_crop_hint.l,
+          show_reset_link: @show_reset_link
         )
       end
     end

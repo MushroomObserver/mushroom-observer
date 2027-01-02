@@ -238,7 +238,11 @@ module ObservationsController::SharedFormMethods
   end
 
   # Now that the observation has been successfully created, we can attach
-  # any images that were uploaded earlier
+  # any images that were uploaded earlier. During an edit this runs
+  # before the final `save_observation` call, so a failed attach here
+  # has to flag @any_errors itself -- otherwise the join is left
+  # inserted (add_image saves immediately) while the controller
+  # carries on as though the update succeeded.
   def attach_good_images
     return unless @good_images
 
@@ -246,7 +250,13 @@ module ObservationsController::SharedFormMethods
     @good_images.each do |image|
       next if @observation.image_ids.include?(image.id)
 
-      @observation.add_image(image)
+      unless @observation.add_image(image)
+        flash_error(:runtime_no_save_observation.t)
+        flash_object_errors(@observation)
+        @any_errors = true
+        next
+      end
+
       image.current_user = @user
       if reused_ids.include?(image.id)
         image.log_reuse_for(@observation)
