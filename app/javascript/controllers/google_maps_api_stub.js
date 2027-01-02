@@ -21,7 +21,7 @@ export function isStubbed() {
   return document.body.dataset.googleMapsApiStub === "1"
 }
 
-// Rounds to the precision form-exif_controller.js's toFixed(4) writes
+// Rounds to the precision form-images/exif_controller.js's toFixed(4) writes
 // into the lat/lng inputs, so a reverse-geocode request key matches
 // regardless of the EXIF data's own floating-point precision.
 function latLngKey(lat, lng) {

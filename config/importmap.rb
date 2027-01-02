@@ -19,6 +19,8 @@ pin "@hotwired/stimulus-loading", to: "stimulus-loading.js", preload: true
 pin_all_from "app/javascript/controllers", under: "controllers"
 pin_all_from "app/javascript/controllers/autocompleter",
              under: "controllers/autocompleter"
+pin_all_from "app/javascript/controllers/form-images",
+             under: "controllers/form-images"
 
 pin "exifreader" # @4.16.0
 pin "vanilla-lazyload" # @17.8.5

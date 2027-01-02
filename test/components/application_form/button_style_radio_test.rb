@@ -38,10 +38,13 @@ class ButtonStyleRadioTest < ComponentTestCase
     html = render_radio(
       name: "n", value: "1", id: "x",
       label: { class: "thumb_img_btn",
-               data: { action: "click->form-images#set" } }
+               data: { action: "click->form-images--observation#set" } }
     )
 
-    assert_html(html, ".thumb_img_btn[data-action='click->form-images#set']")
+    assert_html(
+      html,
+      ".thumb_img_btn[data-action='click->form-images--observation#set']"
+    )
   end
 
   def test_input_attrs_passed_through_via_splat

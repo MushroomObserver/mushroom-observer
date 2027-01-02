@@ -1,16 +1,11 @@
 # frozen_string_literal: true
 
-# Form fields for editing image metadata in the observation form.
-#
-# Fields include:
-# - Notes (text area)
-# - When taken (date select)
-# - Copyright holder (text field)
-# - License (select)
-# - Original name (text field, existing images only)
-#
-# Handles both upload images (image) and existing images (good_image).
-# Uses FieldProxy to generate field names/IDs without requiring a form object.
+# Form fields for editing image metadata in the observation and
+# GlossaryTerm upload gallery. The field key is `image` for an
+# upload image and `good_image` for an existing one. Uses FieldProxy
+# to generate field names and IDs without a form object. Shared with
+# Project's and Profile's single-image slot and the standalone Image
+# edit form via Components::Form::ImageFields.
 #
 # @example
 #   render Components::Form::UploadGallery::Fields.new(
@@ -21,14 +16,21 @@
 #   )
 class Components::Form::UploadGallery::Fields < Components::Base
   # Properties
-  prop :user, _Nilable(User)
+  prop :user, ::User
   prop :image, _Nilable(::Image), default: nil
   prop :img_id, Integer, &:to_i
   prop :upload, _Boolean, default: false
+  prop :record_param, ::String, default: "observation"
+  prop :year_only, _Boolean, default: false
 
   def view_template
     upload_messages if @upload
-    render_form_fields
+    render(Components::Form::ImageFields.new(
+             image: @image, user: @user,
+             field_for: ->(key) { image_field_proxy(key) },
+             year_only: @year_only,
+             show_original_name: !@upload
+           ))
   end
 
   private
@@ -41,79 +43,9 @@ class Components::Form::UploadGallery::Fields < Components::Base
     end
   end
 
-  def render_form_fields
-    render_notes_field
-    render_date_field
-    render_copyright_field
-    render_license_field
-    render_original_name_field unless @upload
-  end
-
-  def render_notes_field
-    field = image_field_proxy(:notes, @image&.notes)
-    render(Components::ApplicationForm::TextareaField.new(
-             field,
-             rows: 2,
-             wrapper_options: { label: :form_images_notes }
-           ))
-  end
-
-  def render_date_field
-    field = image_field_proxy(:when, @image&.when)
-    render(Components::ApplicationForm::DateField.new(
-             field,
-             value: @image&.when,
-             wrapper_options: { label: :form_images_when_taken }
-           ))
-  end
-
-  def render_copyright_field
-    field = image_field_proxy(:copyright_holder, @image&.copyright_holder)
-    render(Components::ApplicationForm::TextField.new(
-             field,
-             wrapper_options: { label: :form_images_copyright_holder }
-           ))
-  end
-
-  def render_license_field
-    field = image_field_proxy(:license_id, selected_license)
-    field_component = Components::ApplicationForm::SelectField.new(
-      field,
-      collection: license_options,
-      wrapper_options: { label: :license.ti, help_collapse: true,
-                         help_well: true }
-    )
-    field_component.with_help { trusted_html(:form_images_license_help.t) }
-    render(field_component)
-  end
-
-  def render_original_name_field
-    field = image_field_proxy(:original_name, @image&.original_name)
-    render(Components::ApplicationForm::TextField.new(
-             field,
-             size: 40,
-             wrapper_options: { label: :form_images_original_name }
-           ))
-  end
-
-  def image_field_proxy(field_key, value)
+  def image_field_proxy(field_key)
     type = @upload ? :image : :good_image
-    ApplicationForm.image_field_proxy(type, @img_id, field_key, value)
-  end
-
-  def license_options
-    if @upload || @image.nil?
-      License.available_names_and_ids(@user&.license)
-    else
-      License.available_names_and_ids(@image&.license)
-    end
-  end
-
-  def selected_license
-    if @upload || @image.nil?
-      @user&.license_id
-    else
-      @image&.license_id
-    end
+    ApplicationForm.image_field_proxy(type, @img_id, field_key, nil,
+                                      record_param: @record_param)
   end
 end

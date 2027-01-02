@@ -174,8 +174,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
       assert_select("form [name='glossary_term[#{attr}]']", { count: 1 },
                     "Form should have one field for #{attr}")
     end
-    assert_select("input[name='glossary_term[upload][image]']", { count: 1 },
-                  "Form should include upload image field")
+    # Select and take-photo share one `name=`, so both are
+    # `input[type='file']` -- aria-label tells them apart.
+    assert_select("input[type='file'][aria-label=?]",
+                  :image_attachment_upload.l)
+    assert_select("input[type='file'][aria-label=?]", :take_photo.l)
   end
 
   def test_new_no_login
@@ -270,16 +273,99 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_response(:redirect)
   end
 
-  def test_create_glossary_term_upload_image
-    params = term_with_image_params
+  # Mirrors Observation's create flow: a file uploads to the shared
+  # per-image endpoint first (Images::UploadsController#create, no
+  # target_type -- see base_controller.js#uploadItem), and its id
+  # rides along as good_image_ids. Attachment happens after the term
+  # saves (GlossaryTermsController#attach_good_images).
+  def test_create_glossary_term_attaches_uploaded_image
+    image = images(:disconnected_coprinus_comatus_image)
     login
+    params = create_term_params
+    params[:glossary_term][:good_image_ids] = image.id.to_s
 
-    assert_difference("Image.count") do
-      post(:create, params: params)
-    end
+    post(:create, params: params)
+
     term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
     assert_not_nil(term, "Cannot find GlossaryTerm")
-    assert_not_nil(term.thumb_image)
+    assert(term.images.member?(image))
+    assert_equal(image, term.thumb_image)
+  end
+
+  # An id in both good_image_ids and reused_image_ids (staged via the
+  # Reuse modal) logs as reused; an id only in good_image_ids (a
+  # fresh upload) logs as created.
+  def test_create_glossary_term_logs_reused_image_separately_from_created
+    reused_image = images(:disconnected_coprinus_comatus_image)
+    created_image = images(:in_situ_image)
+    login
+    params = create_term_params
+    params[:glossary_term][:good_image_ids] =
+      "#{reused_image.id} #{created_image.id}"
+    params[:glossary_term][:reused_image_ids] = reused_image.id.to_s
+
+    post(:create, params: params)
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    notes = term.rss_log.notes
+    assert_match(/log_image_reused/, notes)
+    assert_match(/log_image_created/, notes)
+  end
+
+  # must_have_description_or_image checks `thumb_image` at save time
+  # -- the uploaded image's id has to set `thumb_image` in memory
+  # before `save`, not only after it's joined, or a description-less
+  # term with only an image fails validation.
+  def test_create_glossary_term_with_only_uploaded_image_no_description
+    image = images(:disconnected_coprinus_comatus_image)
+    login
+    params = create_term_params
+    params[:glossary_term][:description] = ""
+    params[:glossary_term][:good_image_ids] = image.id.to_s
+
+    assert_difference("GlossaryTerm.count", 1) do
+      post(:create, params: params)
+    end
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    assert(term.images.member?(image))
+    assert_equal(image, term.thumb_image)
+  end
+
+  # A file uploads to the shared per-image endpoint in a separate
+  # request, just like the carousel's JS does -- the create POST only
+  # carries the resulting image's id, not the file itself. Builds that
+  # image the same way Images::UploadsController#create does, rather
+  # than a cross-controller HTTP round trip this functional test can't
+  # make.
+  def test_create_glossary_term_with_uploaded_file
+    setup_image_dirs
+    user = login
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    result = File.stub(:rename, false) do
+      Image::Upload.create(
+        { file: file, user: user, when: Date.new(2020, 1, 1),
+          copyright_holder: "Someone Else", license: user.license }
+      )
+    end
+    image = result.image
+
+    params = create_term_params.deep_dup
+    params[:glossary_term][:description] = ""
+    params[:glossary_term][:good_image_ids] = image.id.to_s
+    post(:create, params: params)
+
+    term = GlossaryTerm.find_by(name: params[:glossary_term][:name])
+    assert_not_nil(term, "Cannot find GlossaryTerm")
+    assert_equal(1, term.images.count)
+    assert_equal(image, term.thumb_image)
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(user.license, image.license)
   end
 
   def test_create_glossary_term_no_name
@@ -318,45 +404,6 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     assert_flash(:glossary_error_duplicate_name)
   end
 
-  def test_create_glossary_term_invalid_name_with_image
-    params = term_with_image_params
-    params[:glossary_term][:name] = ""
-    login
-
-    assert_no_difference("GlossaryTerm.count") do
-      assert_no_difference("Image.count") do
-        post(:create, params: params)
-      end
-    end
-    assert_flash(:glossary_error_name_blank)
-  end
-
-  def test_create_glossary_term_image_save_failure
-    login
-    # Simulate image.save failure.
-    image = images(:disconnected_coprinus_comatus_image)
-    image.stub(:save, false) do
-      Image.stub(:new, image) do
-        post(:create, params: term_with_image_params)
-      end
-    end
-    assert_empty(assigns(:glossary_term).images)
-  end
-
-  def test_create_glossary_term_process_image_failure
-    login
-    image = images(:disconnected_coprinus_comatus_image)
-
-    # Simulate process_image failure.
-    image.stub(:process_image, false) do
-      Image.stub(:new, image) do
-        post(:create, params: term_with_image_params)
-      end
-    end
-
-    assert_flash_error
-  end
-
   # ***** update *****
   def test_update_glossary_term
     term = glossary_terms(:conic_glossary_term)
@@ -384,8 +431,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     login
     make_admin
     post(:update,
-         params: { id: glossary_terms(:conic_glossary_term).id,
-                   glossary_term: { locked: true } })
+         params: { id: term.id,
+                   glossary_term: {
+                     locked: true,
+                     good_image_ids: term.images.map(&:id).join(" ")
+                   } })
 
     assert_equal(true, term.reload.locked)
   end
@@ -396,8 +446,11 @@ class GlossaryTermsControllerTest < FunctionalTestCase
 
     login
     post(:update,
-         params: { id: glossary_terms(:conic_glossary_term).id,
-                   glossary_term: { locked: true } })
+         params: { id: term.id,
+                   glossary_term: {
+                     locked: true,
+                     good_image_ids: term.images.map(&:id).join(" ")
+                   } })
 
     assert_equal(false, term.reload.locked)
   end
@@ -408,15 +461,81 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     login
     make_admin
     post(:update,
-         params: { id: glossary_terms(:locked_glossary_term).id,
-                   glossary_term: { locked: false } })
+         params: { id: term.id,
+                   glossary_term: {
+                     locked: false,
+                     good_image_ids: term.images.map(&:id).join(" ")
+                   } })
 
     assert_equal(false, term.reload.locked)
+  end
+
+  def test_update_glossary_term_thumb_image_id
+    term = glossary_terms(:plane_glossary_term)
+    other_image = images(:plane_image_example)
+    assert_not_equal(other_image.id, term.thumb_image_id)
+
+    login
+    post(:update,
+         params: { id: term.id,
+                   glossary_term: {
+                     name: term.name,
+                     description: term.description,
+                     good_image_ids: term.images.map(&:id).join(" "),
+                     thumb_image_id: other_image.id
+                   } })
+
+    assert_equal(other_image.id, term.reload.thumb_image_id)
+  end
+
+  def test_update_glossary_term_thumb_image_id_rejects_foreign_image
+    term = glossary_terms(:plane_glossary_term)
+    foreign_image = images(:in_situ_image)
+    assert_not(term.images.member?(foreign_image))
+    original_thumb_id = term.thumb_image_id
+
+    login
+    post(:update,
+         params: { id: term.id,
+                   glossary_term: {
+                     name: term.name,
+                     description: term.description,
+                     good_image_ids: term.images.map(&:id).join(" "),
+                     thumb_image_id: foreign_image.id
+                   } })
+
+    assert_equal(original_thumb_id, term.reload.thumb_image_id)
+  end
+
+  # A thumb_image_id choice naming a pending (not yet attached)
+  # good_image is accepted -- the term has no id-checkable association
+  # to it yet, only the good_image_ids list to check against.
+  def test_update_glossary_term_thumb_image_id_accepts_pending_image
+    term = glossary_terms(:plane_glossary_term)
+    login
+    image = images(:disconnected_coprinus_comatus_image)
+
+    post(:update,
+         params: { id: term.id,
+                   glossary_term: {
+                     name: term.name,
+                     description: term.description,
+                     good_image_ids:
+                       "#{term.images.map(&:id).join(" ")} #{image.id}",
+                     thumb_image_id: image.id.to_s
+                   } })
+
+    term.reload
+    assert(term.images.member?(image))
+    assert_equal(image.id, term.thumb_image_id)
   end
 
   def test_update_glossary_term_no_name
     params = changes_to_conic.merge
     params[:glossary_term][:name] = ""
+    # This posts to :create, building a brand new term -- conic's
+    # images have nothing to do with it.
+    params[:glossary_term].delete(:good_image_ids)
     login
 
     post(:create, params: params)
@@ -426,6 +545,9 @@ class GlossaryTermsControllerTest < FunctionalTestCase
   def test_update_glossary_term_no_description_or_image
     params = changes_to_conic.merge
     params[:glossary_term][:description] = ""
+    # This posts to :create, building a brand new term -- conic's
+    # images have nothing to do with it.
+    params[:glossary_term].delete(:good_image_ids)
     login
 
     post(:create, params: params)
@@ -440,6 +562,58 @@ class GlossaryTermsControllerTest < FunctionalTestCase
 
     post(:update, params: params)
     assert_flash(:glossary_error_duplicate_name)
+  end
+
+  # A removed image must not be detached when the rest of the
+  # submission fails validation -- the duplicate-name failure here
+  # must leave conic_glossary_term's only image in place.
+  def test_update_glossary_term_duplicate_name_does_not_detach_image
+    term = glossary_terms(:conic_glossary_term)
+    image = images(:conic_image)
+    assert(term.images.member?(image))
+    existing_name = GlossaryTerm.where.not(name: "Conic").first.name
+    params = changes_to_conic.merge
+    params[:glossary_term][:name] = existing_name
+    params[:glossary_term][:good_image_ids] = ""
+    login
+
+    post(:update, params: params)
+
+    assert_flash(:glossary_error_duplicate_name)
+    assert(term.reload.images.member?(image))
+  end
+
+  def test_update_glossary_term_edits_good_image_metadata
+    term = glossary_terms(:conic_glossary_term)
+    image = images(:conic_image)
+    params = changes_to_conic.merge
+    params[:glossary_term][:good_image] =
+      { image.id.to_s => { notes: "Edited notes" } }
+    login
+
+    post(:update, params: params)
+
+    assert_redirected_to(glossary_term_path(term.id))
+    assert_equal("Edited notes", image.reload.notes)
+  end
+
+  # An edited good_image's fields must not persist when the rest of
+  # the submission fails validation -- the duplicate-name failure
+  # here must leave conic_image's notes unchanged.
+  def test_update_glossary_term_duplicate_name_does_not_persist_good_image_edit
+    image = images(:conic_image)
+    original_notes = image.notes
+    existing_name = GlossaryTerm.where.not(name: "Conic").first.name
+    params = changes_to_conic.merge
+    params[:glossary_term][:name] = existing_name
+    params[:glossary_term][:good_image] =
+      { image.id.to_s => { notes: "Edited notes" } }
+    login
+
+    post(:update, params: params)
+
+    assert_flash(:glossary_error_duplicate_name)
+    assert_equal(original_notes, image.reload.notes)
   end
 
   # ***** destroy *****
@@ -516,47 +690,22 @@ class GlossaryTermsControllerTest < FunctionalTestCase
     {
       glossary_term: {
         name: "Xevnoc",
-        description: "Convex spelled backward",
-        upload: {
-          copyright_holder: "Insil Choi",
-          copyright_year: "2013",
-          license_id: licenses(:ccnc30).id
-        }
+        description: "Convex spelled backward"
       }
     }.freeze
   end
 
+  # good_image_ids must carry the term's current images. Omitting
+  # it detaches every attached image. detach_removed_images treats
+  # a missing id as "no longer wanted."
   def changes_to_conic
+    term = glossary_terms(:conic_glossary_term)
     {
-      id: glossary_terms(:conic_glossary_term).id,
+      id: term.id,
       glossary_term: {
         name: "Xevnoc",
         description: "Convex spelled backward",
-        upload: {
-          copyright_holder: "Insil Choi",
-          copyright_year: 2013,
-          license_id: licenses(:ccnc25).id
-        }
-      }
-    }.freeze
-  end
-
-  def term_with_image_params
-    setup_image_dirs
-    file = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    file = Rack::Test::UploadedFile.new(file, "image/jpeg")
-
-    {
-      glossary_term: {
-        name: "Pancake",
-        description: "Flat",
-        upload: {
-          image: file,
-          copyright_holder: "zuul",
-          copyright_year: 2013,
-          when: Time.current,
-          license_id: licenses(:ccnc25).id
-        }
+        good_image_ids: term.images.map(&:id).join(" ")
       }
     }.freeze
   end

@@ -128,17 +128,21 @@ module Views::Controllers::Observations
 
     def form_data_attributes
       {
-        controller: "form-images form-exif map",
-        action: "map:reenableBtns@window->form-exif#reenableButtons",
+        controller: "form-images--observation form-images--exif map",
+        action:
+          "map:reenableBtns@window->form-images--exif#reenableButtons",
         map_autocompleter__location_outlet:
           "#observation_location_autocompleter",
         map_open: "false",
-        form_exif_autocompleter__location_outlet:
+        form_images__exif_autocompleter__location_outlet:
           "#observation_location_autocompleter",
-        form_exif_map_outlet: "#observation_form",
+        form_images__exif_map_outlet: "#observation_form",
+        get_template_uri:
+          images_item_template_path(target_type: "Observation"),
+        record_param: "observation",
         upload_max_size: MO.image_upload_max_size.to_s,
         localization: image_upload_localization.to_json,
-        form_images_target: "form",
+        form_images__observation_target: "form",
         exif_used: (!create?).to_s
       }
     end
@@ -160,10 +164,23 @@ module Views::Controllers::Observations
     def render_images_details_panel
       render(images_details_panel) do |panel|
         panel.with_heading { "#{:images.ti} + #{:show_observation_details.l}" }
-        render_upload_body(panel)
+        render_thumb_image_id_field
         render_images_body(panel)
+        render_upload_body(panel)
         render_details_body(panel)
       end
+    end
+
+    # Emitted before the carousel's thumb-select radios (same `name`,
+    # `Form::UploadGallery::Item#button_to_set_thumb_img`) so a
+    # checked radio is posted after this hidden field and wins --
+    # posted after this one, the checked radio's value wins in Rails'
+    # param parsing. A hidden input has no visual footprint, so
+    # moving it ahead of render_images_body/render_upload_body
+    # doesn't affect layout.
+    def render_thumb_image_id_field
+      input(type: "hidden", name: "observation[thumb_image_id]",
+            value: "", autocomplete: "off")
     end
 
     def images_details_panel
@@ -176,13 +193,15 @@ module Views::Controllers::Observations
     end
 
     def render_upload_body(panel)
-      panel.with_body(collapse: true, id: "observation_upload") do
-        render(Upload.new(form: self, good_images: @good_images))
+      panel.with_body(collapse: true, classes: "border-top",
+                      id: "observation_upload") do
+        render(Upload.new(form: self, good_images: @good_images,
+                          observation: model))
       end
     end
 
     def render_images_body(panel)
-      panel.with_body(collapse: true, classes: "p-0 border-top",
+      panel.with_body(collapse: true, classes: "p-0",
                       id: "observation_images") do
         render(Components::Form::UploadGallery.new(
                  images: @good_images,

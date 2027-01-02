@@ -1,22 +1,25 @@
 # frozen_string_literal: true
 
 class Components::ApplicationForm < Superform::Rails::Form
-  # Bootstrap file input field component with form-group wrapper and slots
-  # Matches the markup and behavior of file_field_with_label helper
+  # Bootstrap file input field component with form-group wrapper and slots.
   #
-  # Supports two modes:
-  # 1. Default (file-input controller): Single file with validation
-  # 2. Custom controller: For multi-file uploads (e.g., form-images)
+  # A single-file field always gets file-input's validation, even
+  # with a custom controller. `multiple: true` skips it instead,
+  # since file-input only checks `files[0]`.
   #
-  # @example Default usage (single file with validation)
+  # @example Default
   #   form.file_field(:image)
   #
-  # @example Multi-file with custom controller
-  #   form.file_field(:images,
-  #     multiple: true,
-  #     controller: "form-images",
-  #     action: "change->form-images#addSelectedFiles")
+  # @example Custom controller, single file. Validation still applies.
+  #   form.file_field(:upload, controller: "image-attachment",
+  #                            action: "change->image-attachment" \
+  #                                    "#addSelectedFiles")
   #
+  # @example Custom controller, multiple files. No validation.
+  #   form.file_field(:images, multiple: true,
+  #                            controller: "form-images--observation",
+  #                            action: "change->form-images--observation" \
+  #                                    "#addSelectedFiles")
   class FileField < Superform::Rails::Components::Input
     include Phlex::Slotable
     include FieldLabelRow
@@ -27,6 +30,10 @@ class Components::ApplicationForm < Superform::Rails::Form
     public :between_slot, :append_slot
 
     attr_reader :wrapper_options
+
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS
+    end
 
     def initialize(field, wrapper_options: {}, **attributes)
       super(field, **attributes)
@@ -57,10 +64,16 @@ class Components::ApplicationForm < Superform::Rails::Form
       class_names(base, wrap_class)
     end
 
+    # Declares only `file-input`'s scope here. A custom controller's
+    # scope is set up by an ancestor element already.
     def wrapper_data
-      return {} if custom_controller?
+      return {} if skip_validation?
 
       { controller: "file-input" }
+    end
+
+    def skip_validation?
+      custom_controller? && attributes[:multiple]
     end
 
     def show_label?
@@ -72,8 +85,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     end
 
     def render_file_input_button
-      Button(tag: :span, class: "file-field") do
-        plain(button_text)
+      Button(tag: :span, class: "file-field", name: button_text,
+             icon: :upload, show_label: :always, append_block: true) do
         input(**file_input_attributes, type: "file")
       end
     end
@@ -101,28 +114,39 @@ class Components::ApplicationForm < Superform::Rails::Form
     end
 
     def file_input_data
-      custom_controller? ? custom_data_attributes : default_data_attributes
+      return custom_data_attributes(action: attributes[:action]) if
+        skip_validation?
+
+      merged_data_attributes
     end
 
     def custom_controller?
       attributes[:controller].present?
     end
 
-    def custom_data_attributes
-      { action: attributes[:action] }.merge(attributes[:data] || {})
+    # file-input's validate action is listed first, so it clears an
+    # invalid file before the custom controller's action sees it.
+    def merged_data_attributes
+      action = [default_action, attributes[:action]].compact.join(" ")
+      custom_data_attributes(action: action).merge(validation_data_attrs)
     end
 
-    def default_data_attributes
+    def custom_data_attributes(action:)
+      { action: action }.merge(attributes[:data] || {})
+    end
+
+    def default_action
+      "change->file-input#validate"
+    end
+
+    def validation_data_attrs
       max_size = MO.image_upload_max_size
       max_size_in_mb = (max_size.to_f / 1024 / 1024).round
-      max_upload_msg = :validate_image_file_too_big.l(max: max_size_in_mb)
-
       {
-        action: "change->file-input#validate",
         file_input_target: "input",
         max_upload_size: max_size,
-        max_upload_msg: max_upload_msg
-      }.merge(attributes[:data] || {})
+        max_upload_msg: :validate_image_file_too_big.l(max: max_size_in_mb)
+      }
     end
   end
 end

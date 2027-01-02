@@ -809,34 +809,39 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     assert_equal(old_img3_notes, img3.reload.notes)
   end
 
-  def test_update_observation_with_non_image
-    obs = observations(:minimal_unknown_obs)
-    file = Rack::Test::UploadedFile.new(
-      Rails.root.join("test/fixtures/projects.yml").to_s, "text/plain"
-    )
-    params = {
-      id: obs.id,
-      observation: {
-        place_name: obs.place_name,
-        when: obs.when,
-        notes: obs.notes.to_h,
-        specimen: obs.specimen,
-        thumb_image_id: "0",
-        good_image_ids: "",
-        good_image: {},
-        image: {
-          "0" => {
-            image: file,
-            when: Time.zone.now
-          }
+  # A reused image newly attached by this update has to be stripped too,
+  # not just the images already on the observation beforehand -- it isn't
+  # in @observation.images until attach_good_images runs.
+  def test_update_observation_strip_images_newly_attached
+    login("mary")
+    obs = observations(:detailed_unknown_obs)
+
+    setup_image_dirs
+    fixture = "#{MO.root}/test/images/geotagged.jpg"
+
+    new_image = images(:unused_image)
+    assert_false(obs.image_ids.include?(new_image.id))
+    assert_false(new_image.gps_stripped)
+
+    orig_file = new_image.full_filepath("orig")
+    path = orig_file.sub(%r{/[^/]*$}, "")
+    FileUtils.mkdir_p(path) unless File.directory?(path)
+    FileUtils.cp(fixture, orig_file)
+
+    put(
+      :update,
+      params: {
+        id: obs.id,
+        observation: {
+          gps_hidden: "1",
+          good_image_ids: new_image.id.to_s
         }
       }
-    }
-    login("mary")
-    put(:update, params: params)
+    )
 
-    assert_unprocessable
-    assert_flash_error
+    obs.reload
+    assert_includes(obs.image_ids, new_image.id)
+    assert_true(new_image.reload.gps_stripped)
   end
 
   def test_update_observation_strip_images
@@ -845,7 +850,6 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
 
     setup_image_dirs
     fixture = "#{MO.root}/test/images/geotagged.jpg"
-    fixture = Rack::Test::UploadedFile.new(fixture, "image/jpeg")
 
     old_img1 = images(:turned_over_image)
     old_img2 = images(:in_situ_image)
@@ -863,14 +867,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
         id: obs.id,
         observation: {
           gps_hidden: "1",
-          good_image_ids: "#{old_img1.id} #{old_img2.id}",
-          image: {
-            "0" => {
-              image: fixture,
-              copyright_holder: "me",
-              when: Time.zone.now
-            }
-          }
+          good_image_ids: "#{old_img1.id} #{old_img2.id}"
         }
       }
     )
@@ -879,14 +876,7 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     old_img1.reload
     old_img2.reload
 
-    assert_equal(3, obs.images.length)
-    new_img = (obs.images - [old_img1, old_img2]).first
-
-    # process_image's synchronous strip_original_gps? call runs regardless
-    # of Rails.env.test? (only the resize/transfer Image::Processor#process
-    # call is skipped in test) -- the new upload's file genuinely exists on
-    # disk once move_original places it, so the strip genuinely succeeds.
-    assert_true(new_img.gps_stripped)
+    assert_equal(2, obs.images.length)
 
     # Make sure it stripped the image which had already been created.
     assert_true(old_img1.reload.gps_stripped)
@@ -1322,6 +1312,105 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
                  "Observation should remain unchanged")
   end
 
+  # detach_removed_images must not run until every validation in
+  # `update` has passed -- an invalid field_code here is caught after
+  # apply_observation_changes, so an image dropped from good_image_ids
+  # must stay attached on this failed submission.
+  def test_update_invalid_field_slip_code_does_not_detach_removed_image
+    obs = observations(:detailed_unknown_obs)
+    image = images(:turned_over_image)
+    assert_includes(obs.image_ids, image.id)
+    login(obs.user.login)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            good_image_ids: (obs.image_ids - [image.id]).join(" ")
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_includes(obs.reload.image_ids, image.id)
+  end
+
+  # persist_good_image_edits! must not run until every validation in
+  # `update` has passed -- an invalid field_code here is caught after
+  # apply_observation_changes, so an edited good_image's notes must
+  # not persist on this failed submission.
+  def test_update_invalid_field_slip_code_does_not_persist_good_image_edit
+    obs = observations(:detailed_unknown_obs)
+    image = images(:turned_over_image)
+    assert_includes(obs.image_ids, image.id)
+    original_notes = image.notes
+    login(obs.user.login)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            good_image: { image.id.to_s => { notes: "Edited notes" } }
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_equal(original_notes, image.reload.notes)
+  end
+
+  # attach_good_images (inside try_to_upload_images, well before the
+  # save) persists a reuse/upload immediately -- an invalid field_code
+  # caught afterward must not leave that image attached.
+  def test_update_invalid_field_slip_code_does_not_attach_new_image
+    obs = observations(:detailed_unknown_obs)
+    image = images(:disconnected_coprinus_comatus_image)
+    assert_not_includes(obs.image_ids, image.id, "premise: photo is new")
+    login(obs.user.login)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            good_image_ids: (obs.image_ids + [image.id]).join(" ")
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_not_includes(obs.reload.image_ids, image.id)
+  end
+
+  # strip_gps! rewrites the image file on disk immediately -- unlike the
+  # attachment above, rollback_newly_attached_images can't undo that. An
+  # invalid field_code caught after attach_good_images must not let the
+  # strip run on this failed submission.
+  def test_update_invalid_field_slip_code_does_not_strip_gps
+    obs = observations(:detailed_unknown_obs)
+    login(obs.user.login)
+
+    setup_image_dirs
+    fixture = "#{MO.root}/test/images/geotagged.jpg"
+    new_image = images(:unused_image)
+    assert_not_includes(obs.image_ids, new_image.id, "premise: photo is new")
+    assert_false(new_image.gps_stripped)
+
+    orig_file = new_image.full_filepath("orig")
+    path = orig_file.sub(%r{/[^/]*$}, "")
+    FileUtils.mkdir_p(path) unless File.directory?(path)
+    FileUtils.cp(fixture, orig_file)
+
+    put(:update, params: {
+          id: obs.id,
+          observation: obs_params(obs).merge(
+            gps_hidden: "1",
+            good_image_ids: (obs.image_ids + [new_image.id]).join(" ")
+          ),
+          field_code: "12345"
+        })
+
+    assert_flash_error
+    assert_false(new_image.reload.gps_stripped)
+    assert_equal(File.size(fixture), File.size(orig_file))
+  end
+
   # `validate_field_slip` rejects both of these before the save, so the
   # post-save branches only fire when the slip changed underneath us
   # between validation and application. A real race can't be staged, so
@@ -1456,6 +1545,35 @@ class ObservationsControllerUpdateTest < FunctionalTestCase
     end
 
     assert_flash_error
+  end
+
+  # attach_good_images' add_image persists the join immediately, ahead
+  # of the update's final save -- a failed internal save there must
+  # flag @any_errors and flash, not just skip logging, or the join is
+  # left behind while the controller acts as though the update
+  # succeeded. rollback_and_reload_edit_form then detaches it.
+  def test_update_attach_good_images_save_failure_flags_any_errors
+    obs = observations(:minimal_unknown_obs)
+    login(obs.user.login)
+    new_image = images(:unused_image)
+    assert_false(obs.image_ids.include?(new_image.id))
+
+    obs.stub(:save, false) do
+      Observation.stub(:edit_includes, Observation) do
+        Observation.stub(:safe_find, obs) do
+          put(:update,
+              params: { id: obs.id,
+                        observation: obs_params(obs).merge(
+                          good_image_ids:
+                            (obs.image_ids + [new_image.id]).join(" ")
+                        ) })
+        end
+      end
+    end
+
+    assert_flash(:runtime_no_save_observation)
+    assert_unprocessable
+    assert_not_includes(obs.reload.image_ids, new_image.id)
   end
 
   # Update assigned `notes` from the raw params AFTER resolving them, so

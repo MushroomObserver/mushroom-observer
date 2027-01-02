@@ -56,6 +56,35 @@ class InteractiveImageTest < ComponentTestCase
     assert_includes(html, "/custom/path")
   end
 
+  # `link: false` skips the stretched link entirely -- including the
+  # default image_path fallback a caller gets by passing nothing.
+  def test_renders_with_link_disabled
+    html = render_image(link: false)
+
+    assert_no_html(html, "a.stretched-link")
+  end
+
+  # A mutation link_method (:post/:put/:patch/:delete) renders the
+  # stretched link as a Button with a form, not a Link.
+  def test_renders_stretched_link_as_button_for_mutation_link_method
+    html = render_image(image_link: "/custom/path", link_method: :delete)
+
+    assert_html(html, "form[action='/custom/path'] button.stretched-link")
+  end
+
+  # calculate_width's landscape branch (width > height) only fires
+  # when an image isn't full_width -- every other test's fixture
+  # defaults width/height to equal values, which takes the portrait/
+  # square branch instead.
+  def test_renders_landscape_image_sizing
+    @image.width = 200
+    @image.height = 100
+
+    html = render_image
+
+    assert_html(html, ".image-sizer")
+  end
+
   # `data:` is a separate prop forwarded to the inner <img>, not the
   # wrapper -- `aria:` isn't, so it proves the catch-all instead.
   def test_caller_attributes_reach_the_outer_wrapper

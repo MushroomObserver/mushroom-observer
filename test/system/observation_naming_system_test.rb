@@ -64,8 +64,10 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
       assert_link(text: /#{n_d.text_name}/, wait: 10)
     end
 
-    nam = Naming.find_by(name: n_d)
+    nam = Naming.find_by(name: n_d, observation: obs)
     assert_not_nil(nam, "Cannot find Naming")
+    pre_vote_percent = find("#observation_naming_#{nam.id} .vote-percent").
+                       text
     within("#observation_namings") do
       assert_selector(".destroy_naming_link_#{nam.id}")
       assert_selector("#naming_vote_form_#{nam.id}")
@@ -74,7 +76,18 @@ class ObservationNamingSystemTest < ApplicationSystemTestCase
 
     assert_no_selector("#modal_progress_spinner")
     assert_selector("#title", text: /#{obs.text_name}/)
-    # sleep(3)
+    # "Could Be" doesn't change the title, so the checks above pass
+    # the same way whether or not this vote has landed server-side --
+    # the next `select` fires a second request on the same naming/
+    # user Vote row that can race it if it hasn't. The vote percent
+    # cell is recalculated on every vote regardless of whether
+    # consensus changes, so waiting for it to differ from its
+    # pre-vote reading proves the round trip finished before the
+    # next vote is cast -- asserting a specific percentage here
+    # would be fragile to any change in the weighting fixtures use.
+    within("#observation_naming_#{nam.id}") do
+      assert_no_selector(".vote-percent", text: pre_vote_percent, wait: 10)
+    end
 
     within("#observation_namings") do
       assert_link(text: /#{n_d.text_name}/)

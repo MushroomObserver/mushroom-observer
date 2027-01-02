@@ -284,8 +284,6 @@ MushroomObserver::Application.routes.draw do
     get("no_email/:id", to: "preferences#no_email", as: "no_email")
 
     resource :profile, only: [:edit, :update], controller: "profile"
-    put("profile/images(/:id)", to: "profile/images#detach",
-                                as: "profile_remove_image")
     resource :inat_link, only: [:new]
     resource :inat_opt_out, only: [:update]
     resource :content_purge, only: [:new, :create]
@@ -366,10 +364,6 @@ MushroomObserver::Application.routes.draw do
   # ----- Glossary Terms: standard actions ------------------------------------
   resources :glossary_terms, id: /\d+/ do
     member do
-      get("images/remove", to: "glossary_terms/images#remove",
-                           as: "remove_images_from")
-      put("images/detach", to: "glossary_terms/images#detach",
-                           as: "detach_image_from")
       get("versions", to: "glossary_terms/versions#show", as: "version_of")
     end
   end
@@ -424,6 +418,11 @@ MushroomObserver::Application.routes.draw do
                               via: [:put, :patch],
                               as: "bulk_vote_anonymity_updater")
     get("/reuse", to: "/images/reuse#index", as: "reuse")
+    # Renders a carousel-slide template, not an upload. The owning
+    # record has no id yet. Shared by every form-images controller,
+    # dispatched by `target_type`.
+    get("/item_template", to: "/images/item_templates#new",
+                          as: "item_template")
   end
   resources :images, only: [:index, :show, :destroy] do
     member do
@@ -614,13 +613,11 @@ MushroomObserver::Application.routes.draw do
   namespace :observations do
     resources :downloads, only: [:new, :create]
     resource :search, only: [:show, :new, :create]
-
-    # uploads are not under resources because the obs doesn't have an id yet
-    get("images/uploads/new", to: "images/uploads#new",
-                              as: "new_image_upload_for")
-    post("images/uploads", to: "images/uploads#create",
-                           as: "upload_image_for")
   end
+
+  # Builds a standalone Image from a raw file upload, before the
+  # record it will attach to exists or is saved.
+  post("images/uploads", to: "images/uploads#create", as: "upload_image")
 
   resources :observations do
     resources :namings, only: [:index, :new, :create, :edit, :update, :destroy],

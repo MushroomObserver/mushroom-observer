@@ -98,7 +98,7 @@ module Views::Controllers::Observations
       ImageGallery(
         object: @observation, images: @images,
         carousel_id: "observation_images", user: @user,
-        title: :images.ti, links: carousel_links,
+        title: :images.ti,
         markers: image_markers
       )
     end
@@ -126,17 +126,6 @@ module Views::Controllers::Observations
     # page's photo, so it gets no marker.
     def own_image_ids
       @own_image_ids ||= @observation.images.map(&:id)
-    end
-
-    def carousel_links
-      return "" unless permission?(@observation)
-
-      capture do
-        Link(type: :get,
-             tab: ::Tab::Observation::ReuseImages.new(
-               observation: @observation
-             ))
-      end
     end
 
     def render_namings

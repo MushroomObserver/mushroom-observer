@@ -1493,7 +1493,6 @@ class ObservationsControllerCreateTest < FunctionalTestCase
 
     setup_image_dirs
     fixture = "#{MO.root}/test/images/geotagged.jpg"
-    fixture = Rack::Test::UploadedFile.new(fixture, "image/jpeg")
 
     old_img1 = images(:turned_over_image)
     old_img2 = images(:in_situ_image)
@@ -1519,28 +1518,13 @@ class ObservationsControllerCreateTest < FunctionalTestCase
           specimen: "0",
           thumb_image_id: "0",
           gps_hidden: "1",
-          image: {
-            "0" => {
-              image: fixture,
-              copyright_holder: "me",
-              when: Time.zone.now
-            }
-          },
           good_image_ids: "#{old_img1.id} #{old_img2.id}"
         }
       }
     )
 
     obs = Observation.last
-    assert_equal(3, obs.images.length)
-    new_img = (obs.images - [old_img1, old_img2]).first
-    # Unlike the update action, #create calls strip_images! (the
-    # already-correct, verified #strip_gps! path) AFTER attach_good_images,
-    # so it covers the brand-new image too -- and since its file genuinely
-    # exists on disk (copied into place above), the strip genuinely
-    # succeeds here. This is independent of Image::Processor#process,
-    # which stays disabled in test either way.
-    assert_true(new_img.gps_stripped)
+    assert_equal(2, obs.images.length)
 
     # Make sure it stripped the image which had already been created.
     assert_true(old_img1.reload.gps_stripped)
@@ -1606,21 +1590,19 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     time0 = Time.utc(2000)
     time1 = Time.utc(2001)
     time2 = Time.utc(2002)
-    time3 = Time.utc(2003)
     week_ago = 1.week.ago
 
     setup_image_dirs
     file = Rails.root.join("test/images/Coprinus_comatus.jpg")
     file1 = Rack::Test::UploadedFile.new(file, "image/jpeg")
     file2 = Rack::Test::UploadedFile.new(file, "image/jpeg")
-    file3 = Rack::Test::UploadedFile.new(file, "image/jpeg")
 
     new_image1 = Image.create(
       copyright_holder: "holder_1",
       when: time1,
       notes: "notes_1",
       user_id: users(:rolf).id,
-      image: file1,
+      file: file1,
       content_type: "image/jpeg",
       created_at: week_ago
     )
@@ -1630,7 +1612,7 @@ class ObservationsControllerCreateTest < FunctionalTestCase
       when: time2,
       notes: "notes_2",
       user_id: users(:rolf).id,
-      image: file2,
+      file: file2,
       content_type: "image/jpeg",
       created_at: week_ago
     )
@@ -1644,16 +1626,8 @@ class ObservationsControllerCreateTest < FunctionalTestCase
           observation: {
             place_name: "Zzyzx, Japan",
             when: time0,
-            thumb_image_id: 0, # (make new image the thumbnail)
+            thumb_image_id: new_image2.id.to_s,
             notes: { Observation.other_notes_key => "blah" },
-            image: {
-              "0" => {
-                image: file3,
-                copyright_holder: "holder_3",
-                when: time3,
-                notes: "notes_3"
-              }
-            },
             good_image: {
               new_image1.id.to_s => {},
               new_image2.id.to_s => {
@@ -1677,89 +1651,16 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     new_image2.reload
     imgs = obs.images.sort_by(&:id)
     img_ids = imgs.map(&:id)
-    assert_equal([new_image1.id, new_image2.id, new_image2.id + 1], img_ids)
-    assert_equal(new_image2.id + 1, obs.thumb_image_id)
+    assert_equal([new_image1.id, new_image2.id], img_ids)
+    assert_equal(new_image2.id, obs.thumb_image_id)
     assert_equal("holder_1", imgs[0].copyright_holder)
     assert_equal("holder_2", imgs[1].copyright_holder)
-    assert_equal("holder_3", imgs[2].copyright_holder)
     assert_equal(time1, imgs[0].when)
     assert_equal(time2, imgs[1].when)
-    assert_equal(time3, imgs[2].when)
     assert_equal("notes_1",     imgs[0].notes)
     assert_equal("notes_2_new", imgs[1].notes)
-    assert_equal("notes_3",     imgs[2].notes)
     # assert(imgs[0].updated_at < 1.day.ago) # notes not changed
     # assert(imgs[1].updated_at > 1.day.ago) # notes changed
-  end
-
-  def test_image_upload_when_create_fails
-    login("rolf")
-
-    setup_image_dirs
-    file = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    file = Rack::Test::UploadedFile.new(file, "image/jpeg")
-    File.stub(:rename, false) do
-      post(
-        :create,
-        params: {
-          observation: {
-            place_name: "", # will cause failure
-            when: Time.zone.now,
-            image: { "0": { image: file,
-                            copyright_holder: "zuul",
-                            when: Time.zone.now } }
-          }
-        }
-      )
-      assert_unprocessable
-    end
-    # Make sure image was created, but that it is unattached, and that it has
-    # been kept in the @good_images array for attachment later.
-    img = Image.find_by(copyright_holder: "zuul")
-    assert(img)
-    assert_equal([], img.observations)
-    assert_equal([img.id],
-                 @controller.instance_variable_get(:@good_images).map(&:id))
-  end
-
-  def test_image_upload_when_process_image_fails
-    setup_image_dirs
-    file = Rails.root.join("test/images/Coprinus_comatus.jpg")
-    file = Rack::Test::UploadedFile.new(file, "image/jpeg")
-    image = Image.create(user: users(:rolf),
-                         copyright_holder: "zuul",
-                         when: Time.current,
-                         notes: "stubbed in test")
-    params = {
-      observation: {
-        place_name: "USA",
-        when: Time.current,
-        image: {
-          "0" => {
-            image: file,
-            copyright_holder: "zuul",
-            when: Time.current
-          }
-        }
-      }
-    }
-    login("rolf")
-
-    # Simulate process_image failure.
-    Image.stub(:new, image) do
-      image.stub(:process_image, false) do
-        post(:create, params: params)
-      end
-    end
-
-    img = Image.find_by(copyright_holder: "zuul")
-
-    assert(img, "Failed to create image")
-    assert_equal([], img.observations, "Image should be unattached")
-    assert_includes(@controller.instance_variable_get(:@bad_images), img,
-                    "Failed to include image in @bad_images")
-    assert_empty(@controller.instance_variable_get(:@good_images),
-                 "Incorrectly included image in @good_images")
   end
 
   # --------------------------------------------------------------------
@@ -1990,6 +1891,29 @@ class ObservationsControllerCreateTest < FunctionalTestCase
     # other state. Just confirm the image didn't actually persist
     # its forced change.
     assert_not_equal("Forced change", img.reload.notes)
+  end
+
+  # An id in both good_image_ids and reused_image_ids (staged via the
+  # Reuse modal) logs as reused; an id only in good_image_ids (a
+  # fresh upload) logs as created.
+  def test_create_observation_logs_reused_image_separately_from_created
+    login("rolf")
+    reused_image = images(:in_situ_image)
+    created_image = images(:turned_over_image)
+
+    params = create_params_with_name.merge(
+      observation: create_params_with_name[:observation].merge(
+        good_image_ids: "#{reused_image.id} #{created_image.id}",
+        reused_image_ids: reused_image.id.to_s
+      )
+    )
+    post(:create, params: params)
+
+    obs = Observation.find_by(where: "Somewhere, Massachusetts, USA")
+    assert_not_nil(obs, "Cannot find Observation")
+    notes = obs.rss_log.notes
+    assert_match(/log_image_reused/, notes)
+    assert_match(/log_image_created/, notes)
   end
 
   # `validate_field_slip` rejects both of these before the save, so the
@@ -2386,19 +2310,19 @@ class ObservationsControllerCreateTest < FunctionalTestCase
   end
 
   # The upload row says what the form already does (whole-form drop
-  # target, document-level paste) and names the picker honestly --
-  # "Select Photos" opens the photo library on mobile, the file
-  # browser on desktop. The hint is CSS-hidden on touch devices.
+  # target, document-level paste). The hint is CSS-hidden on touch
+  # devices.
   def test_new_upload_row_offers_drop_hint_and_photo_buttons
     login("rolf")
     get(:new)
 
     assert_select("span.drop-paste-hint", text: :drop_or_paste_images.l)
-    assert_select("span.file-field", text: /#{:select_photos.l}/)
+    assert_select("span.file-field", text: /#{:image_attachment_upload.l}/)
     assert_select("span.file-field", text: /#{:take_photo.l}/)
-    # The button text isn't a <label> for the inputs, so each needs
-    # its own accessible name.
-    assert_select("input[type='file'][aria-label=?]", :select_photos.l)
+    # The button text isn't a <label> for the inputs, so each input
+    # needs an accessible name.
+    assert_select("input[type='file'][aria-label=?]",
+                  :image_attachment_upload.l)
     assert_select("input[type='file'][aria-label=?]", :take_photo.l)
   end
 

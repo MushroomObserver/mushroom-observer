@@ -30,7 +30,8 @@
 #
 # `#title_bar` and `#content` share the same `content_for(:container_class)`
 # width cap (`container-text`, `container-wide`, ...), applied once by
-# `Views::Layouts::Application#render_header_and_main` around both --
+# `Views::Layouts::Application#render_header_main_and_footer` around
+# both --
 # this component doesn't apply it itself, so a narrow-width page's
 # title lines up with its body instead of spanning the full column.
 module Views::Layouts
@@ -86,7 +87,7 @@ module Views::Layouts
                              "title_bar_left_col")) do
         div(class: SHOW_TITLE_CLASSES) do
           render_id_badge
-          h1(class: "h3 page-title mt-1 mb-2", id: "title") do
+          h1(class: "page-title", id: "title") do
             trusted_html(content_for(:title))
           end
           render_title_bar_cta

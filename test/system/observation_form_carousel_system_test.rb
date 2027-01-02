@@ -87,6 +87,37 @@ class ObservationFormCarouselSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # New images append after existing ones, and the newly appended one
+  # becomes the active slide, rather than jumping to the front and
+  # silently reordering images already in the carousel.
+  def test_second_uploaded_image_appends_and_becomes_active
+    setup_image_dirs
+    login!(rolf)
+
+    visit(new_observation_path)
+
+    click_attach_file("Coprinus_comatus.jpg")
+    assert_selector(".carousel-item[data-image-status='upload']", count: 1,
+                                                                  wait: 10)
+    first_item_id = find(".carousel-item[data-image-status='upload']",
+                         visible: :all)[:id]
+    assert_selector("##{first_item_id}.active", visible: :all)
+
+    click_attach_file("geotagged.jpg")
+    assert_selector(".carousel-item[data-image-status='upload']",
+                    count: 2, wait: 10, visible: :all)
+
+    item_ids = all(".carousel-item[data-image-status='upload']",
+                   visible: :all).pluck(:id)
+    assert_equal(
+      first_item_id, item_ids.first,
+      "Second upload should land after the first, not jump to the front"
+    )
+
+    assert_no_selector("##{first_item_id}.active", visible: :all)
+    assert_selector("##{item_ids.last}.active", visible: :all)
+  end
+
   # Regression test for a bug where `showOrHideCarouselControls()`
   # used `querySelector` (singular) against `.carousel-control` --
   # there are two such elements (left/right arrows), so only the
@@ -113,8 +144,7 @@ class ObservationFormCarouselSystemTest < ApplicationSystemTestCase
     assert_selector("#{carousel} .carousel-control", visible: :visible,
                                                      count: 2)
 
-    image_wrapper = first(".carousel-item[data-image-status='upload']",
-                          visible: :all)
+    image_wrapper = find(".carousel-item.active[data-image-status='upload']")
     within(image_wrapper) { find(".remove_image_button").click }
     assert_selector(".carousel-item[data-image-status='upload']",
                     visible: :all, count: 1, wait: 5)

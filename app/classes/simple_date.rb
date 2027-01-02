@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A day/month/year triple matching form-exif_controller.js's
+# A day/month/year triple matching form-images/exif_controller.js's
 # `SimpleDate` object -- the shape the JS expects wherever a date is
 # passed through a `data-exif-date`-style attribute for `JSON.parse`.
 # Keeping this as a distinct type (instead of a formatted display

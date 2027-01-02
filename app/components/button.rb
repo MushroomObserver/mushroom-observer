@@ -29,7 +29,7 @@
 #
 # @example Rich content via block (name: optional)
 #   Button(
-#     data: { action: "form-exif#transfer:prevent" }
+#     data: { action: "form-images--exif#transfer:prevent" }
 #   ) do
 #     span(class: "when-enabled") { :enabled.l }
 #     span(class: "when-disabled") { :disabled.l }
@@ -134,18 +134,24 @@ class Components::Button < Components::Base
   prop :show_label, _Union(:hidden, :responsive, :always), default: :hidden
   prop :tag, _Union(*ALLOWED_TAGS), default: :button
   prop :type, _Union(String, Symbol), default: :button
+  # By default a block replaces button_content (name:/icon:) rather
+  # than joining it -- see FileField's upload button for the one
+  # caller that needs both, e.g. a visible label plus a hidden
+  # <input type="file">.
+  prop :append_block, _Boolean, default: false
   prop :attributes, _Hash(Symbol, _Any?), :**
 
   def initialize(name: nil, variant: nil, size: nil, icon: nil, **html_attrs)
     tag = html_attrs.delete(:tag) || :button
     type = html_attrs.delete(:type) || :button
+    append_block = html_attrs.delete(:append_block) || false
     icon_opts = extract_icon_opts(html_attrs)
     onclick = html_attrs.delete(:onclick)
     # Phlex blocks `onclick` by name; wrap in SafeValue to opt in.
     html_attrs[:onclick] = Phlex::SGML::SafeValue.new(onclick) if onclick
     validate_no_btn_classes!(html_attrs[:class])
     super(name: name, variant: variant, size: size, icon: icon, tag: tag,
-          type: type, **icon_opts, **html_attrs)
+          type: type, append_block: append_block, **icon_opts, **html_attrs)
   end
 
   def view_template(&block)
@@ -154,7 +160,16 @@ class Components::Button < Components::Base
 
     attrs = { class: merged_class, **extra_attrs }
     attrs[:type] = @type if @tag == :button
-    send(@tag, **attrs) { block ? yield : button_content }
+    send(@tag, **attrs) do
+      if @append_block
+        button_content
+        yield if block
+      elsif block
+        yield
+      else
+        button_content
+      end
+    end
   end
 
   private

@@ -511,8 +511,23 @@ class ImageTest < UnitTestCase
     assert_equal("/custom/dir", img.image_dir)
   end
 
-  def test_image_setter_rejects_unknown_type
-    assert_raises(RuntimeError) { Image.new.image = 42 }
+  def test_file_setter_rejects_unknown_type
+    assert_raises(RuntimeError) { Image.new.file = 42 }
+  end
+
+  def test_validate_image_type_rejects_non_image_upload
+    tempfile = Tempfile.new(["not_an_image", ".txt"])
+    tempfile.write("plain text, not an image")
+    tempfile.rewind
+
+    image = Image.new(user: rolf)
+    image.file = tempfile
+    image.valid?
+
+    assert_not(image.errors[:image].empty?)
+  ensure
+    tempfile&.close
+    tempfile&.unlink
   end
 
   def test_init_image_from_local_file_blank_path

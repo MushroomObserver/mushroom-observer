@@ -17,6 +17,10 @@ class Components::ApplicationForm < Superform::Rails::Form
     # Make slot accessors public (Phlex::Slotable makes them private by default)
     public :between_slot, :label_end_slot, :append_slot, :help_slot
 
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS
+    end
+
     def initialize(field, wrapper_options: {}, **attributes)
       super(field, **attributes)
       @wrapper_options = wrapper_options

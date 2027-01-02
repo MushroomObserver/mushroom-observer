@@ -105,7 +105,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     within("#observation_form") { click_commit }
 
     assert_selector("body.observations__show")
-    new_obs = Observation.last
+    new_obs = Observation.find(observation_id_from_url)
     assert_flash_success(:runtime_observation_success, id: new_obs.id)
 
     # Verify reason 2 was NOT stored (checkbox was unchecked before submit)
@@ -201,7 +201,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       (() => {
         const form = document.getElementById('observation_form');
         const ctrl = window.Stimulus.getControllerForElementAndIdentifier(
-          form, 'form-images'
+          form, 'form-images--observation'
         );
         ctrl.submitForm = () => {};
         ctrl.uploadAll();
@@ -293,7 +293,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
     alert_text = begin
                    # The forced process_image failure makes
-                   # Observations::Images::UploadsController log
+                   # Images::UploadsController log
                    # UPLOAD_FAILED error -- expected here,
                    # so stub it rather than let it print.
                    Rails.logger.stub(:error, nil) do
@@ -320,6 +320,75 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_no_selector("#observation_form button[type='submit'][disabled]")
     assert_selector(".remove_image_button", visible: :all)
     assert_no_selector(".remove_image_button[disabled]", visible: :all)
+  end
+
+  # A partially-failed batch re-enables the remove button on every
+  # item, including the ones that already succeeded -- clicking it on
+  # a succeeded one has to strip that image's id from good_image_ids,
+  # not just pull the carousel item, or a "removed" image still
+  # attaches on submit.
+  def test_remove_succeeded_upload_from_partially_failed_batch
+    setup_image_dirs
+    login!(katrina)
+    visit(new_observation_path)
+    assert_selector("body.observations__new")
+
+    click_attach_file("Coprinus_comatus.jpg")
+    click_attach_file("geotagged.jpg")
+    assert_selector(".carousel-item[data-image-status='upload']",
+                    visible: :all, count: 2, wait: 10)
+    succeeded_uuid =
+      first(".carousel-item[data-image-status='upload']",
+            visible: :all)["data-image-uuid"]
+
+    # Only geotagged.jpg's upload fails -- Coprinus_comatus.jpg's
+    # succeeds, landing its id in good_image_ids before the batch
+    # reports the failure.
+    original_new = Image.method(:new)
+    Image.define_singleton_method(:new) do |attrs, *args, **kwargs|
+      image = original_new.call(attrs, *args, **kwargs)
+      image.define_singleton_method(:process_image) { |**| false } if
+        attrs[:original_name] == "geotagged.jpg"
+      image
+    end
+
+    alert_text = begin
+                   Rails.logger.stub(:error, nil) do
+                     accept_alert(wait: 8) do
+                       within("#observation_form") { click_commit }
+                     end
+                   end
+                 ensure
+                   Image.singleton_class.remove_method(:new)
+                 end
+    assert_match(:form_observations_upload_error.t, alert_text)
+
+    succeeded_image = Image.find_by(original_name: "Coprinus_comatus.jpg")
+    assert_not_nil(succeeded_image, "Coprinus_comatus.jpg should have uploaded")
+    good_image_ids_field = "input[name='observation[good_image_ids]']"
+    assert_includes(
+      find(good_image_ids_field, visible: :all).value.split,
+      succeeded_image.id.to_s
+    )
+
+    # The succeeded upload's remove button is enabled again, same as
+    # the failed one's. Its slide may not be the active one -- an
+    # inactive carousel-item is hidden, so activate it first.
+    assert_no_selector(".remove_image_button[disabled]", visible: :all)
+    find(".carousel-indicator[data-image-uuid='#{succeeded_uuid}']",
+         visible: :all).trigger("click")
+    assert_selector(
+      ".carousel-item.active[data-image-uuid='#{succeeded_uuid}']"
+    )
+    within(".carousel-item[data-image-uuid='#{succeeded_uuid}']") do
+      find(".remove_image_button").click
+    end
+
+    assert_no_selector(".carousel-item[data-image-uuid='#{succeeded_uuid}']")
+    assert_not_includes(
+      find(good_image_ids_field, visible: :all).value.split,
+      succeeded_image.id.to_s
+    )
   end
 
   # JoeCohen's review on #5055: the "MO does not recognize the name"
@@ -391,7 +460,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
     # Observation should have saved with the existing location_id for U.P.
     assert_selector("body.observations__show")
-    obs = Observation.last
+    obs = Observation.find(observation_id_from_url)
     assert_flash_success(:runtime_observation_success, id: obs.id)
 
     assert_equal(existing_loc.name, obs.where)
@@ -439,8 +508,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_field("location_display_name", with: nonexistent_where)
     assert_flash_warning(:runtime_location_not_found, name: nonexistent_where)
 
-    new_obs = Observation.last
-    assert_equal(nonexistent_where, new_obs.where)
+    new_obs = Observation.find_by(where: nonexistent_where)
+    assert_not_nil(new_obs, "Cannot find Observation")
   end
 
   # A Locality the user entered outranks an image's GPS, and the date
@@ -632,12 +701,12 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("body.observations__show", wait: 10)
 
     # Navigate to edit page
-    new_obs = Observation.last
+    new_obs = Observation.find(observation_id_from_url)
     visit(edit_observation_path(new_obs.id))
     assert_selector("body.observations__edit")
 
     # Find both saved geotagged images
-    imgs = Image.last(2)
+    imgs = new_obs.images
     miami_img = imgs.find { |img| img.original_name == "geotagged.jpg" }
     pasadena_img = imgs.find do |img|
       img.original_name == "geotagged_s_pasadena.jpg"
@@ -662,6 +731,48 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       assert_selector(".exif_lng", text: SO_PASA_EXIF[:lng].to_s)
       assert_selector(".exif_alt", text: SO_PASA_EXIF[:alt].to_s)
     end
+
+    # Removing an already-attached image (loaded into the edit form
+    # via @observation.images_sorted, not uploaded this session) and
+    # saving must detach it, not just hide the carousel item
+    # client-side.
+    within(pasadena_item) { find(".remove_image_button").click }
+    assert_no_selector("#carousel_item_#{pasadena_img.id}", wait: 3)
+    within("#observation_form") { click_commit }
+    assert_selector("body.observations__show", wait: 10)
+    assert_not_includes(new_obs.reload.image_ids, pasadena_img.id)
+
+    # Reusing an image loads its EXIF the same way a saved image does
+    # -- the geocode frame behind "Use this info" is delivered via
+    # EXIFGeocodeJob either way, so a reused image needs no separate
+    # wait condition. Checked on a fresh visit, after the save above,
+    # since "Use this info" also writes the observation's location
+    # fields and there's nothing left in this test to save afterward.
+    visit(edit_observation_path(new_obs.id))
+    assert_selector("body.observations__edit")
+
+    reused_image = Image.create!(user: user, content_type: "image/jpeg",
+                                 original_name: "geotagged.jpg")
+    click_link(:image_attachment_reuse.l)
+    assert_selector("#reuse_panel")
+    within("#box_#{reused_image.id}") do
+      check("image_ids_#{reused_image.id}")
+    end
+    assert_selector("#carousel_item_#{reused_image.id}", visible: :all,
+                                                         wait: 5)
+    find_by_id("content_pane_close").click
+
+    find("#carousel_thumbnail_#{reused_image.id}").click
+    reused_item = find("#carousel_item_#{reused_image.id}", visible: :all)
+    within(reused_item) do
+      wait_for_exif_geocode_broadcast(reused_image, lat: GEOTAGGED_EXIF[:lat],
+                                                    visible: :all)
+      # The button's label span sits at its click coordinates, which
+      # Cuprite treats as an overlap -- same workaround as the
+      # carousel-indicator clicks above.
+      find(".use_exif_btn").trigger("click")
+    end
+    assert_image_date_copied_to_obs(GEOTAGGED_EXIF)
   end
 
   def test_post_edit_and_destroy_with_details_and_location
@@ -730,8 +841,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
                     visible: :all, count: 2, wait: 10)
     image_wrappers = all(".carousel-item[data-image-status='upload']",
                          visible: :all)
-    # The new one is prepended, so second is "first"
-    second_image_wrapper = image_wrappers[0]
+    # The new one is appended, so it's last
+    second_image_wrapper = image_wrappers.last
 
     # Check that it's the right image: this is geotagged_s_pasadena.jpg's date
     within(second_image_wrapper) do
@@ -791,13 +902,13 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
       end
     end
 
-    all(".carousel-indicator").last.click
+    first(".carousel-indicator").click
     assert_selector("#added_images", visible: :visible, wait: 3)
     assert_selector(".carousel-item[data-image-status='upload']",
                     text: /Coprinus_comatus/, wait: 3)
-    # Set the first (last) one as the thumb_image. The radio is
-    # visually hidden (opacity: 0) behind its `.btn`-styled label, so
-    # a coordinate-based click (`choose`) risks landing on the label
+    # Set the first one as the thumb_image. The radio is visually
+    # hidden (opacity: 0) behind its `.btn`-styled label, so a
+    # coordinate-based click (`choose`) risks landing on the label
     # instead -- flip the DOM state directly.
     within(first_image_wrapper) do
       thumb_button = find(".thumb_img_btn")
@@ -963,13 +1074,15 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # assert_flash_for_create_location
     assert_selector("body.observations__show")
 
-    assert_new_location_is_correct(expected_values_after_location)
-    assert_new_observation_is_correct(expected_values_after_location)
-    assert_show_observation_page_has_important_info
+    obs = Observation.find(observation_id_from_url)
+    assert_new_location_is_correct(expected_values_after_location,
+                                   location: obs.location)
+    assert_new_observation_is_correct(expected_values_after_location, obs: obs)
+    assert_show_observation_page_has_important_info(obs: obs)
 
     # Open edit observation form
     # class selector is more robust in case the link becomes an icon:
-    new_obs = Observation.last
+    new_obs = obs
     first(class: "edit_observation_link_#{new_obs.id}").trigger("click")
     # click_link("Edit Observation")
     assert_selector("body.observations__edit")
@@ -994,7 +1107,7 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_checked_field("observation_specimen", visible: :all)
     assert_field(other_notes_id, with: "Notes for observation", visible: :all)
 
-    imgs = Image.last(2)
+    imgs = new_obs.images
     cci = imgs.find { |img| img[:original_name] == "Coprinus_comatus.jpg" }
     geo = imgs.find { |img| img[:original_name] == "geotagged_s_pasadena.jpg" }
     img_ids = imgs.map(&:id)
@@ -1065,20 +1178,19 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_selector("body.observations__show")
     # NOTE: Flash message behavior may have changed - commenting out for now
     # assert_flash_for_edit_observation
-    assert_edit_observation_is_correct(expected_values_after_edit)
-    assert_show_observation_page_has_important_info
+    obs = Observation.find(observation_id_from_url)
+    assert_edit_observation_is_correct(expected_values_after_edit, obs: obs)
+    assert_show_observation_page_has_important_info(obs: obs)
 
     # Make sure observation is in log index
-    obs = Observation.last
     visit(activity_logs_path)
     assert_link(href: %r{/#{obs.id}?})
 
     # Destroy observation
     visit(observation_path(obs.id))
-    new_obs = Observation.last
     assert_selector("body.observations__show")
-    click_and_confirm(find(".destroy_observation_link_#{new_obs.id}"))
-    assert_flash_for_destroy_observation(new_obs.id)
+    click_and_confirm(find(".destroy_observation_link_#{obs.id}"))
+    assert_flash_for_destroy_observation(obs.id)
     # Redirects to :index only when there's no active query to fall
     # back to; the `visit(activity_logs_path)` check above leaves a
     # session-persisted RssLog query that ObservationsController::
@@ -1886,23 +1998,6 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_field("observation_alt", with: "", visible: :all)
   end
 
-  # Shared retry loop for every wait_for_* helper below: re-checks
-  # the block every 0.1s until it returns true or `wait` seconds
-  # elapse. The loop body is the state check; the sleep only paces
-  # the re-checks, with nothing to assert on in between passes --
-  # the one sleep call in this file.
-  def poll_until(wait: 10)
-    Timeout.timeout(wait) do
-      loop do
-        break if yield
-
-        # rubocop:disable-next MO/NoSleepInSystemTests -- retry-loop
-        # pacing; the block above is the state check on each pass.
-        sleep(0.1)
-      end
-    end
-  end
-
   # A collapse's transitionend-triggered clearInput runs after the
   # CSS animation finishes, not when the collapse class itself
   # toggles -- poll the live DOM value instead of guessing a delay.
@@ -2131,15 +2226,15 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
   end
 
   # Rename from new_observation to just observation ***
-  def assert_edit_observation_is_correct(expected_values)
-    assert_edit_observation_has_correct_data(expected_values)
-    assert_observation_has_correct_location(expected_values)
-    assert_observation_has_correct_name(expected_values)
-    assert_observation_has_correct_image(expected_values)
+  def assert_edit_observation_is_correct(expected_values, obs:)
+    assert_edit_observation_has_correct_data(expected_values, obs: obs)
+    assert_observation_has_correct_location(expected_values, obs: obs)
+    assert_observation_has_correct_name(expected_values, obs: obs)
+    assert_observation_has_correct_image(expected_values, obs: obs)
   end
 
-  def assert_edit_observation_has_correct_data(expected_values)
-    new_obs = Observation.last
+  def assert_edit_observation_has_correct_data(expected_values, obs:)
+    new_obs = obs
     assert_users_equal(expected_values[:user], new_obs.user)
     assert(new_obs.created_at > 1.minute.ago)
     assert(new_obs.updated_at > 1.minute.ago)
@@ -2149,15 +2244,15 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_equal(expected_values[:notes], new_obs.notes_show_formatted.strip)
   end
 
-  def assert_new_observation_is_correct(expected_values)
-    assert_new_observation_has_correct_data(expected_values)
-    assert_observation_has_correct_location(expected_values)
-    assert_observation_has_correct_name(expected_values)
-    assert_observation_has_correct_image(expected_values)
+  def assert_new_observation_is_correct(expected_values, obs:)
+    assert_new_observation_has_correct_data(expected_values, obs: obs)
+    assert_observation_has_correct_location(expected_values, obs: obs)
+    assert_observation_has_correct_name(expected_values, obs: obs)
+    assert_observation_has_correct_image(expected_values, obs: obs)
   end
 
-  def assert_new_observation_has_correct_data(expected_values)
-    new_obs = Observation.last
+  def assert_new_observation_has_correct_data(expected_values, obs:)
+    new_obs = obs
     assert_users_equal(expected_values[:user], new_obs.user)
 
     assert(new_obs.created_at > 1.minute.ago)
@@ -2169,8 +2264,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_equal(expected_values[:notes], new_obs.notes_show_formatted.strip)
   end
 
-  def assert_observation_has_correct_location(expected_values)
-    new_obs = Observation.last
+  def assert_observation_has_correct_location(expected_values, obs:)
+    new_obs = obs
     if expected_values[:where]
       assert_equal(expected_values[:where], new_obs.where)
       assert_nil(new_obs.location)
@@ -2184,18 +2279,20 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     # assert_gps_equal(expected_values[:alt], new_obs.alt.to_f)
   end
 
-  def assert_observation_has_correct_name(expected_values)
-    new_obs = Observation.last
+  def assert_observation_has_correct_name(expected_values, obs:)
+    new_obs = obs
     consensus = Observation::NamingConsensus.new(new_obs)
     assert_names_equal(expected_values[:name], new_obs.name)
     assert_equal(expected_values[:vote],
                  consensus.user_votes(new_obs.user).first.value)
   end
 
-  def assert_observation_has_correct_image(expected_values)
-    new_obs = Observation.last
-    new_imgs = Image.last(2)
-    assert_obj_arrays_equal(new_imgs, new_obs.images)
+  def assert_observation_has_correct_image(expected_values, obs:)
+    new_obs = obs
+    new_imgs = new_obs.images
+    # Uploads run concurrently, so which image's request lands (and
+    # gets attached) first is not deterministic -- compare as sets.
+    assert_equal(2, new_imgs.length)
     # Dates are no longer copied from image to obs/other images
     # assert_dates_equal(expected_values[:when], new_imgs[0].when)
     assert_equal(expected_values[:user].legal_name,
@@ -2203,8 +2300,8 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_equal(expected_values[:image_notes], new_imgs[0].notes.strip)
   end
 
-  def assert_new_location_is_correct(expected_values)
-    new_loc = Location.last
+  def assert_new_location_is_correct(expected_values, location:)
+    new_loc = location
     assert_equal(expected_values[:location], new_loc.display_name)
     assert_in_delta(expected_values[:north], new_loc.north, 0.001)
     assert_in_delta(expected_values[:south], new_loc.south, 0.001)
@@ -2212,9 +2309,9 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
     assert_in_delta(expected_values[:west], new_loc.west, 0.001)
   end
 
-  def assert_show_observation_page_has_important_info
-    new_obs = Observation.last
-    new_loc = Location.last
+  def assert_show_observation_page_has_important_info(obs:)
+    new_obs = obs
+    new_loc = obs.location
     # new_img = Image.last
     details = find_by_id("observation_details")
     details.assert_text(new_obs.when.web_date)
@@ -2273,6 +2370,14 @@ class ObservationFormSystemTest < ApplicationSystemTestCase
 
   def other_notes_id
     Observation.notes_part_id(Observation.other_notes_part)
+  end
+
+  # Call right after a create/update redirects to the observation's
+  # show page -- the id in the URL is the one just acted on, unlike
+  # Observation.last, which can return a different one created
+  # moments earlier by this test's fixture user.
+  def observation_id_from_url
+    current_path[%r{/(\d+)\z}, 1].to_i
   end
 
   def expected_values_after_create

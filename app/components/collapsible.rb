@@ -26,7 +26,7 @@
 #   Collapsible(
 #     id: "obs_geo",
 #     expanded: @observation.lat.present?,
-#     data: { form_exif_target: "collapseFields" }
+#     data: { "form-images--exif-target" => "collapseFields" }
 #   ) do
 #     render_fields
 #   end

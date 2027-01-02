@@ -48,6 +48,10 @@ class Components::Image::Base < Components::Base
   # Link configuration
   prop :image_link, _Nilable(_Union(String, Hash)), default: nil
   prop :link_method, Verb, default: :get
+  # Set false to render a plain, non-clickable thumbnail, skipping
+  # even the default `image_path` fallback. The lightbox/zoom overlay
+  # is unaffected (see `render_image_overlays`) -- a separate trigger.
+  prop :link, _Boolean, default: true
   prop :link_new_tab, _Boolean, default: false
 
   # Image fitting and data
@@ -101,7 +105,7 @@ class Components::Image::Base < Components::Base
       html_id: "#{@id_prefix}_#{img_id}_#{@size}",
       proportion: sizing[:proportion],
       width: sizing[:width],
-      image_link: normalize_link(@image_link) || image_path(img_id),
+      image_link: @link && (normalize_link(@image_link) || image_path(img_id)),
       lightbox_data: build_lightbox_data(img_instance, img_id, img_urls)
     }
   end

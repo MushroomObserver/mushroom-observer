@@ -65,15 +65,50 @@ module Projects
     end
 
     # Exercises the user_defaults branch of compute_image_ivars
-    # for a project that has no banner image set.
+    # for a project that has no banner image set. A reuse pick staged
+    # on top of that has nothing to reset back to, so Reset stays
+    # hidden even though a pick is staged.
     def test_show_renders_for_imageless_project
       project = projects(:empty_project)
       assert_nil(project.image, "Test needs a project with no image")
+      other_image = images(:disconnected_coprinus_comatus_image)
       login(project.user.login)
-      get(:show, params: { project_id: project.id })
+      get(:show, params: { project_id: project.id,
+                           image_id: other_image.id.to_s })
 
       assert_response(:success)
       assert_select("form[action=?]", project_path(project.id))
+      assert_select("a", text: :image_reset_pick.l, count: 0)
+    end
+
+    # A project that already has a banner image offers Reset once a
+    # reuse pick is staged over it, so the pick can be dropped without
+    # saving.
+    def test_show_offers_reset_when_image_and_pick_staged
+      assert_not_nil(@project.image, "Test needs a project with an image")
+      other_image = images(:disconnected_coprinus_comatus_image)
+      login(@admin.login)
+      get(:show, params: { project_id: @project.id,
+                           image_id: other_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("a[href=?]", project_admin_path(project_id: @project.id),
+                    { text: :image_reset_pick.l },
+                    "Reset link should be offered")
+    end
+
+    # A stale/tampered image_id that doesn't resolve to any Image
+    # must leave the project's current banner alone, not clear it.
+    def test_show_stale_image_id_does_not_clear_current_image
+      assert_not_nil(@project.image, "Test needs a project with an image")
+      login(@admin.login)
+      get(:show, params: { project_id: @project.id,
+                           image_id: "999999999" })
+
+      assert_response(:success)
+      assert_select("input[name='project[image_id]'][value=?]",
+                    @project.image_id.to_s)
+      assert_select("a", text: :image_reset_pick.l, count: 0)
     end
 
     def test_show_requires_login

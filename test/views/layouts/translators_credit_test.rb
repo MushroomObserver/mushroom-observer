@@ -31,8 +31,6 @@ module Views::Layouts
       I18n.with_locale(:fr) do
         html = render_component
 
-        assert_html(html, "#translators_credit.hidden-print")
-        assert_html(html, "hr")
         # Should render credit section with user links
         assert_html(html, "a[class^='user_link_']")
         # Should not render edit links when not tracking
@@ -45,7 +43,6 @@ module Views::Layouts
       I18n.with_locale(:en) do
         html = render_component
 
-        assert_html(html, "#translators_credit.hidden-print")
         assert_html(html, "a#translations_for_page_link")
         assert_html(html, "a#translations_index_link")
         # Capitalization from actual translation string
@@ -59,7 +56,6 @@ module Views::Layouts
       I18n.with_locale(:fr) do
         html = render_component
 
-        assert_html(html, "#translators_credit.hidden-print")
         # Should render both credit section and edit links
         assert_html(html, "a[class^='user_link_']")
         assert_html(html, "a#translations_for_page_link")

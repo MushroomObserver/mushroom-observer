@@ -570,6 +570,27 @@
   }
 }
 
+// Marks a checkbox's label as the stretched click target for
+// checkbox-zone_controller.js -- same stretch effect as
+// .stretched-link, plus a Bootstrap-version-independent class the
+// controller's click guard checks for (BS3 nests the checkbox inside
+// the label; BS4 makes them siblings joined by for=).
+.stretched-checkbox {
+  @extend .stretched-link;
+}
+
+// The stretched label's ::after (z-index 1, absolutely positioned)
+// paints above a plain static-position descendant, so a click
+// landing on the checkbox's tiny rect hits the overlay instead --
+// a browser still forwards that click to the nested control, but
+// Cuprite's coordinate-based click checks the top element at that
+// point and fails when it isn't the checkbox. Lifting the checkbox
+// into its stacking context keeps it directly hit-testable.
+[data-checkbox-zone-target="checkbox"] {
+  position: relative;
+  z-index: 2;
+}
+
 .list-group-flush {
   border-radius: 0;
 

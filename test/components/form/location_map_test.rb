@@ -41,7 +41,7 @@ class FormLocationMapTest < ComponentTestCase
                 "[aria-expanded='false'][aria-controls='my_custom_map']",
                 attribute: { "data-map-target" => "toggleMapBtn" })
     assert_html(html, "button[data-action=" \
-                      "'map#toggleMap form-exif#showFields']")
+                      "'map#toggleMap form-images--exif#showFields']")
   end
 
   def test_with_custom_map_type

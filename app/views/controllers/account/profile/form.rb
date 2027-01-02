@@ -1,16 +1,14 @@
 # frozen_string_literal: true
 
 module Views::Controllers::Account::Profile
-  # Form for the text half of the profile edit page: name, location,
-  # notes, mailing address. Rendered by the account/profile
-  # controller's `edit.rb`, in the left column.
-  #
-  # The image-related fields (upload, copyright/license) submit as
-  # part of this same form via `form: ID` on each field, even though
-  # they're rendered by a separate component (ImageFieldsForm) in the
-  # right column -- see that class for why.
+  # The profile edit page's one form: name/location/notes/mailing
+  # address in the left column, the image slot (select/preview/
+  # remove, reuse-an-existing-image) in the right. One `<form>`, one
+  # Save -- both columns submit together.
   class Form < ::Components::ApplicationForm
     ID = "account_profile_form"
+
+    prop :show_reset_link, _Boolean, default: false
 
     def initialize(model, **)
       super(model, id: ID, **)
@@ -18,6 +16,7 @@ module Views::Controllers::Account::Profile
 
     def around_template
       @attributes[:enctype] = "multipart/form-data"
+      @attributes[:data] = { controller: "image-attachment" }
       super
     end
 
@@ -27,15 +26,22 @@ module Views::Controllers::Account::Profile
 
     def view_template
       super do
-        render_name_field
-        render_place_name_field
-        render_notes_field
-        render_mailing_address_field
+        Row do
+          Column(xs: 12, sm: 6) { render_text_fields }
+          Column(xs: 12, sm: 6) { render_image_section }
+        end
         submit(:update.ti, center: true)
       end
     end
 
     private
+
+    def render_text_fields
+      render_name_field
+      render_place_name_field
+      render_notes_field
+      render_mailing_address_field
+    end
 
     def render_name_field
       text_field(:name, label: :name.ti)
@@ -57,6 +63,40 @@ module Views::Controllers::Account::Profile
     def render_mailing_address_field
       textarea_field(:mailing_address,
                      label: :profile_mailing_address, rows: 5)
+    end
+
+    def render_image_section
+      Panel() do |panel|
+        panel.with_heading { :image.ti }
+        panel.with_body(classes: "d-flex flex-column align-items-center") do
+          render_image_fields
+        end
+      end
+    end
+
+    def render_image_fields
+      render(Components::Form::ImageAttachment::Manager.new(
+               target: model, user: model, record_param: :user,
+               preview_class: "profile-image-wrap mx-auto",
+               centered: true
+             )) do |ui|
+        ui.with_reset_button { render_reset_staged_image_link } if
+          @show_reset_link
+        ui.with_file_field_append { render_file_field_append }
+      end
+    end
+
+    # Undoes a reuse pick that hasn't been saved -- drops back to this
+    # page with no image_id, so the slot shows the user's current
+    # image again instead of the picked one staying stuck until Save.
+    def render_reset_staged_image_link
+      Button(type: :get, name: :image_reset_pick.l,
+             target: edit_account_profile_path, size: :sm,
+             show_label: :always)
+    end
+
+    def render_file_field_append
+      Help(element: :span, content: "(33%)", class: "ml-2")
     end
   end
 end

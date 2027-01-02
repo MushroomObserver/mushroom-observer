@@ -19,18 +19,29 @@
 #    init_list_vars_for_reload
 #    save_observation
 #
-#    create_image_objects_and_update_bad_images
-#    try_to_save_image
-#    update_good_images
 #    attach_good_images
 #    strip_images!
+#
+#    update_good_images and detach_removed_images come from
+#    Images::GoodImagesUpdatable, shared with GlossaryTermsController
 #
 #    update_projects
 #    desired_change_ids
 #    update_species_lists
 #
 module ObservationsController::SharedFormMethods
+  include Images::GoodImagesUpdatable
+
   private
+
+  # Images::GoodImagesUpdatable's hooks onto this record/params shape.
+  def good_images_target
+    @observation
+  end
+
+  def good_images_param_key
+    :observation
+  end
 
   # A malformed request can send a scalar for the whole `observation`
   # param instead of the expected nested hash (`?observation=abc`).
@@ -202,96 +213,6 @@ module ObservationsController::SharedFormMethods
 
   ##############################################################################
 
-  # Attempt to upload any images.  We will attach them to the observation
-  # later, assuming we can create it.  Problem is if anything goes wrong, we
-  # cannot repopulate the image forms (security issue associated with giving
-  # file upload fields default values).  So we need to do this immediately,
-  # even if observation creation fails.  Keep a list of images we've uploaded
-  # successfully in @good_images (stored in hidden form field).
-  #
-  # INPUT: params[:observation][:image], observation, good_images (and @user)
-  # OUTPUT: list of images we couldn't create
-  #
-  def create_image_objects_and_update_bad_images
-    @bad_images = []
-    # can't do each_with_index here because it's ActionController::Parameters
-    params.dig(:observation, :image)&.each do |idx, args|
-      next if (upload = args[:image]).blank?
-
-      if upload.respond_to?(:original_filename)
-        name = upload.original_filename.force_encoding("utf-8")
-      end
-      image = Image.new(args.permit(permitted_image_args))
-      image.created_at = Time.zone.now
-      image.updated_at = image.created_at
-      # If image.when is 1950 it means user never saw the form
-      # field, so we should use default instead.
-      image.when = @observation.when if image.when.year == 1950
-      image.user = @user
-      try_to_save_image(idx.to_i, image, name)
-    end
-    @observation.thumb_image_id = nil if @observation.thumb_image_id&.<= 0
-    @bad_images
-  end
-
-  # Try to save a single image.  If successful, add it to good_images.
-  def try_to_save_image(idx, image, name)
-    if !image.save
-      @bad_images.push(image)
-      flash_object_errors(image)
-    elsif !image.process_image(strip: @observation.gps_hidden)
-      name_str = name ? "'#{name}'" : "##{image.id}"
-      flash_notice(:runtime_no_upload_image.t(name: name_str))
-      @bad_images.push(image)
-      flash_object_errors(image)
-    else
-      name = image.original_name
-      name = "##{image.id}" if name.empty?
-      flash_notice(:runtime_image_uploaded.t(name: name))
-      @good_images.push(image)
-      if @observation.thumb_image_id == -idx
-        @observation.thumb_image_id = image.id
-      end
-    end
-  end
-
-  # List of images that we've successfully uploaded, but which haven't been
-  # attached to the observation yet.  Also supports some mininal editing.
-  # INPUT: params[:observation][:good_image_ids],
-  #        params[:observation][:good_image]
-  # OUTPUT: list of images
-
-  def update_good_images
-    # Get list of images first.
-    good_image_ids = params.dig(:observation, :good_image_ids) || ""
-    @good_images = good_image_ids.split.filter_map do |id|
-      Image.safe_find(id.to_i)
-    end
-
-    # Now check for edits.
-    @good_images.map do |image|
-      next unless permission?(image)
-
-      args = params.dig(:observation, :good_image, image.id.to_s)
-      next unless args
-
-      image.current_user = @user
-      image.attributes = args.permit(permitted_image_args)
-      next unless image.when_changed? ||
-                  image.notes_changed? ||
-                  image.copyright_holder_changed? ||
-                  image.license_id_changed? ||
-                  image.original_name_changed?
-
-      image.updated_at = Time.zone.now
-      if image.save
-        flash_notice(:runtime_image_updated_notes.t(id: image.id))
-      else
-        flash_object_errors(image)
-      end
-    end
-  end
-
   # DB-only data for the edit page's initial render -- deliberately
   # does NOT call Image#read_exif_geocode here. That read shells out
   # to exiftool (locally or, for a transferred image, after fetching
@@ -317,16 +238,31 @@ module ObservationsController::SharedFormMethods
   end
 
   # Now that the observation has been successfully created, we can attach
-  # any images that were uploaded earlier
+  # any images that were uploaded earlier. During an edit this runs
+  # before the final `save_observation` call, so a failed attach here
+  # has to flag @any_errors itself -- otherwise the join is left
+  # inserted (add_image saves immediately) while the controller
+  # carries on as though the update succeeded.
   def attach_good_images
     return unless @good_images
 
+    reused_ids = reused_image_ids
     @good_images.each do |image|
       next if @observation.image_ids.include?(image.id)
 
-      @observation.add_image(image)
+      unless @observation.add_image(image)
+        flash_error(:runtime_no_save_observation.t)
+        flash_object_errors(@observation)
+        @any_errors = true
+        next
+      end
+
       image.current_user = @user
-      image.log_create_for(@observation)
+      if reused_ids.include?(image.id)
+        image.log_reuse_for(@observation)
+      else
+        image.log_create_for(@observation)
+      end
     end
   end
 

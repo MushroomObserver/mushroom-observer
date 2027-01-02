@@ -45,7 +45,7 @@ export const MapIntegrationMixin = {
 
     // Often, this swap to location_google is for geolocating place_names and
     // should pay attention to text only. But in some cases the swap (e.g., from
-    // form-exif) sends request_params lat/lng, so geocode when switching.
+    // form-images--exif) sends request_params lat/lng, so geocode when switching.
     if (location) {
       map.tryToGeocode();
     }

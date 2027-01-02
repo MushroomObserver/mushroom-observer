@@ -134,7 +134,7 @@ class Views::Controllers::Observations::Form::Details < Views::Base
   end
 
   def exif_action
-    "form-exif:pointChanged@window->autocompleter--location#swap"
+    "form-images--exif:pointChanged@window->autocompleter--location#swap"
   end
 
   def render_bounds_hidden_fields
@@ -161,11 +161,11 @@ class Views::Controllers::Observations::Form::Details < Views::Base
              target_id: "observation_geolocation",
              expanded: @observation.lat.present?,
              toggle_data: {
-               form_exif_target: "collapseCheck",
+               form_images__exif_target: "collapseCheck",
                map_target: "geolocationCheck",
                action: "map#geolocationToggled"
              },
-             fields_data: { form_exif_target: "collapseFields",
+             fields_data: { form_images__exif_target: "collapseFields",
                             map_target: "geolocationFields" },
              field_data: geolocation_field_data,
              before_fields: capture { p { :form_observations_click_point.l } }

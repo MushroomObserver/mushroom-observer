@@ -31,8 +31,8 @@ module Form
       # Should have correct data attributes for Stimulus
       assert_includes(html, 'data-ride="false"')
       assert_includes(html, 'data-interval="false"')
-      assert_includes(html, 'data-form-images-target="carousel"')
-      assert_includes(html, 'data-form-exif-target="carousel"')
+      assert_html(html, "[data-form-images--observation-target='carousel']")
+      assert_html(html, "[data-form-images--exif-target='carousel']")
     end
 
     def test_renders_carousel_items_in_carousel_inner

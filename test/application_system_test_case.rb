@@ -27,22 +27,24 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   include CapybaraMacros
   include CupriteHelpers
 
+  # Capybara registers :puma logging a startup banner unless Silent:
+  # true; the registered proc signature cannot take that flag
+  # directly, so wrap registration and force it, keeping
+  # NoTestConsoleNoise from flagging the first test per worker. Set at
+  # class-load time, not in #setup -- the first test in a fresh worker
+  # process can trigger a server boot before any instance's #setup
+  # runs, which raced the :puma_silent assignment when it lived there.
+  Capybara.register_server(:puma_silent) do |app, port, host|
+    Capybara.servers[:puma].call(app, port, host, Silent: true)
+  end
+  Capybara.server = :puma_silent
+
   def setup
     # Be sure your test sets up/waits on authenticated requests correctly!
     ApplicationController.allow_forgery_protection = true
 
     # experimental, does it fix pending logins?
     Capybara.reset_sessions!
-    # Capybara registers :puma logging a startup banner unless
-    # Silent: true; the registered proc signature cannot take that
-    # flag directly, so wrap registration and force it, keeping
-    # NoTestConsoleNoise from flagging the first test per worker.
-    unless Capybara.servers.names.include?(:puma_silent)
-      Capybara.register_server(:puma_silent) do |app, port, host|
-        Capybara.servers[:puma].call(app, port, host, Silent: true)
-      end
-    end
-    Capybara.server = :puma_silent
     # Capybara.current_driver = :mo_cuprite
     Capybara.server_host = "localhost"
     # One Maps-whitelisted port per worker (MAPS_API_PORT_FIRST..+N),
@@ -91,12 +93,47 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   def teardown
-    Capybara.reset_sessions!
+    silence_action_cable_disconnect_noise do
+      close_action_cable_connections
+      Capybara.reset_sessions!
+    end
     Capybara.use_default_driver
 
     DatabaseCleaner.clean
 
     ApplicationController.allow_forgery_protection = false
     MO.bot_enabled = true
+  end
+
+  private
+
+  # Capybara.reset_sessions! kills the browser context outright
+  # without closing a page's live Turbo Cable subscription (e.g.
+  # CameraInfo's exif_geocode turbo_stream_from) -- ActionCable logs
+  # that severed socket as an ERROR. Closing each connection sends a
+  # clean close frame first, through ActionCable's public API,
+  # before the context teardown touches the socket.
+  def close_action_cable_connections
+    ActionCable.server.connections.each do |connection|
+      connection.close
+    rescue StandardError
+      nil
+    end
+  end
+
+  # Even with the graceful close above, a message already in flight
+  # when the browser tears down (e.g. a "subscribe" the worker pool
+  # hasn't dispatched yet, or a write racing the socket's close) can
+  # still have ActionCable log an ERROR for the now-dead connection
+  # -- ActionCable's connection/worker loggers all delegate to this
+  # same Rails.logger instance, so raising its level for this span
+  # silences that specific, expected noise.
+  def silence_action_cable_disconnect_noise
+    logger = Rails.logger
+    previous_level = logger.level
+    logger.level = Logger::FATAL
+    yield
+  ensure
+    logger.level = previous_level
   end
 end

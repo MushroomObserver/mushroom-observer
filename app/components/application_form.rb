@@ -134,7 +134,6 @@
 #   # blanket params.permit sweep is NOT warranted).
 #
 # Field helper methods are defined in FieldHelpers (field_helpers.rb).
-# Upload helpers are in UploadHelpers (upload_helpers.rb).
 class Components::ApplicationForm < Superform::Rails::Form
   include Phlex::Slotable
   include Phlex::Rails::Helpers::TurboFrameTag
@@ -148,7 +147,6 @@ class Components::ApplicationForm < Superform::Rails::Form
   # `content_for?` for `title_bar_submit` (`FieldHelpers`).
   include Phlex::Rails::Helpers::ContentFor
   include FieldHelpers
-  include UploadHelpers
 
   # `model` stays duck-typed rather than a concrete class: it backs
   # forms across ~69 subclasses spanning ActiveRecord models,
@@ -264,9 +262,13 @@ class Components::ApplicationForm < Superform::Rails::Form
   # @param image_id [Integer, String] the image ID
   # @param field_key [Symbol] the field name (:notes, :when, etc.)
   # @param value [Object] the field value
+  # @param record_param [String] the owning record's top-level params
+  #   key, for example "observation" or "glossary_term"
   # @return [FieldProxy] a field proxy for use with field components
-  def self.image_field_proxy(type, image_id, field_key, value = nil)
-    FieldProxy.image_proxy(type, image_id, field_key, value)
+  def self.image_field_proxy(type, image_id, field_key, value = nil,
+                             record_param: "observation")
+    FieldProxy.image_proxy(type, image_id, field_key, value,
+                           record_param: record_param)
   end
 
   private

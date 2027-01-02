@@ -5,6 +5,8 @@
 # building / saving the project record, and the post-save and
 # rollback paths.
 module ProjectsController::Creation
+  include Images::Uploadable
+
   private
 
   def create_members_group(title)
@@ -57,11 +59,29 @@ module ProjectsController::Creation
 
   def save_new_project(user_group, admin_group, location, where)
     @project = build_new_project(user_group, admin_group, location)
-    upload_image_if_present
-    return finalize_saved_project(where) if @project.save
+    # Set before @project.save so a validation failure elsewhere still
+    # keeps the image (the file input can't be repopulated on reload;
+    # cleanup_failed_project_creation carries its id forward instead).
+    @project.image = new_attached_image(:project)
+    if @project.save
+      persist_image_copyright_edit!
+      log_new_project_image
+      return finalize_saved_project(where)
+    end
 
     flash_object_errors(@project)
     cleanup_failed_project_creation(user_group, admin_group, where)
+  end
+
+  # The image can be either a freshly uploaded file or a reuse pick
+  # -- see the form's comment on Reuse working for a new project.
+  def log_new_project_image
+    return unless @project.image
+
+    @project.image.current_user = @user
+    freshly_uploaded = params.dig(:project, :image, :file).present?
+    @project.image.send(freshly_uploaded ? :log_create_for : :log_reuse_for,
+                        @project)
   end
 
   def build_new_project(user_group, admin_group, location)
@@ -108,9 +128,9 @@ module ProjectsController::Creation
     admin_group&.destroy
     user_group&.destroy
     @project = Project.new(project_params)
+    @project.image = new_attached_image(:project)
     @project_dates_any = true
     @raw_place_name = where
-    image_ivars
     render_new_view_invalid
   end
 end

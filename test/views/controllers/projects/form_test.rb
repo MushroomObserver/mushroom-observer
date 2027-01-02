@@ -83,9 +83,6 @@ module Views::Controllers::Projects
       assert_html(html, "[data-collapse-switch-type='false'].collapse")
       assert_no_html(html,
                      "[data-collapse-switch-type='false'].collapse.#{EXPANDED}")
-
-      # No upload fields without upload_params
-      assert_no_html(html, "input[type='file']")
     end
 
     def test_existing_record_form
@@ -129,27 +126,93 @@ module Views::Controllers::Projects
                   "[data-collapse-switch-type='false'].collapse.#{EXPANDED}")
     end
 
-    def test_with_upload_params
-      license = @user.license
-      html = render_form(model: Project.new, upload_params: {
-                           copyright_holder: @user.legal_name,
-                           copyright_year: 2026,
-                           licenses: License.available_names_and_ids(license),
-                           upload_license_id: license.id
-                         })
+    # A new project has no id yet to attach against, so the image
+    # submits as a plain part of this create form instead -- the
+    # field is namespaced under `project[image]`, not bare `image`.
+    # The reuse trigger still shows: ImageAddUI omits target_id when
+    # the project has no id, and the picker/controller treat that as
+    # "picking for a project not created yet" (see
+    # Images::Attachable#find_target!).
+    def test_image_management_new_record
+      html = render_form(model: Project.new)
 
       assert_html(html,
-                  "input[type='file'][name='project[upload][image]']")
+                  "input[type='file'][name='project[image][file]']")
+      # Take-photo shares the select button's `name=` -- whichever
+      # of the two holds a file is what the controller reads.
+      assert_html(
+        html,
+        "input[type='file'][capture='environment']" \
+        "[name='project[image][file]']"
+      )
+      assert_html(html, "input[type='hidden'][name='project[image_id]']")
+      assert_html(
+        html,
+        "a[data-action='click->content-pane#open:prevent']" \
+        "[href$='target_type=Project']"
+      )
+      assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
+      assert_html(html, ".image-crop-hint",
+                  text: :form_projects_image_crop_hint.l)
+      assert_html(html, "form[data-controller~='image-attachment']")
+      # No image yet -- reuse/select are visible from the start.
+      assert_no_html(html,
+                     "[data-image-attachment-target='addControls'].d-none")
+      assert_html(html, "[data-image-attachment-target='emptyMessage']",
+                  text: :project_current_image_none.l)
+    end
+
+    # A persisted project also gets the reuse trigger, and its current
+    # image is staged into the same slot -- both the upload and the
+    # reuse pick defer attaching until this form is saved.
+    def test_image_management_existing_record
+      project = projects(:eol_project)
+      html = render_form(model: project)
+
+      assert_html(html,
+                  "input[type='file'][name='project[image][file]']")
+      assert_html(html,
+                  "input[type='hidden'][name='project[image_id]']" \
+                  "[value='#{project.image_id}']")
+      assert_html(html, "img[data-image-attachment-target='previewImg']")
+      assert_html(html,
+                  "[data-action='image-attachment#remove']")
+      assert_html(
+        html,
+        "a[data-action='click->content-pane#open:prevent']" \
+        "[href$='target_id=#{project.id}&target_type=Project']"
+      )
+      assert_html(html, ".drop-paste-hint", text: :drop_or_paste_image.l)
+      assert_html(html, ".image-crop-hint",
+                  text: :form_projects_image_crop_hint.l)
+      assert_html(html, "form[data-controller~='image-attachment']")
+      # An image is already showing -- reuse/select stay hidden until
+      # Remove is clicked (image-attachment_controller.js#remove).
+      assert_html(html,
+                  "[data-image-attachment-target='addControls'].d-none")
+      assert_html(html,
+                  "[data-image-attachment-target='emptyMessage'].d-none")
+    end
+
+    # A new project has no id to reset back to -- the reset link
+    # drops back to the new-project form, not the (nonexistent)
+    # admin page a persisted project's reset link uses.
+    def test_reset_staged_image_link_for_new_record
+      html = render_form(model: Project.new, show_reset_link: true)
+
+      assert_html(html, "a[href='#{routes.new_project_path}']",
+                  text: :image_reset_pick.l)
     end
 
     private
 
-    def render_form(model:, dates_any: true, upload_params: nil)
+    def render_form(model:, dates_any: true, show_reset_link: false)
       render(Form.new(
                model,
                enctype: "multipart/form-data",
                dates_any: dates_any,
-               upload_params: upload_params
+               user: @user,
+               show_reset_link: show_reset_link
              ))
     end
   end

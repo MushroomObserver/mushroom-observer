@@ -10,16 +10,21 @@ module Views::Controllers::Projects::Admin
     prop :project, ::Project
     prop :user, ::User
     prop :dates_any, _Boolean
-    prop :upload_params, Hash
     prop :dubious_where_reasons, _Nilable(_Array(_Tuple(Symbol, Hash))),
          default: nil
     prop :raw_place_name, _Nilable(String), default: nil
+    prop :show_reset_link, _Boolean, default: false
 
     def view_template
       render_page_chrome
 
-      render_form
-      render_danger_zone
+      # The page itself is full-width so the Reuse picker, a sibling
+      # of `#content`, can render full-width too -- the text width
+      # limit applies just to the form + Danger Zone here.
+      Container(width: :text) do
+        render_form
+        render_danger_zone
+      end
     end
 
     private
@@ -27,7 +32,7 @@ module Views::Controllers::Projects::Admin
     def render_page_chrome
       add_project_banner(@project)
       add_page_title(:show_project_admin_title.l)
-      container_class(:text)
+      container_class(:full)
       content_padding(:no_panels)
     end
 
@@ -36,11 +41,11 @@ module Views::Controllers::Projects::Admin
                @project,
                enctype: "multipart/form-data",
                dates_any: @dates_any,
-               upload_params: @upload_params,
                dirty_form: true,
                dubious_where_reasons: @dubious_where_reasons,
                raw_place_name: @raw_place_name,
-               user: @user
+               user: @user,
+               show_reset_link: @show_reset_link
              ))
     end
 

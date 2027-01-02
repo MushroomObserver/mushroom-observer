@@ -13,7 +13,7 @@
 #   ObservationFragment(type: :mark_as_reviewed_toggle,
 #                        observation_view: obs_view,
 #                        selector: "box_reviewed",
-#                        label_class: "stretched-link")
+#                        label_class: "stretched-checkbox")
 #
 class Components::ObservationFragment::MarkAsReviewedToggle <
       Components::ApplicationForm
@@ -31,25 +31,18 @@ class Components::ObservationFragment::MarkAsReviewedToggle <
   end
 
   def view_template
-    div(class: "d-inline form-group form-inline") do
-      checkbox_field(:reviewed,
-                     label: reviewed_text,
-                     label_class: label_class_value,
-                     label_position: :before,
-                     wrap_class: "d-inline",
-                     id: checkbox_id,
-                     # The checkbox is already nested inside this
-                     # label, so an explicit `for=` pointing at the
-                     # (deduped, but still shared) id isn't needed.
-                     label_for: nil,
-                     class: "mx-3",
-                     data: checkbox_data)
-    end
+    checkbox_field(:reviewed,
+                   label: reviewed_text,
+                   label_class: label_class_value,
+                   wrap_class: "d-inline",
+                   label_row_class: "justify-content-center",
+                   id: checkbox_id,
+                   label_for: nil,
+                   data: checkbox_data)
   end
 
   def around_template
-    div(class: class_names("d-inline", stretched_link_class),
-        data: outer_data,
+    div(class: "d-inline", data: outer_data,
         id: "#{@selector}_toggle_#{model.observation_id}") do
       super
     end
@@ -75,27 +68,25 @@ class Components::ObservationFragment::MarkAsReviewedToggle <
   end
 
   def label_class_value
-    classes = ["caption-reviewed-link", @label_class]
-    classes.compact_blank.join(" ").split.reject { |c| c == "stretched-link" }.
-      join(" ")
+    class_names("caption-reviewed-link", @label_class)
   end
 
   def stretched?
-    @label_class.split.include?("stretched-link")
-  end
-
-  def stretched_link_class
-    "stretched-link" if stretched?
+    @label_class.split.include?("stretched-checkbox")
   end
 
   def outer_data
     data = { controller: "reviewed-toggle" }
-    data[:action] = "click->reviewed-toggle#toggleCheckbox" if stretched?
+    if stretched?
+      data[:controller] += " checkbox-zone"
+      data[:action] = "click->checkbox-zone#toggle"
+    end
     data
   end
 
   def checkbox_data
-    { reviewed_toggle_target: "toggle",
-      action: "reviewed-toggle#submitForm" }
+    data = { action: "reviewed-toggle#submitForm" }
+    data[:checkbox_zone_target] = "checkbox" if stretched?
+    data
   end
 end

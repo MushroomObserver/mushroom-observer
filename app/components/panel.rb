@@ -88,8 +88,8 @@ class Components::Panel < Components::Base
                        wrapper: true, &content|
     render_body(classes:, collapse:, id:, data:, wrapper:, &content)
   }, collection: true
-  slot :footer, lambda { |classes: nil, &content|
-    render_footer(classes:, &content)
+  slot :footer, lambda { |classes: nil, data: nil, &content|
+    render_footer(classes:, data:, &content)
   }, collection: true
 
   def view_template
@@ -200,9 +200,9 @@ class Components::Panel < Components::Base
     ) { render_plain_body(classes:, id:, data:, wrapper:, &content) }
   end
 
-  def render_footer(classes:)
+  def render_footer(classes:, data:)
     classes = class_names("panel-footer", classes)
-    div(class: classes) do
+    div(class: classes, data:) do
       yield if block_given?
     end
   end

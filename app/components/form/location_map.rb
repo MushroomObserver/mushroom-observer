@@ -64,7 +64,7 @@ class Components::Form::LocationMap < Components::Base
       icon: :globe,
       class: "map-toggle",
       data: { map_target: "toggleMapBtn",
-              action: "map#toggleMap form-exif#showFields" },
+              action: "map#toggleMap form-images--exif#showFields" },
       aria: { expanded: "false", controls: @id }
     )
   end
@@ -75,7 +75,7 @@ class Components::Form::LocationMap < Components::Base
       class: "map-clear",
       data: {
         map_target: "mapClearBtn",
-        action: "map#clearMap form-exif#reenableButtons"
+        action: "map#clearMap form-images--exif#reenableButtons"
       }
     )
   end

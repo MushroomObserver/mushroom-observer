@@ -68,7 +68,8 @@ module Form
         html = render_item(upload: true)
 
         assert_html(html, ".upload-status-overlay.d-none" \
-                          "[data-form-images-target='uploadStatus']")
+                          "[data-form-images--observation-target=" \
+                          "'uploadStatus']")
       end
 
       def test_non_upload_omits_status_overlay

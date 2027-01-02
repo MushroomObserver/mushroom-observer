@@ -28,6 +28,12 @@ class Components::InteractiveImage < Components::Image::Base
   # the model has no way to know which page's props to replay). See
   # the comment on Image::INTERACTIVE_BROADCAST_SIZES.
   prop :media_only, _Boolean, default: false
+  # The layout's lazyload instance only scans on a full page load --
+  # any other Turbo Stream fragment that inserts an `img.lazy` (not
+  # just the media_only broadcast case above) needs this too, to
+  # re-run window.lazyLoadInstance.update() on connect. See the
+  # comment in render_image_container.
+  prop :lazyload, _Boolean, default: false
   # Catch-all for class:, data:, and any other HTML attrs on the
   # outer `.image-sizer` wrapper div.
   prop :attributes, _Hash(Symbol, _Any?), :**
@@ -76,11 +82,11 @@ class Components::InteractiveImage < Components::Image::Base
       # The lazyload Stimulus controller (re-)runs
       # window.lazyLoadInstance.update() on connect. The layout-level
       # instance only fires on full page loads, so the img.lazy inside
-      # a fragment swapped in by Image#broadcast_processed_update's
-      # Turbo Stream would otherwise stay stuck on placeholder.svg.
-      # Only needed on the broadcast variant -- initial page renders
-      # are covered by the layout.
-      data: (@media_only ? { controller: "lazyload" } : {})
+      # any Turbo Stream fragment (Image#broadcast_processed_update,
+      # a reuse-picker modal body, etc.) would otherwise stay stuck on
+      # placeholder.svg. Not needed on an initial page render -- the
+      # layout already covers that.
+      data: (@media_only || @lazyload ? { controller: "lazyload" } : {})
     ) do
       render_lazy_image
       render_noscript_image

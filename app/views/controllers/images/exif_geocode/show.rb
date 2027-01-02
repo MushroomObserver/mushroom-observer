@@ -6,10 +6,14 @@ module Views::Controllers::Images
     # fields and "Use this info" button, for a saved image. See issue
     # #5369 for why this loads lazily instead of at page-render time.
     #
-    # The frame carries `data-geocode` and `data-exif-date` so
-    # `form-exif_controller.js` can copy them onto the carousel
-    # item once this loads, keeping "Use this info" working for
-    # sibling images the same way it already works for the primary.
+    # The frame carries `data-geocode` and `data-exif-date`, plus a
+    # `form-images--exif-target="geocodeFrame"` Stimulus target, so
+    # `form-images/exif_controller.js`'s `geocodeFrameTargetConnected`
+    # copies them onto the carousel item once this frame lands.
+    # `EXIFGeocodeJob` delivers it via a Turbo Stream `replace`, not a
+    # frame-navigation fetch, so `turbo:frame-load` doesn't fire for
+    # it; the target-connected callback fires on any DOM insertion,
+    # stream-driven included.
     class Show < Views::Base
       include Components::Form::CameraInfoEXIFFields
 
@@ -53,7 +57,7 @@ module Views::Controllers::Images
         {
           geocode: geocode_json,
           exif_date: simple_date&.to_json,
-          action: "turbo:frame-load->form-exif#syncItemExif"
+          "form-images--exif-target": "geocodeFrame"
         }
       end
 

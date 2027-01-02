@@ -6,7 +6,6 @@
 module Views::Controllers::Observations::Images
   class Edit < Views::FullPageBase
     prop :image, ::Image
-    prop :licenses, _Array(Array)
     prop :projects, _Array(::Project), default: -> { [] }
     prop :submitted_project_ids, _Nilable(_Array(Integer)),
          default: nil, &TO_ID_ARRAY
@@ -31,7 +30,6 @@ module Views::Controllers::Observations::Images
       render(Form.new(
                @image,
                user: @user,
-               licenses: @licenses,
                projects: @projects,
                submitted_project_ids: @submitted_project_ids
              ))

@@ -12,11 +12,12 @@ module Projects
       return must_be_project_admin!(@project.id) unless
         @project.is_admin?(@user)
 
+      stage_reused_image
       compute_form_ivars
       render(Views::Controllers::Projects::Admin::Show.new(
                project: @project, user: @user,
                dates_any: @project_dates_any,
-               upload_params: upload_params_hash
+               show_reset_link: @show_reset_link
              ))
     end
 
@@ -32,38 +33,24 @@ module Projects
       redirect_to(project_path(id))
     end
 
+    # A reuse pick redirects here with image_id, staged the same as
+    # a fresh upload. Reset drops back with no image_id. A stale or
+    # tampered id that doesn't resolve leaves the project's current
+    # image alone, rather than clearing it.
+    def stage_reused_image
+      staged_image = Image.safe_find(params[:image_id]) if
+        params[:image_id].present?
+      @image_id_staged = staged_image.present?
+      @show_reset_link = @image_id_staged && @project.image.present?
+      @project.image = staged_image if staged_image
+    end
+
     # Mirror the ivars and helpers ProjectsController#edit sets up so
     # the embedded ProjectForm has everything it expects.
     def compute_form_ivars
-      compute_image_ivars
       @start_date_fixed = @project.start_date.present?
       @end_date_fixed = @project.end_date.present?
       @project_dates_any = !@start_date_fixed && !@end_date_fixed
-    end
-
-    def compute_image_ivars
-      @licenses = License.available_names_and_ids(@user.license)
-      defaults = @project.image ? image_defaults : user_defaults
-      (@copyright_holder, @copyright_year, @upload_license_id) = defaults
-    end
-
-    def image_defaults
-      [@project.image.copyright_holder,
-       @project.image.when.year,
-       @project.image.license.id]
-    end
-
-    def user_defaults
-      [@user.legal_name, Time.zone.now.year, @user.license&.id]
-    end
-
-    def upload_params_hash
-      {
-        copyright_holder: @copyright_holder,
-        copyright_year: @copyright_year,
-        licenses: @licenses,
-        upload_license_id: @upload_license_id
-      }
     end
   end
 end

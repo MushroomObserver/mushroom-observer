@@ -12,7 +12,7 @@ require("test_helper")
 module Images
   class ReuseControllerTest < FunctionalTestCase
     PLACEHOLDER_ID =
-      Views::Controllers::Images::Reuse::Index::Form::PLACEHOLDER_ID
+      Views::Controllers::Images::Reuse::Index::IDForm::PLACEHOLDER_ID
 
     ##########################################################################
     # Invalid target_type
@@ -44,11 +44,20 @@ module Images
       get(:index, params: params)
 
       assert_response(:success)
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "Observation", target_id: obs.id)
+      # Observation is a multi-select target now -- picks stage via
+      # the Reuse modal's checkboxes, not this id-entry form.
+      assert_select(
+        "form[action=?]",
+        reuse_image_path(PLACEHOLDER_ID, target_type: "Observation",
+                                         target_id: obs.id),
+        count: 0
+      )
     end
 
-    def test_reuse_image_page_access__all_images
+    # All-images search is too slow to offer for a multi-select target
+    # (see Images::ReuseController#all_users?) -- no toggle, and the
+    # all_users param itself has no effect.
+    def test_reuse_image_page_access_hides_all_users_toggle_for_observation
       obs = observations(:agaricus_campestris_obs)
       params = { all_users: 1, target_id: obs.id,
                  target_type: "Observation" }
@@ -56,23 +65,66 @@ module Images
       login(obs.user.login)
       get(:index, params: params)
 
-      assert_select("option", { text: :image_reuse_just_yours.l },
-                    "Toggle should have an option to show only the " \
-                    "user's images.")
+      assert_select("select[name='all_users']", count: 0)
     end
 
-    # layout_count: 1 forces 2 pages out of mary's 2 image fixtures.
+    # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
+    # image fixtures.
     def test_reuse_image_page_shows_pagination_when_multiple_pages
       obs = observations(:minimal_unknown_obs)
       assert_equal("mary", obs.user.login)
-      mary.update!(layout_count: 1)
 
       login("mary")
-      get(:index, params: { target_id: obs.id, target_type: "Observation" })
+      with_grid_num_per_page(1) do
+        get(:index,
+            params: { target_id: obs.id, target_type: "Observation" })
+      end
 
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
                     "should show a pagination nav")
+    end
+
+    # `pattern_param_present?` (overridden false) must keep `pattern`
+    # combining with the forced `by_user` scope, rather than routing
+    # through the generic :pattern fast-path -- which would bypass it
+    # and return another user's image on an exact-id match.
+    def test_reuse_index_pattern_stays_scoped_to_by_user
+      obs = observations(:minimal_unknown_obs)
+      assert_equal("mary", obs.user.login)
+      marys_image = images(:in_situ_image)
+      assert_equal("mary", marys_image.user.login)
+
+      login("rolf")
+      get(:index, params: { target_id: observations(
+        :agaricus_campestris_obs
+      ).id, target_type: "Observation",
+                            pattern: marys_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("#box_#{marys_image.id}", count: 0)
+    end
+
+    # The Reuse pane on any of the four forms fetches this via
+    # content-pane's turbo-stream request.
+    def test_reuse_index_turbo_stream_for_observation
+      obs = observations(:agaricus_campestris_obs)
+      login("rolf")
+      get(:index, params: { target_id: obs.id, target_type: "Observation" },
+                  format: :turbo_stream)
+
+      assert_response(:success)
+      assert_select("turbo-stream[action='remove'][target='reuse_panel']")
+      assert_select("turbo-stream[action='before'][target='footer']")
+    end
+
+    # A brand-new Observation has no id yet -- the modal must still
+    # open so a pick can be staged before the record is created.
+    def test_reuse_index_for_new_observation
+      login("rolf")
+      get(:index, params: { target_type: "Observation" })
+
+      assert_response(:success)
     end
 
     def test_add_image_to_obs_by_id
@@ -226,9 +278,23 @@ module Images
       glossary_term = glossary_terms(:conic_glossary_term)
       params = { target_id: glossary_term.id, target_type: "GlossaryTerm" }
       requires_login(:index, params)
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "GlossaryTerm",
-                         target_id: glossary_term.id)
+      # GlossaryTerm is a multi-select target now -- picks stage via
+      # the Reuse modal's checkboxes, not this id-entry form.
+      assert_select(
+        "form[action=?]",
+        reuse_image_path(PLACEHOLDER_ID, target_type: "GlossaryTerm",
+                                         target_id: glossary_term.id),
+        count: 0
+      )
+    end
+
+    # A brand-new GlossaryTerm has no id yet -- the modal must still
+    # open so a pick can be staged before the record is created.
+    def test_reuse_index_for_new_glossary_term
+      login("rolf")
+      get(:index, params: { target_type: "GlossaryTerm" })
+
+      assert_response(:success)
     end
 
     def test_reuse_image_page_access_for_glossary_term__all_images
@@ -242,14 +308,16 @@ module Images
                     "user's images.")
     end
 
-    # layout_count: 1 forces 2 pages out of mary's 2 image fixtures.
+    # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
+    # image fixtures.
     def test_reuse_image_page_shows_pagination_for_glossary_term
       glossary_term = glossary_terms(:conic_glossary_term)
-      mary.update!(layout_count: 1)
 
       login("mary")
-      get(:index, params: { target_id: glossary_term.id,
-                            target_type: "GlossaryTerm" })
+      with_grid_num_per_page(1) do
+        get(:index, params: { target_id: glossary_term.id,
+                              target_type: "GlossaryTerm" })
+      end
 
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
@@ -267,7 +335,7 @@ module Images
       }
       login("mary")
       post(:update, params: params)
-      assert_redirected_to(glossary_term_path(glossary_term.id))
+      assert_redirected_to(edit_glossary_term_path(glossary_term.id))
       assert(glossary_term.reload.images.member?(image))
     end
 
@@ -283,7 +351,7 @@ module Images
       }
       login("mary")
       post(:update, params: params)
-      assert_redirected_to(glossary_term_path(glossary_term.id))
+      assert_redirected_to(edit_glossary_term_path(glossary_term.id))
       assert(glossary_term.reload.images.member?(image))
       assert_objs_equal(image, glossary_term.thumb_image)
     end
@@ -299,11 +367,6 @@ module Images
         target_type: "GlossaryTerm"
       }
       login("mary")
-      get(:index, params: { target_id: glossary_term.id.to_s,
-                            target_type: "GlossaryTerm" })
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "GlossaryTerm",
-                         target_id: glossary_term.id)
 
       # force glossary_term.add_image to fail. `find_or_goto_index`
       # uses `GlossaryTerm.show_includes.find_by` — stub the class +
@@ -335,16 +398,20 @@ module Images
     ##########################################################################
     # User (profile) target
 
-    def test_reuse_user_profile_image_as_itself
+    # Doesn't attach -- Profile's image slot stages the pick the same
+    # way it stages an upload, so the picker just redirects back to
+    # the edit form carrying the id; only Save writes it to the db.
+    def test_reuse_user_profile_image_stages_without_attaching
       user = users(:rolf)
-      assert(img = user.image, "Test needs User fixture with profile image")
+      image = images(:commercial_inquiry_image)
+      assert_not_equal(image, user.image)
 
       login(user.login)
-      params = { id: img.id, target_id: rolf.id, target_type: "User" }
-      post(:update, params: params)
+      post(:update, params: { id: image.id, target_id: user.id,
+                              target_type: "User" })
 
-      assert_equal(img, user.image)
-      assert_flash(:runtime_no_changes)
+      assert_redirected_to(edit_account_profile_path(image_id: image.id))
+      assert_not_equal(image, user.reload.image)
     end
 
     def test_attach_image_to_another_users_profile_redirects
@@ -360,11 +427,14 @@ module Images
       assert_not_equal(image, other_user.reload.image)
     end
 
+    # Profile doesn't offer "All images" (see
+    # Index::Grid::HIDDEN_ALL_USERS_TOGGLE_TARGETS) -- it gets the
+    # pattern filter, not the id-entry form.
     def test_reuse_image_for_user_page_access
       requires_login(:index, target_type: "User", target_id: rolf.id)
       assert_select("body.reuse__index")
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "User", target_id: rolf.id)
+      assert_select("form[method='get'] input[name='pattern']")
+      assert_select("select[name='all_users']", count: 0)
     end
 
     def test_reuse_image_page_for_another_users_profile_redirects
@@ -374,12 +444,13 @@ module Images
       assert_redirected_to(edit_account_profile_path)
     end
 
-    # layout_count: 1 forces 2 pages out of mary's 2 image fixtures.
+    # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
+    # image fixtures.
     def test_reuse_image_page_shows_pagination_for_user
-      mary.update!(layout_count: 1)
-
       login("mary")
-      get(:index, params: { target_type: "User", target_id: mary.id })
+      with_grid_num_per_page(1) do
+        get(:index, params: { target_type: "User", target_id: mary.id })
+      end
 
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
@@ -391,9 +462,9 @@ module Images
       params = { id: image.id.to_s, target_id: rolf.id,
                  target_type: "User" }
       post_requires_login(:update, params)
-      assert_redirected_to(user_path(rolf.id))
+      assert_redirected_to(edit_account_profile_path(image_id: image.id))
       assert_equal(rolf.id, session[:user_id])
-      assert_equal(image.id, rolf.reload.image_id)
+      assert_not_equal(image.id, rolf.reload.image_id)
     end
 
     def test_attach_invalid_img_id_renders_reuse_with_flash
@@ -406,7 +477,107 @@ module Images
       assert_select("form[data-turbo='true']")
     end
 
+    ##########################################################################
+    # Project target
+
+    def test_reuse_image_page_access_for_project
+      project = projects(:eol_project)
+      params = { target_id: project.id, target_type: "Project" }
+
+      login("dick") # not a member of eol_project
+      get(:index, params: params)
+      assert_redirected_to(project_path(project.id))
+
+      login("rolf")
+      get(:index, params: params)
+      assert_response(:success)
+      # Project's default view scopes to "My images" and offers the
+      # pattern filter; all_users: 1 switches to the id-entry form.
+      assert_select("form[method='get'] input[name='pattern']")
+
+      get(:index, params: params.merge(all_users: "1"))
+      assert_form_action(action: :update, id: PLACEHOLDER_ID,
+                         target_type: "Project", target_id: project.id)
+    end
+
+    # Doesn't attach -- Project's image slot stages the pick the same
+    # way it stages an upload, so the picker just redirects back to
+    # the Admin/Details page carrying the id; only Save writes it to
+    # the db.
+    def test_reuse_image_for_project_stages_without_attaching
+      project = projects(:empty_project)
+      image = images(:commercial_inquiry_image)
+      assert_nil(project.image)
+
+      login("mary")
+      post(:update, params: { id: image.id, target_id: project.id,
+                              target_type: "Project" })
+
+      assert_redirected_to(
+        project_admin_path(project_id: project.id, image_id: image.id)
+      )
+      assert_nil(project.reload.image)
+    end
+
+    def test_reuse_image_for_project_by_non_admin_redirects
+      project = projects(:eol_project)
+      image = images(:commercial_inquiry_image)
+
+      login("dick")
+      post(:update, params: { id: image.id, target_id: project.id,
+                              target_type: "Project" })
+
+      assert_redirected_to(project_path(project.id))
+      assert_not_equal(image, project.reload.image)
+    end
+
+    def test_reuse_image_for_project_bad_image_id
+      project = projects(:eol_project)
+
+      login("rolf")
+      post(:update, params: { id: "99999999", target_id: project.id,
+                              target_type: "Project" })
+
+      assert_unprocessable
+      assert_flash_error(:runtime_image_reuse_invalid_id, id: "99999999")
+    end
+
+    # No target_id -- picking for a project that isn't created yet
+    # (ImageAddUI's reuse button omits it when model.id is nil).
+    # Any logged-in user may browse the picker; there's no project
+    # yet to check edit permission against.
+    def test_reuse_image_page_access_for_new_project
+      login("rolf")
+      get(:index, params: { target_type: "Project", all_users: "1" })
+
+      assert_response(:success)
+      assert_form_action(action: :update, id: PLACEHOLDER_ID,
+                         target_type: "Project", target_id: nil)
+    end
+
+    # Doesn't attach -- redirects back to the create form carrying
+    # the picked id, same staging as the persisted case.
+    def test_reuse_image_for_new_project_stages_without_attaching
+      image = images(:commercial_inquiry_image)
+
+      login("mary")
+      post(:update, params: { id: image.id, target_type: "Project" })
+
+      assert_redirected_to(new_project_path(image_id: image.id))
+    end
+
     private
+
+    # Forces pagination without needing 60+ image fixtures.
+    def with_grid_num_per_page(num)
+      original = ReuseController::GRID_NUM_PER_PAGE
+      ReuseController.send(:remove_const, :GRID_NUM_PER_PAGE)
+      ReuseController.const_set(:GRID_NUM_PER_PAGE, num)
+      yield
+    ensure
+      ReuseController.send(:remove_const, :GRID_NUM_PER_PAGE)
+      ReuseController.const_set(:GRID_NUM_PER_PAGE, original)
+    end
 
     def reflection
       obs = observations(:imported_inat_obs)

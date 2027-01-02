@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Backs `Views::Controllers::Images::Reuse::Index::Form` — the small
+# Backs `Views::Controllers::Images::Reuse::Index::IDForm` — the small
 # one-field form that lets a viewer attach an existing image to an
 # observation, user profile, or glossary term by its numeric ID. The
 # form's only field is `img_id`; the surrounding image grid

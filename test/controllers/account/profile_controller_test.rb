@@ -8,6 +8,9 @@ module Account
     def test_edit
       # First make sure it can serve the form to start with.
       requires_login("edit")
+      # Drag/drop/paste work on the whole page, not just the image
+      # column -- the controller sits on the row wrapping both.
+      assert_select("[data-controller~='image-attachment']")
 
       # Now change everything. (Note this user owns no images, so this tests
       # the bulk copyright_holder updater in the boundary case of no images.)
@@ -27,6 +30,51 @@ module Account
       assert_equal("new_name", user.name)
       assert_equal("new_notes", user.notes)
       assert_equal(locations(:burbank), user.location)
+    end
+
+    # A profile with no attached image has nothing to reset a staged
+    # reuse pick back to, so Reset stays hidden even with a pick
+    # staged.
+    def test_edit_hides_reset_when_no_image_and_pick_staged
+      mary = users(:mary)
+      assert_nil(mary.image_id, "Test needs a user with no image")
+      other_image = images(:commercial_inquiry_image)
+      login("mary")
+
+      get(:edit, params: { image_id: other_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("a", text: :image_reset_pick.l, count: 0)
+    end
+
+    # A profile that already has an image offers Reset once a reuse
+    # pick is staged over it, so the pick can be dropped without
+    # saving.
+    def test_edit_offers_reset_when_image_and_pick_staged
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      other_image = images(:commercial_inquiry_image)
+      login("rolf")
+
+      get(:edit, params: { image_id: other_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("a[href=?]", edit_account_profile_path,
+                    { text: :image_reset_pick.l },
+                    "Reset link should be offered")
+    end
+
+    # A stale/tampered image_id that doesn't resolve to any Image
+    # must leave the user's current image alone, not clear it.
+    def test_edit_stale_image_id_does_not_clear_current_image
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      login("rolf")
+
+      get(:edit, params: { image_id: "999999999" })
+
+      assert_response(:success)
+      assert_select("input[name='user[image_id]'][value=?]",
+                    rolf.image_id.to_s)
+      assert_select("a", text: :image_reset_pick.l, count: 0)
     end
 
     # Without a linked iNat account, the Danger Zone offers to link one.
@@ -68,12 +116,16 @@ module Account
 
       # rolf has nil notes and nil mailing_address in fixtures —
       # the exact case the bug was: nil != "" tripped @user.changed?.
+      # image_id echoes rolf's current image back, as the edit form's
+      # hidden field would -- omitting it reads as "remove the image"
+      # and would trip @user.changed? too.
       patch(:update, params: {
               user: {
                 name: rolf.name,
                 notes: "",
                 mailing_address: "",
-                place_name: ""
+                place_name: "",
+                image_id: rolf.image_id.to_s
               }
             })
 
@@ -120,6 +172,117 @@ module Account
       assert_nil(rolf.reload.location)
     end
 
+    # A failed replacement upload must not clear the profile image
+    # that's already there -- only an explicitly blank image_id does
+    # that.
+    def test_update_failed_upload_preserves_existing_image
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      existing_image_id = rolf.image_id
+      login("rolf", "testpassword")
+      file = Rack::Test::UploadedFile.new(
+        Rails.root.join("test/images/Coprinus_comatus.jpg").to_s,
+        "image/jpeg"
+      )
+      bad_image = images(:peltigera_image)
+
+      bad_image.stub(:save, false) do
+        Image.stub(:new, bad_image) do
+          patch(:update, params: {
+                  user: {
+                    name: rolf.name, notes: "", mailing_address: "",
+                    place_name: "", image_id: existing_image_id.to_s,
+                    image: {
+                      file: file, copyright_holder: "Someone Else",
+                      "when(1i)" => "2020", "when(2i)" => "1",
+                      "when(3i)" => "1", license_id: rolf.license.id.to_s
+                    }
+                  }
+                })
+        end
+      end
+
+      assert_equal(existing_image_id, rolf.reload.image_id)
+    end
+
+    # A staged replacement's Reset link must survive the invalid
+    # re-render the same way the initially-staged pick does (see
+    # test_edit_offers_reset_when_image_and_pick_staged above) --
+    # otherwise the only way to drop the staged pick is to save over
+    # the validation error first.
+    def test_update_invalid_user_keeps_reset_for_staged_image
+      assert_not_nil(rolf.image_id, "Test needs a user with an image")
+      other_image = images(:commercial_inquiry_image)
+      login("rolf", "testpassword")
+      too_long = "x" * 1000
+
+      patch(:update, params: {
+              user: {
+                name: too_long, notes: "", mailing_address: "",
+                place_name: "", image_id: other_image.id.to_s
+              }
+            })
+
+      assert_unprocessable
+      assert_select("a[href=?]", edit_account_profile_path,
+                    { text: :image_reset_pick.l },
+                    "Reset link should be offered")
+    end
+
+    # A reused image's edited copyright metadata must not persist when
+    # the rest of the submission fails validation.
+    def test_update_invalid_user_does_not_persist_copyright_edit
+      image = images(:commercial_inquiry_image)
+      assert_equal(rolf, image.user)
+      original_holder = image.copyright_holder
+      login("rolf", "testpassword")
+      too_long = "x" * 1000
+
+      patch(:update, params: {
+              user: {
+                name: too_long, notes: "", mailing_address: "",
+                place_name: "", image_id: image.id.to_s,
+                image: {
+                  copyright_holder: "Edited Holder",
+                  "when(1i)" => image.when.year.to_s,
+                  "when(2i)" => image.when.month.to_s,
+                  "when(3i)" => image.when.day.to_s,
+                  license_id: image.license_id.to_s, notes: image.notes.to_s
+                }
+              }
+            })
+
+      assert_unprocessable
+      assert_equal(original_holder, image.reload.copyright_holder)
+    end
+
+    # The "no changes" branch doesn't call @user.save -- a reused
+    # image's metadata edit still has to persist there, since nothing
+    # about this submission failed. image_id echoes rolf's current
+    # image back (same as test_no_changes_flash), so @user has no
+    # changes -- only the image's copyright fields do.
+    def test_update_no_user_changes_still_persists_copyright_edit
+      image = rolf.image
+      assert_not_nil(image, "Test needs a user with an image")
+      login("rolf", "testpassword")
+
+      patch(:update, params: {
+              user: {
+                name: rolf.name, notes: "", mailing_address: "",
+                place_name: "", image_id: image.id.to_s,
+                image: {
+                  copyright_holder: "Edited Holder",
+                  "when(1i)" => image.when.year.to_s,
+                  "when(2i)" => image.when.month.to_s,
+                  "when(3i)" => image.when.day.to_s,
+                  license_id: image.license_id.to_s, notes: image.notes.to_s
+                }
+              }
+            })
+
+      assert_flash(:runtime_no_changes)
+      assert_equal("Edited Holder", image.reload.copyright_holder)
+    end
+
     # User save failure → `flash_object_errors` + `render_edit_phlex`
     # (lines 81-82 of profile_controller.rb).
     def test_update_with_invalid_user_renders_edit_form
@@ -138,49 +301,6 @@ module Account
       assert_select("form")
       assert_select("form[data-turbo='true']")
       assert_flash_error
-    end
-
-    # Test uploading mugshot for user profile.
-    def test_add_mugshot
-      # Create image directory and populate with test images.
-      setup_image_dirs
-
-      # Open file we want to upload.
-      file = Rack::Test::UploadedFile.new(
-        Rails.root.join("test/images/sticky.jpg").to_s, "image/jpeg"
-      )
-
-      # It should create a new image: this is the current number of images.
-      num_images = Image.count
-
-      # Post form.
-      params = {
-        user: {
-          name: rolf.name,
-          place_name: "",
-          notes: "",
-          mailing_address: rolf.mailing_address,
-          upload: {
-            license_id: licenses(:ccnc25).id,
-            copyright_holder: "Someone Else",
-            copyright_year: "2003",
-            image: file
-          }
-        }
-      }
-      File.stub(:rename, false) do
-        login("rolf", "testpassword")
-        patch(:update, params: params)
-      end
-      assert_redirected_to(user_path(rolf.id))
-      assert_flash_success
-
-      rolf.reload
-      assert_equal(num_images + 1, Image.count)
-      assert_equal(Image.last.id, rolf.image_id)
-      assert_equal("Someone Else", rolf.image.copyright_holder)
-      assert_equal(2003, rolf.image.when.year)
-      assert_equal(licenses(:ccnc25), rolf.image.license)
     end
   end
 end

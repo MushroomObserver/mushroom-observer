@@ -49,14 +49,14 @@
 #         :notes      => 'close-up of stipe'
 #       )
 #
-#  2. Attach the image itself by setting the +image+ attribute, then save
+#  2. Attach the image itself by setting the +file+ attribute, then save
 #     the Image record:
 #
 #       # via HTTP form:
-#       image.image = params[:image][:upload]
+#       image.file = params[:image][:file]
 #
 #       # via local file:
-#       image.image = File.open('file.jpg')
+#       image.file = File.open('file.jpg')
 #
 #       # Supply any extra header info you may have.
 #       image.content_type = 'image/jpeg'
@@ -537,7 +537,7 @@ class Image < AbstractModel # rubocop:disable Metrics/ClassLength
   #  This is the general public interface:
   #
   #    img = Image.new(args)              # Initialize record.
-  #    img.image = File.new('photo.jpg')  # Attach upload.
+  #    img.file = File.new('photo.jpg')   # Attach upload.
   #    img.upload_length = ...            # Supply extra header info.
   #    img.upload_md5sum = ...
   #    img.validate_upload                # Validate it.
@@ -582,7 +582,7 @@ class Image < AbstractModel # rubocop:disable Metrics/ClassLength
   # from the CGI +params+ struct, or any other I/O stream.  You will have the
   # opportunity to provide extra information, such as the original file name,
   # MD5 sum, etc. afterwards before it actually processes the image.
-  def image=(file)
+  def file=(file)
     self.upload_handle = file
     if local_file?(file)
       init_image_from_local_file(file)
@@ -642,7 +642,7 @@ class Image < AbstractModel # rubocop:disable Metrics/ClassLength
 
   def upload_from_url(url)
     upload = API2::UploadFromURL.new(url)
-    self.image         = upload.content
+    self.file = upload.content
     self.upload_length = upload.content_length
     self.upload_type   = upload.content_type
     self.upload_md5sum = upload.content_md5

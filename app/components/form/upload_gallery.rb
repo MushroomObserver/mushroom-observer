@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-# Editable image-upload carousel — the observation form's image-upload
-# section. Wraps the `Components::Carousel` primitive in form-specific
-# chrome (Stimulus targets for `form_images` / `form_exif`, a wrapped
-# controls strip, and `d-none` toggle on the indicator list when there's
-# only one image) and registers per-image slides + thumbnails via the
-# carousel's `c.item(...) { … }` / `c.thumb(...) { … }` API.
+# Editable image-upload carousel, shared by Observation's form and
+# GlossaryTerm's. Wraps the `Components::Carousel` primitive in
+# form-specific chrome: Stimulus targets, a controls strip, and a
+# `d-none` toggle on the indicator list when there's only one image.
+# Registers per-image slides and thumbnails via the carousel's
+# `c.item(...) { … }` / `c.thumb(...) { … }` API.
 #
 # @example
 #   render Components::Form::UploadGallery.new(
@@ -21,10 +21,23 @@ class Components::Form::UploadGallery < Components::Base
   prop :carousel_id, ::String,
        default: "observation_upload_images_carousel"
   prop :obs_thumb_id, _Nilable(::Integer), default: nil
-  # `{ image_id => exif_hash }`. Inner hash is camera/EXIF metadata
-  # (strings / nils); validated as a plain Hash so callers aren't
-  # locked into a specific key/value shape.
+  # `{ image_id => exif_hash }`. The inner hash is camera/EXIF
+  # metadata, strings or nils, validated as a plain Hash so callers
+  # aren't locked into a specific key/value shape.
   prop :exif_data, _Hash(::Integer, ::Hash), default: -> { {} }
+  # The owning record's top-level params key. This threads through to
+  # FieldProxy for per-image fields and the thumb radio name, so this
+  # gallery can serve more than Observation.
+  prop :record_param, ::String, default: "observation"
+  # Stimulus identifiers for the upload-handling and EXIF-handling
+  # controllers wired onto each slide/thumbnail. `exif_controller: nil`
+  # omits the EXIF data attributes and action, since GlossaryTerm has
+  # no EXIF wiring.
+  prop :upload_controller, ::String, default: "form-images--observation"
+  prop :exif_controller, _Nilable(::String), default: "form-images--exif"
+  # GlossaryTerm's date is a copyright year, not a capture date. See
+  # Components::Form::ImageFields's `year_only:`.
+  prop :year_only, _Boolean, default: false
 
   def view_template
     Carousel(
@@ -34,10 +47,7 @@ class Components::Form::UploadGallery < Components::Base
       indicators_id: "added_thumbnails",
       indicators_class_extra: indicators_d_none,
       controls_wrap_class: "carousel-control-wrap",
-      extra_data: {
-        form_images_target: "carousel",
-        form_exif_target: "carousel"
-      }
+      extra_data: carousel_wrapper_data
     ) do |c|
       register_slides(c)
       register_thumbnails(c)
@@ -45,6 +55,12 @@ class Components::Form::UploadGallery < Components::Base
   end
 
   private
+
+  def carousel_wrapper_data
+    data = { "#{@upload_controller}-target": "carousel" }
+    data[:"#{@exif_controller}-target"] = "carousel" if @exif_controller
+    data
+  end
 
   def total_image_count
     (@images&.length || 0) + @sibling_images.length
@@ -76,25 +92,38 @@ class Components::Form::UploadGallery < Components::Base
                image: image,
                upload: upload,
                obs_thumb_id: @obs_thumb_id,
-               camera_info: @exif_data[image&.id] || {}
+               camera_info: @exif_data[image&.id] || {},
+               record_param: @record_param,
+               upload_controller: @upload_controller,
+               exif_controller: @exif_controller,
+               year_only: @year_only
              ))
     end
   end
 
-  # Matches the legacy `data: { … geocode: @camera_info.to_json unless
-  # @upload }` pattern: geocode only emitted for non-upload slides; an
-  # `{}` exif hash still serializes to "{}".
+  # geocode is only emitted for non-upload slides. An empty exif
+  # hash still serializes to "{}". Both are skipped when this
+  # gallery has no EXIF wiring.
   def upload_slide_data(image, upload)
     img_id_for_dom = image&.id || "img_id_missing"
     status = upload ? "upload" : "good"
+    data = item_target_data(img_id_for_dom, status)
+    data[:geocode] = (@exif_data[image&.id] || {}).to_json if
+      @exif_controller && !upload
+    data
+  end
+
+  def item_target_data(img_id_for_dom, status)
     data = {
-      form_images_target: "item",
-      form_exif_target: "item",
-      action: "form-exif:populated->form-images#itemExifPopulated",
+      "#{@upload_controller}-target": "item",
       image_uuid: img_id_for_dom,
       image_status: status
     }
-    data[:geocode] = (@exif_data[image&.id] || {}).to_json unless upload
+    if @exif_controller
+      data[:"#{@exif_controller}-target"] = "item"
+      data[:action] = "#{@exif_controller}:populated->#{@upload_controller}" \
+                      "#itemExifPopulated"
+    end
     data
   end
 
@@ -115,36 +144,34 @@ class Components::Form::UploadGallery < Components::Base
                upload: false,
                obs_thumb_id: @obs_thumb_id,
                camera_info: @exif_data[image&.id] || {},
-               sibling: true
+               sibling: true,
+               record_param: @record_param,
+               upload_controller: @upload_controller,
+               exif_controller: @exif_controller,
+               year_only: @year_only
              ))
     end
   end
 
+  # `image_status: "good"` means a pre-existing image from another
+  # observation, not editable here. The upload controller only acts
+  # on "good" and "upload". Sibling UI is gated separately, by
+  # `sibling: true`.
+  #
+  # geocode carries the image's EXIF location, empty when there is
+  # none. exif_date carries the reflection's date.
   def sibling_slide_data(image)
     img_id_for_dom = image&.id || "img_id_missing"
-    # `image_status: "good"` -- sibling slides are pre-existing images
-    # from another observation, not editable here.
-    # `form-images_controller.js#itemTargetConnected` returns early on
-    # "good"/"upload"; anything else logs an error and skips.
-    # Sibling-specific UI is gated by the `sibling: true` prop, not
-    # the status string.
-    #
-    # geocode carries the image's EXIF location (empty when it has
-    # none, so "Use this info" leaves the coords alone); exif_date
-    # carries the reflection's date for the same button to adopt.
-    {
-      form_images_target: "item",
-      form_exif_target: "item",
-      action: "form-exif:populated->form-images#itemExifPopulated",
-      image_uuid: img_id_for_dom,
-      image_status: "good",
-      geocode: sibling_geocode(image),
-      exif_date: sibling_exif_date(image)
-    }
+    data = item_target_data(img_id_for_dom, "good")
+    return data unless @exif_controller
+
+    data[:geocode] = sibling_geocode(image)
+    data[:exif_date] = sibling_exif_date(image)
+    data
   end
 
-  # Only the image's EXIF location, and only when present -- an empty
-  # string tells the form-exif controller to leave the observation's
+  # Only the image's EXIF location, and only when present. An empty
+  # string tells the EXIF controller to leave the observation's
   # coordinates alone.
   def sibling_geocode(image)
     info = @exif_data[image&.id] || {}
@@ -153,7 +180,7 @@ class Components::Form::UploadGallery < Components::Base
     { lat: info[:lat], lng: info[:lng], alt: info[:alt] }.to_json
   end
 
-  # The reflection's date as the SimpleDate the form-exif controller
+  # The reflection's date as the SimpleDate the EXIF controller
   # transfers onto the observation.
   def sibling_exif_date(image)
     SimpleDate.from_date(image&.when)&.to_json
@@ -179,7 +206,7 @@ class Components::Form::UploadGallery < Components::Base
   def register_thumbnail(carousel, image, status:)
     img_id_for_dom = image&.id || "img_id_missing"
     carousel.thumb(id: "carousel_thumbnail_#{img_id_for_dom}",
-                   data: { form_images_target: "thumbnail",
+                   data: { "#{@upload_controller}-target": "thumbnail",
                            image_uuid: img_id_for_dom,
                            image_status: status }) do
       render(Components::ImageGallery::Thumbnail.new(

@@ -192,6 +192,26 @@ svg.placeholder {
 //
 
 .banner-image-wrap {
-  height: 300px;
   width: 100%;
+
+  &:has(img:not(.d-none)) {
+    height: 300px;
+  }
+
+  // The form is much narrower than the page layout this banner
+  // renders on, so it uses a shorter crop height.
+  &.banner-image-wrap-form:has(img:not(.d-none)) {
+    height: 200px;
+  }
+}
+
+.profile-image-wrap {
+  width: 300px;
+  height: auto;
+}
+
+#account_profile_form .image-add-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }

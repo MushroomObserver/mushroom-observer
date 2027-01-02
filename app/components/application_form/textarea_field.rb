@@ -18,6 +18,11 @@ class Components::ApplicationForm < Superform::Rails::Form
     public :between_slot, :label_end_slot, :prepend_slot, :append_slot,
            :help_slot
 
+    # monospace: is specific to TextareaField -- appends text-monospace.
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS + [:monospace]
+    end
+
     def initialize(field, wrapper_options: {}, **attributes)
       super(field, **attributes)
       @wrapper_options = wrapper_options

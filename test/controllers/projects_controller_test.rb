@@ -33,12 +33,7 @@ class ProjectsControllerTest < FunctionalTestCase
         "end_date(1i)" => end_date&.year,
         "end_date(2i)" => end_date&.month,
         "end_date(3i)" => end_date&.day,
-        dates_any: opts.fetch(:dates_any, "false"),
-        upload: {
-          license_id: licenses(:ccnc25).id,
-          copyright_holder: "Someone Else",
-          copyright_year: 2023
-        }
+        dates_any: opts.fetch(:dates_any, "false")
       }
     }
   end
@@ -389,6 +384,170 @@ class ProjectsControllerTest < FunctionalTestCase
     assert_flash_success([:add_project_success, :add_members_with_editing])
   end
 
+  # A reuse pick (Images::ReuseController#update) redirects here with
+  # image_id= -- the new form stages it in memory, same as a deferred
+  # upload, so Create attaches it without a second pick. A new
+  # project has no attached image to fall back to, so Reset stays
+  # hidden even with a pick staged.
+  def test_new_stages_reuse_picked_image
+    image = images(:disconnected_coprinus_comatus_image)
+
+    login("rolf")
+    get(:new, params: { image_id: image.id.to_s })
+
+    assert_response(:success)
+    assert_select("input[type='hidden'][name='project[image_id]']" \
+                  "[value='#{image.id}']")
+    assert_select("a", text: :image_reset_pick.l, count: 0)
+  end
+
+  def test_create_project_attaches_deferred_image
+    title = "Project With A Deferred Image"
+    image = images(:disconnected_coprinus_comatus_image)
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_equal(image, project.image)
+  end
+
+  def test_create_project_logs_reused_image_as_reused
+    title = "Project With A Reused Image"
+    image = images(:disconnected_coprinus_comatus_image)
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_match(/log_image_reused/, project.rss_log.notes)
+    assert_no_match(/log_image_created/, project.rss_log.notes)
+  end
+
+  # Images::Uploadable#find_existing_new_attached_image applies edited
+  # copyright/license/notes to the deferred image's record, confirming
+  # it's not a no-op when there's no new file.
+  def test_create_project_edits_deferred_image_copyright_metadata
+    title = "Project Editing A Deferred Image"
+    image = images(:disconnected_coprinus_comatus_image)
+    assert_equal(rolf, image.user)
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+    params[:project][:image] = {
+      copyright_holder: "Edited Holder",
+      "when(1i)" => "2020", "when(2i)" => "3", "when(3i)" => "4",
+      license_id: licenses(:ccnc25).id.to_s,
+      notes: "Edited notes"
+    }
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_equal(image, project.image)
+    image.reload
+    assert_equal("Edited Holder", image.copyright_holder)
+    assert_equal(Date.new(2020, 3, 4), image.when)
+    assert_equal(licenses(:ccnc25), image.license)
+    assert_equal("Edited notes", image.notes)
+    assert_flash_success([:add_project_success, :add_members_with_editing])
+  end
+
+  # Reusing someone else's image must not rewrite their copyright/
+  # license/notes -- the Project still attaches it, but the edit is
+  # dropped and the user is warned instead of it happening silently.
+  def test_create_project_cannot_edit_foreign_image_metadata
+    title = "Project Reusing A Foreign Image"
+    image = images(:amateur_image)
+    assert_not_equal(rolf, image.user)
+    original_holder = image.copyright_holder
+    original_when = image.when
+    original_license = image.license
+    original_notes = image.notes
+    params = build_params(title, "summary")
+    params[:project][:image_id] = image.id.to_s
+    params[:project][:image] = {
+      copyright_holder: "Edited Holder",
+      "when(1i)" => "2020", "when(2i)" => "3", "when(3i)" => "4",
+      license_id: licenses(:ccnc25).id.to_s,
+      notes: "Edited notes"
+    }
+
+    post_requires_login(:create, params)
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_equal(image, project.image)
+    image.reload
+    assert_equal(original_holder, image.copyright_holder)
+    assert_equal(original_when, image.when)
+    assert_equal(original_license, image.license)
+    assert_equal(original_notes, image.notes)
+    assert_flash_warning(
+      [:runtime_image_reuse_metadata_not_editable,
+       :add_project_success, :add_members_with_editing]
+    )
+  end
+
+  # The file rides along with the create request, instead of
+  # forwarding a previously-uploaded image's id. See the deferred-id
+  # test above.
+  def test_create_project_with_uploaded_file
+    setup_image_dirs
+    title = "Project With An Uploaded Image"
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    params = build_params(title, "summary")
+    params[:project][:image] = {
+      file: file,
+      copyright_holder: "Someone Else",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
+      license_id: rolf.license.id.to_s
+    }
+
+    File.stub(:rename, false) do
+      post_requires_login(:create, params)
+    end
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    image = project.image
+    assert_not_nil(image, "Project should have an attached image")
+    assert_equal("Someone Else", image.copyright_holder)
+    assert_equal(2020, image.when.year)
+    assert_equal(rolf.license, image.license)
+  end
+
+  def test_create_project_with_uploaded_file_save_failure
+    setup_image_dirs
+    title = "Project With A Failed Image Upload"
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    params = build_params(title, "summary")
+    params[:project][:image] = {
+      file: file, copyright_holder: "Someone Else",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
+      license_id: rolf.license.id.to_s
+    }
+    bad_image = images(:peltigera_image)
+
+    bad_image.stub(:save, false) do
+      Image.stub(:new, bad_image) do
+        post_requires_login(:create, params)
+      end
+    end
+
+    project = Project.find_by(title: title)
+    assert_not_nil(project, "Cannot find Project")
+    assert_nil(project.image)
+  end
+
   def test_create_project_with_any_dates
     title = "Project without start or end"
     start = Time.zone.today
@@ -498,6 +657,104 @@ class ProjectsControllerTest < FunctionalTestCase
     assert(project.open_membership)
     assert_equal(start_date, project.start_date)
     assert_equal(end_date, project.end_date)
+  end
+
+  # Replacing a project's existing image (not removing it, not
+  # attaching its first one) is the only path that logs via
+  # log_create_for/log_reuse_for rather than log_remove_from.
+  def test_update_project_replaces_existing_image
+    project = projects(:eol_project)
+    new_image = images(:disconnected_coprinus_comatus_image)
+    assert_not_equal(new_image, project.image)
+    params = build_params(project.title, project.summary.to_s)
+    params[:id] = project.id
+    params[:project][:image_id] = new_image.id.to_s
+
+    put_requires_user(:update, { action: :show }, params)
+
+    project.reload
+    assert_equal(new_image, project.image)
+  end
+
+  # A failed replacement upload must not clear the banner that's
+  # already there -- only an explicitly blank image_id does that.
+  def test_update_project_failed_replacement_upload_preserves_image
+    setup_image_dirs
+    project = projects(:eol_project)
+    existing_image = project.image
+    assert_not_nil(existing_image)
+
+    file = Rack::Test::UploadedFile.new(
+      Rails.root.join("test/images/Coprinus_comatus.jpg").to_s, "image/jpeg"
+    )
+    params = build_params(project.title, project.summary.to_s)
+    params[:id] = project.id
+    params[:project][:image_id] = existing_image.id.to_s
+    params[:project][:image] = {
+      file: file, copyright_holder: "Someone Else",
+      "when(1i)" => "2020", "when(2i)" => "1", "when(3i)" => "1",
+      license_id: rolf.license.id.to_s
+    }
+    bad_image = images(:peltigera_image)
+
+    bad_image.stub(:save, false) do
+      Image.stub(:new, bad_image) do
+        put_requires_user(:update, { action: :show }, params)
+      end
+    end
+
+    project.reload
+    assert_equal(existing_image, project.image)
+  end
+
+  # A reused image's edited copyright metadata must not persist when
+  # the rest of the submission fails validation.
+  def test_update_project_invalid_does_not_persist_copyright_edit
+    project = projects(:eol_project)
+    image = images(:disconnected_coprinus_comatus_image)
+    assert_equal(project.user, image.user)
+    original_holder = image.copyright_holder
+    start_date = Time.zone.today
+    params = build_params(
+      project.title, project.summary,
+      start_date: start_date, end_date: start_date - 1.day, dates_any: false
+    ).merge(id: project.id)
+    params[:project][:image_id] = image.id.to_s
+    params[:project][:image] = {
+      copyright_holder: "Edited Holder",
+      "when(1i)" => image.when.year.to_s, "when(2i)" => image.when.month.to_s,
+      "when(3i)" => image.when.day.to_s, license_id: image.license_id.to_s,
+      notes: image.notes.to_s
+    }
+
+    login(project.user.login)
+    patch(:update, params: params)
+
+    assert_unprocessable
+    assert_equal(original_holder, image.reload.copyright_holder)
+  end
+
+  # Same gap as the Profile form's test_update_invalid_user_keeps_reset_
+  # for_staged_image -- the Reset link staged by an image pick must
+  # survive the invalid re-render, not just the initial GET.
+  def test_update_project_invalid_keeps_reset_for_staged_image
+    project = projects(:eol_project)
+    other_image = images(:disconnected_coprinus_comatus_image)
+    start_date = Time.zone.today
+    params = build_params(
+      project.title, project.summary,
+      start_date: start_date, end_date: start_date - 1.day, dates_any: false
+    ).merge(id: project.id)
+    params[:project][:image_id] = other_image.id.to_s
+
+    login(project.user.login)
+    patch(:update, params: params)
+
+    assert_unprocessable
+    assert_select("a[href=?]",
+                  project_admin_path(project_id: project.id),
+                  { text: :image_reset_pick.l },
+                  "Reset link should be offered")
   end
 
   def test_update_project_end_before_start
@@ -782,79 +1039,6 @@ class ProjectsControllerTest < FunctionalTestCase
         end
       end
     end
-  end
-
-  def image_setup
-    setup_image_dirs
-    Rack::Test::UploadedFile.new(
-      Rails.root.join("test/images/sticky.jpg").to_s, "image/jpeg"
-    )
-  end
-
-  def test_add_banner_image
-    file = image_setup
-    num_images = Image.count
-    params = build_params("With background", "With background")
-    project = projects(:eol_project)
-    params[:id] = project.id
-    params[:project][:upload][:image] = file
-    File.stub(:rename, false) do
-      login("rolf", "testpassword")
-      put(:update, params: params)
-    end
-    assert_redirected_to(project_path(project.id))
-    assert_flash_success
-
-    project.reload
-    assert_equal(num_images + 1, Image.count)
-    assert_equal(Image.last.id, project.image_id)
-    upload = params[:project][:upload]
-    assert_equal(upload[:copyright_holder],
-                 project.image.copyright_holder)
-    assert_equal(upload[:copyright_year], project.image.when.year)
-    assert_equal(upload[:license_id], project.image.license_id)
-  end
-
-  def test_bad_banner_image
-    file = image_setup
-    num_images = Image.count
-    params = build_params("Bad banner", "Bad banner")
-    project = projects(:eol_project)
-    params[:id] = project.id
-    params[:project][:upload][:image] = file
-    image = images(:peltigera_image)
-    image.stub(:process_image, false) do
-      File.stub(:rename, false) do
-        login("rolf", "testpassword")
-        Image.stub(:new, image) do
-          put(:update, params: params)
-        end
-      end
-    end
-
-    project.reload
-    assert_equal(num_images, Image.count)
-  end
-
-  def test_fail_save_banner_image
-    file = image_setup
-    num_images = Image.count
-    params = build_params("Bad banner", "Bad banner")
-    project = projects(:eol_project)
-    params[:id] = project.id
-    params[:project][:upload][:image] = file
-    image = images(:peltigera_image)
-    image.stub(:save, false) do
-      File.stub(:rename, false) do
-        login("rolf", "testpassword")
-        Image.stub(:new, image) do
-          put(:update, params: params)
-        end
-      end
-    end
-
-    project.reload
-    assert_equal(num_images, Image.count)
   end
 
   def test_fail_update

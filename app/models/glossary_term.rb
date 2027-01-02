@@ -65,6 +65,7 @@ class GlossaryTerm < AbstractModel
       { images: [:copyright_changes,
                  :glossary_terms,
                  :image_votes,
+                 :license,
                  :observations,
                  :profile_users,
                  :project_images,
@@ -109,16 +110,42 @@ class GlossaryTerm < AbstractModel
     images.push(image)
   end
 
+  # `images.delete` is a has_many :through -- it removes the join row
+  # immediately, not on save. Wrapped in a transaction with the thumb
+  # reassignment so a failed save (e.g. must_have_description_or_image,
+  # removing the last image from a description-less term) rolls the
+  # detach back too, instead of leaving thumb_image_id pointing at an
+  # image no longer in `images`.
   def remove_image(image)
-    images.delete(image) if images.member?(image)
-    return unless thumb_image == image
+    return true unless images.member?(image)
 
-    self.thumb_image = images.first
-    save
+    success = true
+    GlossaryTerm.transaction do
+      images.delete(image)
+      next unless thumb_image == image
+
+      self.thumb_image = images.first
+      success = save
+      raise(ActiveRecord::Rollback) unless success
+    end
+    success
   end
 
   def other_images
     images.where.not(id: thumb_image_id)
+  end
+
+  # List of attached images, thumbnail first, the rest in #show's
+  # other_images order (vote_cache descending) -- feeds the edit
+  # form's good_image_ids with the term's current images alongside
+  # any pending uploads. Sorts the already-loaded `images` in memory,
+  # not `other_images.order(...)` -- that scoped query would issue a
+  # fresh, non-eager-loaded fetch, losing show_includes' preloaded
+  # :license and tripping strict_loading in the edit form.
+  def images_sorted
+    images.sort_by do |img|
+      [img.id == thumb_image_id ? 0 : 1, -(img.vote_cache || 0)]
+    end
   end
 
   ##############################################################################

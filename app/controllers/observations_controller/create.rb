@@ -60,7 +60,7 @@ module ObservationsController::Create
     @observation.log(:log_observation_created, user: @user)
 
     update_naming(naming_params_dig(:reasons))
-    attach_good_images
+    attach_and_persist_good_images
     update_projects
     update_species_lists
     save_collection_number
@@ -102,7 +102,13 @@ module ObservationsController::Create
     @vote = Vote.construct(naming_params_dig(:vote), @naming)
     update_good_images
     @exif_data = get_exif_data(@good_images) # in case of form reload
-    create_image_objects_and_update_bad_images
+    @bad_images = []
+    @observation.thumb_image_id = nil if @observation.thumb_image_id&.<= 0
+  end
+
+  def attach_and_persist_good_images
+    attach_good_images
+    persist_good_image_edits!
   end
 
   def try_to_save_new_observation

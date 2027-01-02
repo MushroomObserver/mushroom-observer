@@ -34,7 +34,8 @@ class AccountAPIKeysSystemTest < ApplicationSystemTestCase
     assert_selector("body.api_keys__index")
     assert_flash_success(:account_api_keys_create_success)
 
-    new_api_key = APIKey.last
+    new_api_key = APIKey.find_by(notes: "New key idea")
+    assert_not_nil(new_api_key, "Cannot find APIKey")
     within("#account_api_keys_table") do
       assert_selector("#api_key_#{new_api_key.id}")
       assert_selector("#notes_#{new_api_key.id} span.current_notes",

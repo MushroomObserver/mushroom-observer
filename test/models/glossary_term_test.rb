@@ -133,6 +133,22 @@ class GlossaryTermTest < UnitTestCase
     assert_equal(0, glossary_term.images.length)
   end
 
+  def test_images_sorted
+    glossary_term = glossary_terms(:plane_glossary_term)
+    thumb = glossary_term.thumb_image
+    assert(thumb)
+    others = glossary_term.other_images.order(vote_cache: :desc).to_a
+
+    assert_equal([thumb, *others], glossary_term.images_sorted)
+  end
+
+  def test_images_sorted_no_thumb
+    glossary_term = glossary_terms(:no_images_glossary_term)
+    assert_nil(glossary_term.thumb_image)
+
+    assert_equal([], glossary_term.images_sorted)
+  end
+
   def test_validations
     term = GlossaryTerm.new(name: nil, description: "xxx")
     assert(term.invalid?, "GlossaryTerm must have a name")

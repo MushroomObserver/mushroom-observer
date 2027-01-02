@@ -22,8 +22,8 @@ class TranslationsSystemTest < ApplicationSystemTestCase
         # assert_equal(greek_one.downcase, greek_one)
 
         I18n.with_locale(initial_locale) do
-          assert_selector("#translators_credit")
-          within("#translators_credit") do
+          assert_selector("#footer")
+          within("#footer") do
             click_link("translations_index_link")
           end
           assert_selector("body.translations__index")

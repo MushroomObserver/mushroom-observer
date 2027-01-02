@@ -28,6 +28,14 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     attr_reader :wrapper_options
 
+    # Keys CheckboxField reads from wrapper_options, beyond
+    # BASE_WRAPPER_OPTIONS -- label_for/label_position control
+    # boolean-mode rendering order, label_row_class targets the inner
+    # flex row holding the label + checkbox.
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS + [:label_for, :label_position, :label_row_class]
+    end
+
     def initialize(field, *options, wrapper_options: {}, **attributes)
       # MO convention: array-mode options arrive as Rails-shape
       # `[label, value]` pairs (matching `select_field` and
@@ -200,7 +208,7 @@ class Components::ApplicationForm < Superform::Rails::Form
     # that row, not as a flex item beside it.
     def render_boolean_with_wrapper(label_for: checkbox_id, &checkbox_block)
       div(class: boolean_wrap_class) do
-        div(class: "d-flex align-items-center") do
+        div(class: label_row_class) do
           label_attrs = label_attributes
           label_attrs = label_attrs.merge(for: label_for) if label_for
           label(**label_attrs) { render_boolean_content(&checkbox_block) }
@@ -265,6 +273,15 @@ class Components::ApplicationForm < Superform::Rails::Form
       classes = "checkbox"
       classes += " #{wrapper_options[:wrap_class]}" if wrap_class?
       classes
+    end
+
+    # `wrap_class` targets the outer wrapper; this is the inner flex
+    # row holding the label + checkbox themselves -- e.g. centering
+    # a checkbox in a narrow card footer needs `justify-content-
+    # center` here, not on the outer div.
+    def label_row_class
+      class_names("d-flex align-items-center",
+                  wrapper_options[:label_row_class])
     end
 
     # Array mode has no help block below the row, so its per-option

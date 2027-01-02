@@ -1,6 +1,23 @@
 # frozen_string_literal: true
 
 class Components::ApplicationForm < Superform::Rails::Form
+  # Wrapper-option keys common to (almost) every field type. A field
+  # class that reads a `wrapper_options[:key]` beyond this set
+  # declares that key via `self.wrapper_options_keys` (e.g.
+  # CheckboxField, DateField) -- the helper methods below slice using
+  # the target field class's method instead of one shared list, so a
+  # new key is declared once, in the file that reads it.
+  BASE_WRAPPER_OPTIONS = [:label, :label_colon, :help, :help_collapse,
+                          :help_well, :help_placement, :prefs,
+                          :inline, :wrap_class, :wrap_data, :label_appends,
+                          :button, :button_data, :button_text, :button_href,
+                          :button_type,
+                          :button_variant, :button_size, :button_target,
+                          :button_rel, :button_title, :button_icon, :addon,
+                          :addon_position,
+                          :label_class, :label_data, :label_aria,
+                          :label_sr_only].freeze
+
   # Mixin providing all Bootstrap-styled field helper methods.
   # Included by Components::ApplicationForm; requires the including class
   # to provide Superform's +field+ and +render+ methods.
@@ -9,19 +26,6 @@ class Components::ApplicationForm < Superform::Rails::Form
   # set of field helpers available in form components.
   module FieldHelpers
     include Components::Button::Styling
-
-    # Wrapper option keys that should not be passed to the field itself
-    WRAPPER_OPTIONS = [:label, :label_colon, :help, :help_collapse,
-                       :help_well, :help_placement, :prefs,
-                       :inline, :wrap_class, :wrap_data, :label_appends,
-                       :button, :button_data, :button_text, :button_href,
-                       :button_type,
-                       :button_variant, :button_size, :button_target,
-                       :button_rel, :button_title, :button_icon, :addon,
-                       :addon_position,
-                       :monospace, :label_class, :label_data, :label_aria,
-                       :label_position, :width, :label_sr_only,
-                       :label_for].freeze
 
     # Text field with label and Bootstrap form-group wrapper
     # @param field_name [Symbol] the field name
@@ -41,8 +45,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     #   `with_help`
     def text_field(field_name, **options)
       options = auto_label_for_prefs(field_name, options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*TextField.wrapper_options_keys)
+      field_opts = options.except(*TextField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: field_opts[:value])
       field_component = f.text(
@@ -66,10 +70,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     #   `with_append`, `with_help`
     def textarea_field(field_name, **options)
       options = auto_label_for_prefs(field_name, options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
-
-      # `monospace:` is handled by TextareaField itself via wrapper_options.
+      wrapper_opts = options.slice(*TextareaField.wrapper_options_keys)
+      field_opts = options.except(*TextareaField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: field_opts[:value])
       field_component = f.textarea(
@@ -107,8 +109,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # rubocop:enable MO/NoLongCommentBlock
     def checkbox_field(field_name, *choices, **options, &block)
       options = auto_label_for_prefs(field_name, options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*CheckboxField.wrapper_options_keys)
+      field_opts = options.except(*CheckboxField.wrapper_options_keys)
 
       # In collection/block mode (`*choices` or `&block`), `value:` is
       # the array-of-checked-ids that drives `checked` state, NOT a
@@ -135,8 +137,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     #   radio_field(:target, [1, "Option 1"], [2, "Option 2"])
     def radio_field(field_name, *choices, **options)
       options = auto_label_for_prefs(field_name, options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*RadioField.wrapper_options_keys)
+      field_opts = options.except(*RadioField.wrapper_options_keys)
 
       # `value:` (String-form path) only carries the selected option for
       # `option_checked?`; strip it from the attributes the field
@@ -163,8 +165,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     #   `with_between`, `with_append`, `with_help`
     def select_field(field_name, options_list, **options)
       options = auto_label_for_prefs(field_name, options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*SelectField.wrapper_options_keys)
+      field_opts = options.except(*SelectField.wrapper_options_keys)
 
       # `value:` only carries the selected option in the String-form
       # path; `<select>` itself takes no `value=` attribute, so drop
@@ -189,8 +191,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # All wrapper options same as text_field
     # @yield [field_component] Optional block to set slots
     def date_field(field_name, **options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*DateField.wrapper_options_keys)
+      field_opts = options.except(*DateField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: field_opts[:value])
       field_component = f.date(
@@ -211,8 +213,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # @yield [field_component] Optional block to set slots:
     #   `with_between`, `with_append`, `with_help`
     def password_field(field_name, **options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*TextField.wrapper_options_keys)
+      field_opts = options.except(*TextField.wrapper_options_keys)
 
       # Default the input value to "" -- otherwise Rails fills the
       # field with the model's stored password hash when the form
@@ -275,8 +277,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     #   `with_between`, `with_append`, `with_help`
     def number_field(field_name, **options)
       options = auto_label_for_prefs(field_name, options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*TextField.wrapper_options_keys)
+      field_opts = options.except(*TextField.wrapper_options_keys)
 
       # Default `min: 1`. Callers who want a different minimum pass
       # `min: <n>` explicitly; `min: nil` opts out.
@@ -301,10 +303,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # All wrapper options same as text_field
     # @yield [field_component] Optional block to set slots
     def static_field(field_name, **options)
-      # For static fields, :value is a wrapper option (displayed text)
-      static_wrapper_opts = WRAPPER_OPTIONS + [:value]
-      wrapper_opts = options.slice(*static_wrapper_opts)
-      field_opts = options.except(*static_wrapper_opts)
+      wrapper_opts = options.slice(*StaticTextField.wrapper_options_keys)
+      field_opts = options.except(*StaticTextField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: wrapper_opts[:value])
       field_component = f.static(
@@ -324,10 +324,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # All wrapper options same as text_field
     # @yield [field_component] Optional block to set slots
     def read_only_field(field_name, **options)
-      # For read_only fields, :value is a wrapper option (displayed text)
-      read_only_wrapper_opts = WRAPPER_OPTIONS + [:value, :text]
-      wrapper_opts = options.slice(*read_only_wrapper_opts)
-      field_opts = options.except(*read_only_wrapper_opts)
+      wrapper_opts = options.slice(*ReadOnlyField.wrapper_options_keys)
+      field_opts = options.except(*ReadOnlyField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: wrapper_opts[:value])
       field_component = f.read_only(
@@ -352,8 +350,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # @yield [field_component] Optional block to set slots:
     #   `with_between`, `with_append`
     def file_field(field_name, **options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*FileField.wrapper_options_keys)
+      field_opts = options.except(*FileField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: field_opts[:value])
       field_component = f.file(
@@ -375,8 +373,8 @@ class Components::ApplicationForm < Superform::Rails::Form
     # @yield [field_component] Optional block to set slots:
     #   `with_between`, `with_append`, `with_help`, `with_label_append`
     def autocompleter_field(field_name, type:, textarea: false, **options)
-      wrapper_opts = options.slice(*WRAPPER_OPTIONS)
-      field_opts = options.except(*WRAPPER_OPTIONS)
+      wrapper_opts = options.slice(*AutocompleterField.wrapper_options_keys)
+      field_opts = options.except(*AutocompleterField.wrapper_options_keys)
 
       f = resolve_field(field_name, value: field_opts[:value])
       field_component = f.autocompleter(

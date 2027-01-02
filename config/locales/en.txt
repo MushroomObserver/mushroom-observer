@@ -579,7 +579,6 @@
   reload: reload
   # remove an image from an observation, or an observation from a project
   remove: remove
-  remove_photo: Remove photo
   save: save
   save_changes: save changes
   save_edits: save edits
@@ -598,9 +597,8 @@
   updating: updating
   # upload an image or checklist
   upload: upload
-  upload_photo: Upload photo
-  upload_new_photo: Upload new photo
-  reuse_photo: Reuse photo
+  image_attachment_reuse: Reuse existing
+  image_attachment_upload: Upload new
   use: use
   record: record
   identify: identify
@@ -707,9 +705,9 @@
   removed_from_project: Removed [object] from "[project]".
   removed_from_project_with_siblings: 'Removed all [count] observations of this collection from "[project]".'
   select_file: Select or drop files...
-  select_photos: Select Photos
   take_photo: Take Photo
-  drop_or_paste_images: "Drop or paste images anywhere, or"
+  drop_or_paste_images: "Or drop or paste images anywhere"
+  drop_or_paste_image: "Or drop or paste an image anywhere"
   no_file_selected: No file selected.
   see_message_below: See message below.
   "yes": "yes"
@@ -1656,7 +1654,7 @@
 
   # observations/images/remove
   image_remove_remove: Remove
-  image_remove_title: Remove Images from [name]
+  image_reset_pick: Reset
 
   # images/reuse
   image_reuse_all_users: All images
@@ -1665,8 +1663,16 @@
   image_reuse_on_reflection_companion_existing: That observation is a read-only reflection of its imported source, so the image goes on its linked [:companion_observation] for the same specimen.
   image_reuse_title: Reuse Image for [name]
   image_reuse_id: Image ID
+  image_reuse_pattern: Image search
   image_reuse_reuse: Reuse
+  image_reuse_search: Search
   image_reuse_id_help: Either click one of the images below, or if you know the image ID, just enter it here and click '[:image_reuse_reuse]'.
+  image_reuse_pattern_help: Either click one of the images below, or search to narrow them down.
+  image_reuse_select: Select
+  image_reuse_modal_title: Reuse an image
+  image_reuse_modal_title_multi: Reuse images
+  image_reuse_save_choices: Save choices
+  image_reuse_back_to_form: Back to form
 
   # images/show
   image_show_inquiry: Send Commercial Inquiry
@@ -2416,8 +2422,6 @@
 
   # glossary_term#show
   show_glossary_term: Show Glossary Term
-  show_glossary_term_reuse_image: Add Example
-  show_glossary_term_remove_image: Remove Examples
   show_glossary_term_creator: Creator of this Glossary Term
   show_glossary_term_editor: "[:editors.ti]"
   show_glossary_term_editors: "[:editors.ti]"
@@ -2440,6 +2444,7 @@
   edit_glossary_term: "[:edit_object(type=:glossary_term)]"
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
+  form_glossary_term_upload_error: Something went wrong while uploading image. Skipping it for now. You can try uploading it again later.
 
 
   # glossary_term errors
@@ -3043,6 +3048,7 @@
   checklist_taxon: taxon
   checklist_taxa: taxa
   project_banner_login_prompt: More information about this project and the names listed below is available if you log in.
+  project_current_image_none: No image yet.
 
   # theme/color_themes
   color_themes_text: "**General Concept:** The [:app_title] website provides a number of color themes, some based on different groups of mushrooms. By default the simple clean \"Black on White\" theme is used. However, a [:user] can choose to use a particular theme throughout the site by selecting the theme on the [:user] preference page.\n\nThe idea of using mushrooms for color follows in the tradition of using mushrooms to dye fabrics. Each color in a mushroom theme was pulled from a photograph included in the site from the given group. The colors attempt to express the characteristic colors of the group. In a few cases, the [:images] were adjusted using an automatic color balance operation in order to get a more characteristic color.\n\nThe following links describe each of the available themes including links to the [:images] the colors were extracted from:"
@@ -3518,7 +3524,7 @@
   form_projects_title: "[:title.ti]"
   form_projects_open_membership: Enable users to add themselves and disable shared editing
   form_projects_where: Optional Project Location
-  form_projects_image_upload: Upload photo
+  form_projects_image_crop_hint: Image will be cropped from the center to a wide banner shape, regardless of original shape
   form_projects_accept_any_dates: Accept any dates
   form_projects_enforce_date_range: Enforce date range
 
@@ -4306,14 +4312,12 @@
   runtime_no_update: Unable to update [type].
   runtime_not_owner_id: "You are not the owner of [type] #[value]."
   runtime_removed: Successfully removed [type].
-  runtime_removed_from: Successfully removed [type] from [name].
   runtime_removed_id: "Successfully removed [type] #[value]."
   runtime_removed_id_from: "Successfully removed [type] #[value] from [name]."
   runtime_spiders_begone: Spiders Begone! Please login (mushroomobserver.org/account/login/new) to access this page.
   runtime_updated_at: Successfully updated [type].
   runtime_updated_id: "Successfully updated [type] #[value]."
   runtime_updated_name: Successfully updated [type] '[value]'.
-  runtime_uploaded_name: Successfully uploaded [type] '[value]'.
 
   # One-time-use messages.
   runtime_bad_qr_code: "Bad QR code: [code]."
@@ -4334,7 +4338,6 @@
   runtime_destroy_description_not_admin: Only a description's admins can delete that description.
   runtime_duplicate_rank: "Rank appears twice: '[rank]'"
   runtime_image_updated_notes: "Updated notes on image #[id]."
-  runtime_image_uploaded: Uploaded image '[name]'.
   runtime_invalid_for_rank: "Name is invalid for the rank [rank]: '[name]'"
   runtime_invalid_rank: "Ranks are out of order: '[line_rank]' is the same as or below '[rank]'"
   runtime_location_merge_failed: Failed to merge observation [name].
@@ -4393,11 +4396,10 @@
   runtime_form_comments_edit_success: "[:runtime_updated_id(type=:comment,value=id)]"
   runtime_image_destroy_success: "[:runtime_destroyed_id(type=:image,value=id)]"
   runtime_image_edit_success: "[:runtime_updated_id(type=:image,value=id)]"
-  runtime_image_invalid_image: "[:runtime_invalid(type=:image,value=name)]"
   runtime_image_remove_success: "[:runtime_removed_id(type=:image,value=id)]"
   runtime_image_reuse_invalid_id: "[:runtime_no_match_id(type=:image,value=id)]"
+  runtime_image_reuse_metadata_not_editable: Your other changes were saved, but you can't edit the copyright, license, or notes on an image you don't own.
   runtime_image_reuse_success: "[:runtime_added_id(type=:image,value=id)]"
-  runtime_image_uploaded_image: "[:runtime_uploaded_name(type=:image,value=name)]"
   runtime_invalid_classification: "[:runtime_no_parse(value=text)]"
   runtime_invalid_sort_order: "Can't figure out how to sort [types] by :[order_by]."
   runtime_invalid_source_type: "[:runtime_invalid(type=:source)]"
@@ -4417,10 +4419,7 @@
   runtime_observation_success: "[:runtime_created_id(type=:observation,value=id)]"
   runtime_prefs_success: "[:runtime_updated_at(type=:preferences)]"
   runtime_project_add_observation_success: "[:runtime_added_id_to(type=:observation,value=id)]"
-  runtime_profile_invalid_image: "[:runtime_invalid(type=:image,value=name)]"
-  runtime_profile_removed_image: "[:runtime_removed_from(type=:image,name=:profile)]"
   runtime_profile_success: "[:runtime_updated_at(type=:profile)]"
-  runtime_profile_uploaded_image: "[:runtime_uploaded_name(type=:image,value=name)]"
   runtime_sequence_success: "[:runtime_created_id(type=:SEQUENCE,value=id)]"
   sequence_on_reflection_companion_created: That observation is a read-only reflection of its imported source, so Mushroom Observer created a linked [:companion_observation] for your sequence. The two are grouped as one occurrence for the same specimen.
   sequence_on_reflection_companion_existing: That observation is a reflection of its imported source, so your sequence goes on its linked [:companion_observation] for the same specimen.
@@ -4457,7 +4456,6 @@
   runtime_email_new_password_success: Password successfully changed. New password has been sent to your email account.
   runtime_form_names_misspelling_bad: The alternate spelling you entered is not recognized.
   runtime_form_names_misspelling_same: Correct spelling and incorrect spelling are the same!
-  runtime_image_changed_your_image: "Changed your profile image to image #[id]."
   runtime_image_move_failed: "Something went wrong on the server and we failed to save image #[id]. Please try again."
   runtime_image_process_failed: "Something went wrong on the server and we failed to process image #[id]. Please try again."
   runtime_name_for_description_not_found: Sorry, the name this description belongs to no longer exists.

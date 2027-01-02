@@ -16,11 +16,9 @@ module Observations
     # Inputs: params[:id] (image)
     #   params[:comment][:summary]
     #   params[:comment][:comment]
-    # Outputs: @image, @licenses
+    # Outputs: @image
     def edit
       return unless (@image = find_image!)
-
-      @licenses = current_license_names_and_ids
       return unless check_image_permission?
 
       init_project_vars_for_add_or_edit(@image)
@@ -29,8 +27,6 @@ module Observations
 
     def update
       return unless (@image = find_image!)
-
-      @licenses = current_license_names_and_ids
       return unless check_image_permission?
 
       @image.current_user = @user
@@ -54,7 +50,6 @@ module Observations
       render(
         Views::Controllers::Observations::Images::Edit.new(
           image: @image,
-          licenses: @licenses,
           projects: @projects,
           submitted_project_ids: @submitted_project_ids,
           user: @user
@@ -65,10 +60,6 @@ module Observations
 
     def find_image!
       find_or_goto_index(Image, params[:id].to_s)
-    end
-
-    def current_license_names_and_ids
-      License.available_names_and_ids(@image.license)
     end
 
     # Checkedness is read off `obs_or_img.project_ids` directly by

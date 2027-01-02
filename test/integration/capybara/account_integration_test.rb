@@ -530,17 +530,20 @@ class AccountIntegrationTest < CapybaraIntegrationTestCase
     assert_equal("Merula Marshwell", mary.name)
     assert_equal(locations(:mitrula_marsh), mary.location)
 
-    # Reuse one of mary's images for profile
+    # Reuse one of mary's images for profile. The pick only stages
+    # the id in the form -- nothing attaches until Save (Images::
+    # ReuseController#update redirects back here with image_id=);
+    # Remove is a Stimulus-driven client-side toggle, so it needs a
+    # JS-capable driver -- this rack_test integration test can't
+    # exercise it; see ImageUploadSystemTest#
+    # test_profile_remove_reveals_add_controls for that coverage.
     assert_nil(mary.image_id)
     visit(edit_account_profile_path)
-    click_on(:reuse_photo.l)
-    first(:button, class: "image-link").click
-    assert_not_nil(mary.reload.image_id)
+    click_on(:image_attachment_reuse.l)
+    first(:button, text: :use.ti).click
 
-    # Click the button on user profile edit page to remove image
-    visit(edit_account_profile_path)
-    click_button(:remove_photo.l)
-    assert_flash(:runtime_profile_removed_image)
     assert_nil(mary.reload.image_id)
+    within("#account_profile_form") { click_commit }
+    assert_not_nil(mary.reload.image_id)
   end
 end

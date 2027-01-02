@@ -52,6 +52,10 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     attr_reader :wrapper_options, :field, :attributes
 
+    def self.wrapper_options_keys
+      BASE_WRAPPER_OPTIONS
+    end
+
     def initialize(field, *collection, wrapper_options: {}, **attributes)
       super()
       @field = field

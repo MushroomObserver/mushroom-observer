@@ -218,7 +218,7 @@ export default class BaseAutocompleterController extends Controller {
 
   /**
    * Reinitialize autocompleter type at runtime. Called externally by other
-   * controllers (e.g., map, geocode, form-exif) to change the autocompleter
+   * controllers (e.g., map, geocode, form-images--exif) to change the autocompleter
    * behavior dynamically.
    *
    * If swapping to a type with its own dedicated controller (e.g., clade to

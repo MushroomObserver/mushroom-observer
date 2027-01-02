@@ -48,7 +48,8 @@ class Components::ApplicationForm < Superform::Rails::Form
 
     def view_template(&block)
       Button(tag: :span, variant: @variant, size: @size,
-             **mix({ class: "d-flex align-items-center" }, @wrapper_attrs)) do
+             **mix({ class: "d-flex align-items-center gap-2" },
+                   @wrapper_attrs)) do
         render_radio_zone
         render_label_zone(&block)
       end

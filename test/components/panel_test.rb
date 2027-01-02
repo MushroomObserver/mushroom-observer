@@ -66,6 +66,23 @@ class PanelTest < ComponentTestCase
     assert_includes(html, "Footer text")
   end
 
+  # rubocop:disable-next MO/NoCosmeticClassAssertion
+  def test_panel_with_footer_id_and_data
+    html = render_panel do |panel|
+      panel.with_heading { "Test" }
+      panel.with_body { "Content" }
+      panel.with_footer(classes: "text-center",
+                        data: { controller: "checkbox-zone" }) do
+        "Footer content"
+      end
+    end
+
+    assert_html(html,
+                ".panel-footer.text-center" \
+                "[data-controller='checkbox-zone']",
+                text: "Footer content")
+  end
+
   def test_panel_with_custom_class
     html = render_panel(class: "custom-class") do |panel|
       panel.with_heading { "Test" }

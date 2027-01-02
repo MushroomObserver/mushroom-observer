@@ -137,11 +137,19 @@ module ObservationsController::EditAndUpdate
     normalize_observation_param
     init_update
     apply_observation_changes
-    reload_edit_form and return if @any_errors
+    update_field_slip_or_flag_error unless @any_errors
+    rollback_and_reload_edit_form and return if @any_errors
 
-    update_field_slip_or_flag_error
-    reload_edit_form and return if @any_errors
-
+    # Only once nothing above has failed -- a removed image otherwise
+    # stays detached, and an edited good_image's fields otherwise
+    # persist, even when a later validation (field slip, project
+    # conflicts) sends the user back to fix the form. strip_images!
+    # is irreversible (rewrites the file on disk), so it waits here
+    # too -- run earlier, it would permanently strip GPS data from a
+    # reused image even when the update it was part of then failed.
+    detach_removed_images
+    persist_good_image_edits!
+    strip_images! if @observation.gps_hidden
     update_projects
     update_species_lists
     redirect_to_observation_or_create_location
@@ -172,12 +180,10 @@ module ObservationsController::EditAndUpdate
     resolve_project_aliases
     create_location_object_if_new(@observation)
     warn_if_unchecking_specimen_with_records_present!
-    strip_images! if @observation.gps_hidden
 
     validate_place_name
     validate_projects
     validate_field_slip
-    detach_removed_images
     try_to_upload_images
     ensure_thumb_image
     try_to_save_location_if_new(@observation)
@@ -193,21 +199,6 @@ module ObservationsController::EditAndUpdate
               @observation.sequences.empty?
 
     flash_warning(:edit_observation_turn_off_specimen_with_records_present.t)
-  end
-
-  # As of 2024-06-01, users can remove images right on the edit obs form.
-  def detach_removed_images
-    new_ids = params.dig(:observation, :good_image_ids)&.split || []
-
-    # If it didn't make the cut, remove it.
-    @observation.images.each do |img|
-      next if new_ids.include?(img.id.to_s)
-
-      @observation.remove_image(img)
-      img.current_user = @user
-      img.log_remove_from(@observation)
-      flash_notice(:runtime_image_remove_success.t(id: img.id))
-    end
   end
 
   # Fix for issue #3995: update_permitted_observation_attributes runs before
@@ -252,9 +243,20 @@ module ObservationsController::EditAndUpdate
 
   def try_to_upload_images
     update_good_images
-    create_image_objects_and_update_bad_images
+    @bad_images = []
+    @observation.thumb_image_id = nil if @observation.thumb_image_id&.<= 0
     attach_good_images
     @any_errors = true if @bad_images.any?
+  end
+
+  # attach_good_images persists each attachment immediately, ahead of
+  # the validations below it -- a later failure must not leave that
+  # attachment behind. @good_images stays as-is, so the picked image
+  # still shows on the reloaded form and re-attaches on resubmit.
+  def rollback_newly_attached_images
+    (@observation.image_ids - @image_ids_before_update).each do |id|
+      @observation.remove_image(Image.safe_find(id) || next)
+    end
   end
 
   def try_to_update_observation_if_there_are_changes
@@ -287,6 +289,13 @@ module ObservationsController::EditAndUpdate
       return
     end
     @any_errors = true
+  end
+
+  # A validation failure elsewhere must not leave a just-staged
+  # reuse/upload attached -- see rollback_newly_attached_images.
+  def rollback_and_reload_edit_form
+    rollback_newly_attached_images
+    reload_edit_form
   end
 
   def reload_edit_form

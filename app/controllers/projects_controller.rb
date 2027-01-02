@@ -90,8 +90,14 @@ class ProjectsController < ApplicationController
   # def add_project
   # rubocop:enable MO/NoLongCommentBlock
   def new
-    image_ivars
     @project = Project.new
+    # A reuse pick redirects here with image_id, staged the same
+    # as a fresh upload. Reset drops back with no image_id.
+    staged_image = Image.safe_find(params[:image_id]) if
+      params[:image_id].present?
+    @image_id_staged = staged_image.present?
+    @show_reset_link = @image_id_staged && @project.image.present?
+    @project.image = staged_image if staged_image
     @project_dates_any = true
     render_new_view
   end
@@ -145,7 +151,7 @@ class ProjectsController < ApplicationController
     # free-text fallback for an unresolved name (see that method's
     # comment for why raw_place_name exists at all).
     @raw_place_name = params[:project][:place_name]
-    image_ivars
+    @project.image = new_attached_image(:project)
     render_new_view_invalid
   end
 
@@ -154,13 +160,15 @@ class ProjectsController < ApplicationController
 
     return redirect_to(project_path(@project.id)) unless permission!(@project)
 
-    upload_image_if_present
     @summary = params[:project][:summary]
     @field_slip_prefix = params[:project][:field_slip_prefix]
+    old_image = assign_new_attached_image
     if valid_title && valid_where && valid_dates
       if @project.update(project_create_params)
         override_fixed_dates
         @project.save
+        persist_image_copyright_edit!
+        log_project_image_change(old_image)
         @project.log_update
         update_alert_subscriptions
         flash_notice(:runtime_edit_project_success.t(id: @project.id))
@@ -169,8 +177,19 @@ class ProjectsController < ApplicationController
         flash_object_errors(@project)
       end
     end
-    image_ivars
     render_edit_view_invalid
+  end
+
+  # Sets `@show_reset_link` before any save attempt, so a validation
+  # failure's re-render still knows whether there's an existing image
+  # to offer Reset back to. Returns the pre-request image, for
+  # log_project_image_change.
+  def assign_new_attached_image
+    old_image = @project.image
+    @project.image =
+      new_attached_image(:project, current_image: old_image)
+    @show_reset_link = @project.image_id_changed? && old_image.present?
+    old_image
   end
 
   # Callback to destroy a project.
@@ -208,12 +227,29 @@ class ProjectsController < ApplicationController
 
   def render_new_view(status: :ok, **render_opts)
     render(Views::Controllers::Projects::New.new(
-             project: @project, dates_any: @project_dates_any,
-             upload_params: upload_params_hash,
+             project: @project, user: @user, dates_any: @project_dates_any,
              dubious_where_reasons: @dubious_where_reasons,
-             raw_place_name: @raw_place_name
+             raw_place_name: @raw_place_name,
+             show_reset_link: @show_reset_link || false
            ),
            status: status, **render_opts)
+  end
+
+  # `@project.image` already holds the resolved desired state by the
+  # time `update` calls this. Only logs which kind of change it was.
+  # User has no rss_log, so Profile needs no equivalent.
+  def log_project_image_change(old_image)
+    return if @project.image == old_image
+
+    if @project.image.nil?
+      old_image.current_user = @user
+      old_image.log_remove_from(@project)
+    else
+      @project.image.current_user = @user
+      freshly_uploaded = params.dig(:project, :image, :file).present?
+      @project.image.send(freshly_uploaded ? :log_create_for : :log_reuse_for,
+                          @project)
+    end
   end
 
   # Re-renders the Admin/Details page on validation failure so the
@@ -226,32 +262,11 @@ class ProjectsController < ApplicationController
     render(Views::Controllers::Projects::Admin::Show.new(
              project: @project, user: @user,
              dates_any: @project_dates_any,
-             upload_params: upload_params_hash,
              dubious_where_reasons: @dubious_where_reasons,
-             raw_place_name: @raw_place_name
+             raw_place_name: @raw_place_name,
+             show_reset_link: @show_reset_link || false
            ),
            status: status, **render_opts)
-  end
-
-  def upload_params_hash
-    {
-      copyright_holder: @copyright_holder,
-      copyright_year: @copyright_year,
-      licenses: @licenses,
-      upload_license_id: @upload_license_id
-    }
-  end
-
-  def image_ivars
-    @licenses = License.available_names_and_ids(@user.license)
-
-    (@copyright_holder, @copyright_year, @upload_license_id) =
-      if @project&.image
-        [@project.image.copyright_holder, @project.image.when.year,
-         @project.image.license.id]
-      else
-        [@user.legal_name, Time.zone.now.year, @user.license&.id]
-      end
   end
 
   def set_ivars_for_show
@@ -268,20 +283,6 @@ class ProjectsController < ApplicationController
     @object_names = @project.observations.joins(:name).
                     select(Name[:text_name], Name[:id]).distinct.
                     order(Name[:text_name]).to_a
-  end
-
-  def upload_image_if_present
-    # Check if we need to upload an image.
-    upload = params.dig(:project, :upload, :image)
-    return if upload.blank?
-
-    image = upload_image(upload,
-                         params[:project][:upload][:copyright_holder],
-                         params[:project][:upload][:license_id],
-                         params[:project][:upload][:copyright_year])
-    return unless image
-
-    @project.image = image
   end
 
   ##############################################################################
