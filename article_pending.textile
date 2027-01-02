@@ -1,4 +1,5 @@
-|{white-space:nowrap}. 2026-12-31 | Clear matching Field Slip reads from the Slip Review tab | "PR#5936":https://github.com/MushroomObserver/mushroom-observer/pull/5936 |
-|{white-space:nowrap}. 2026-12-31 | Show proposed Names on the Field Slip review page | "PR#5949":https://github.com/MushroomObserver/mushroom-observer/pull/5949 |
-|{white-space:nowrap}. 2026-12-31 | Fix Observations in one Occurrence showing different Names | "PR#5952":https://github.com/MushroomObserver/mushroom-observer/pull/5952 |
-|{white-space:nowrap}. 2026-12-30 | Automatically complete Name details when creating or editing a Name | "PR#5907":https://github.com/MushroomObserver/mushroom-observer/pull/5907 |
+|{white-space:nowrap}. 2027-01-01 | Skip tick boxes on Field Slip review rows that already match | "PR#5958":https://github.com/MushroomObserver/mushroom-observer/pull/5958 |
+|{white-space:nowrap}. 2027-01-01 | Import iNat records that point back at a foray Observation | "PR#5964":https://github.com/MushroomObserver/mushroom-observer/pull/5964 |
+|{white-space:nowrap}. 2027-01-01 | Tick an iNat number found elsewhere on a Field Slip | "PR#5962":https://github.com/MushroomObserver/mushroom-observer/pull/5962 |
+|{white-space:nowrap}. 2027-01-01 | Accept a user-created link added to a Name's citation | "PR#5960":https://github.com/MushroomObserver/mushroom-observer/pull/5960 |
+|{white-space:nowrap}. 2027-01-01 | Simplify the form for creating a Name | "PR#5956":https://github.com/MushroomObserver/mushroom-observer/pull/5956 |

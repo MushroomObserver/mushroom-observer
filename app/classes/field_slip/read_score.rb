@@ -61,10 +61,11 @@ class FieldSlip
 
     # Nothing for a person to check: the read would change nothing on the
     # one Observation the photo belongs to, though it may write a value
-    # another way. A photo shared by several Observations was scored
-    # against only the first of them.
+    # another way, and every value read could be used. A photo shared by
+    # several Observations was scored against only the first of them.
     def settles_itself?
-      sole_observation? && differences.all? { |diff| diff.kind == :format }
+      sole_observation? && unusable_fields.empty? &&
+        differences.all? { |diff| diff.kind == :format }
     end
 
     # Marks the read reviewed, with no reviewer. The Observation keeps
@@ -78,6 +79,15 @@ class FieldSlip
     def differences
       @differences ||= [*field_differences, code_difference,
                         name_difference].compact
+    end
+
+    # Slip fields whose read the save could not use (a date or
+    # coordinate that does not parse, half a coordinate pair): they
+    # neither change the Observation nor agree with it.
+    def unusable_fields
+      differences
+      skipped = @skipped_targets || []
+      chosen.keys.select { |field| skipped.include?(@template.fields[field]) }
     end
 
     # The Name on the Observation that the ID read names: one of its
@@ -123,9 +133,12 @@ class FieldSlip
 
     def apply_read
       @location_before = observation.location
-      Extractor::Applier.new(observation: observation, chosen: chosen,
-                             user: nil, template: @template,
-                             inat_code: inat_code?).assign
+      applier = Extractor::Applier.new(observation: observation,
+                                       chosen: chosen, user: nil,
+                                       template: @template,
+                                       inat_code: inat_code?)
+      applier.assign
+      @skipped_targets = applier.skipped_targets
     end
 
     def chosen

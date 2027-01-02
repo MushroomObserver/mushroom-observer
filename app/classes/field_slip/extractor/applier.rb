@@ -41,6 +41,12 @@ class FieldSlip
       # kept in its stead.
       attr_reader :unrecognized_place
 
+      # The targets whose chosen value was left unassigned: a date or
+      # coordinate that does not parse, or a coordinate without its pair.
+      def skipped_targets
+        @skipped_targets ||= []
+      end
+
       def apply
         assign
         @observation.save!
@@ -145,7 +151,7 @@ class FieldSlip
       def assign_when(value)
         @observation.when = Date.strptime(value, "%Y-%m-%d")
       rescue Date::Error
-        nil
+        skipped_targets << :when
       end
 
       # Parsed the way the observation form does, so "39°07'N" works;
@@ -153,7 +159,7 @@ class FieldSlip
       # reasoning as `assign_when`).
       def assign_lat(value)
         parsed = Location.parse_latitude(value)
-        return unless parsed
+        return skipped_targets << :lat unless parsed
 
         @observation.lat = parsed
         applied_coords << :lat
@@ -161,7 +167,7 @@ class FieldSlip
 
       def assign_lng(value)
         parsed = Location.parse_longitude(value)
-        return unless parsed
+        return skipped_targets << :lng unless parsed
 
         @observation.lng = parsed
         applied_coords << :lng
@@ -182,6 +188,8 @@ class FieldSlip
         return if chosen.zero?
         return if chosen == 2 && applied_coords.size == 2
 
+        skipped_targets.concat(COORD_TARGETS.intersection(targets.map(&:first)))
+        skipped_targets.uniq!
         @observation.restore_attributes(COORD_TARGETS)
       end
 

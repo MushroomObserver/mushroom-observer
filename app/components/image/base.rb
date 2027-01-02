@@ -52,6 +52,7 @@ class Components::Image::Base < Components::Base
   # even the default `image_path` fallback. The lightbox/zoom overlay
   # is unaffected (see `render_image_overlays`) -- a separate trigger.
   prop :link, _Boolean, default: true
+  prop :link_new_tab, _Boolean, default: false
 
   # Image fitting and data
   prop :fit, Fit, default: :cover
@@ -265,7 +266,8 @@ class Components::Image::Base < Components::Base
 
     case @link_method
     when :get
-      Link(type: :get, name: "", target: path, class: stretched_link_classes)
+      Link(type: :get, name: "", target: path, new_tab: @link_new_tab,
+           class: stretched_link_classes)
     when :post, :put, :patch, :delete
       # These require a mutation Button, which generates a form with
       # CSRF protection (Button::CRUDBase defaults `form: { data:

@@ -212,6 +212,39 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert_not_predicate(row, :conflict?)
   end
 
+  # The same person written another way: saving would change nothing.
+  def test_a_row_saying_what_the_observation_holds_matches
+    @obs.update!(collector: "Scott Shapiro")
+    row = row_for(build(fields: { "Collector" => "S. Shapiro" }),
+                  "Collector")
+
+    assert_predicate(row, :matches?)
+    assert_not_predicate(row, :conflict?)
+    assert_not(row.default_use?)
+  end
+
+  def test_a_row_that_would_change_the_observation_does_not_match
+    @obs.update!(collector: "Someone Else")
+    row = row_for(build(fields: { "Collector" => "Scott Shapiro" }),
+                  "Collector")
+
+    assert_not_predicate(row, :matches?)
+  end
+
+  def test_a_matching_locality_stays_in_the_table
+    review = build(fields: { "Location" => @obs.where })
+
+    assert_predicate(review.location_row, :matches?)
+    assert_includes(review.rows_to_show, review.location_row)
+  end
+
+  def test_a_changing_locality_gets_a_section
+    review = build(fields: { "Location" => "Albion, California, USA" })
+
+    assert_not_predicate(review.location_row, :matches?)
+    assert_not_includes(review.rows_to_show, review.location_row)
+  end
+
   def test_blank_rows_never_tick
     row = row_for(build(fields: { "Collector" => "" }), "Collector")
 
@@ -272,6 +305,33 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert(review.inat_code)
   end
 
+  def test_an_unbroken_misplaced_inat_number_is_ticked
+    review = build(fields: { "Notes" => "Photo 386905304" })
+    row = row_for(review, "Other Codes")
+
+    assert_equal("386905304", row.extracted)
+    assert_equal("Notes", row.suggested_from)
+    assert(row.default_use?)
+  end
+
+  def test_a_misplaced_inat_number_in_groups_of_three_is_ticked_joined
+    row = row_for(build(fields: { "Notes" => "387 307 044" }), "Other Codes")
+
+    assert_equal("387307044", row.extracted)
+    assert(row.default_use?)
+  end
+
+  def test_a_misplaced_inat_number_already_stored_is_no_change
+    @obs.update_columns(
+      notes: { Other_Codes: FieldSlipNotesBuilder.inat_link("386905304") }
+    )
+    row = row_for(build(fields: { "Notes" => "Photo 386905304" }),
+                  "Other Codes")
+
+    assert_not(row.changes)
+    assert_not(row.default_use?)
+  end
+
   def test_no_suggestion_beside_a_read_of_the_inat_field_or_from_dates
     assert_nil(row_for(build(fields: { "Notes" => "Photo 3873/4240",
                                        "Other Codes" => "DNA 12" }),
@@ -279,6 +339,48 @@ class FormObject::FieldSlipReviewTest < UnitTestCase
     assert_nil(row_for(build(fields: { "Date" => "2026/07/30",
                                        "Notes" => "phone 555 123 4567" }),
                        "Other Codes").suggested_from)
+  end
+
+  # The save keeps a coordinate only with its pair, so a matching
+  # latitude stays on offer beside a changed longitude.
+  def test_a_matching_coordinate_is_offered_with_its_changed_pair
+    @obs.update_columns(lat: 40.5, lng: -77.5)
+    review = build(template: "dbg",
+                   fields: { "Latitude" => "40.5", "Longitude" => "-77.25" })
+
+    assert(row_for(review, "Latitude").default_use?)
+    assert(row_for(review, "Longitude").default_use?)
+    assert_not(row_for(review, "Latitude").matches?)
+  end
+
+  # A date the save cannot parse changes nothing, but it does not agree
+  # with the Observation either.
+  def test_an_unparsable_date_does_not_match
+    row = row_for(build(fields: { "Date" => "July 30" }), "Date")
+
+    assert_not(row.matches?)
+    assert_not(row.default_use?)
+  end
+
+  def test_a_date_in_notes_is_no_inat_number
+    review = build(fields: { "Notes" => "Seen 2026-08-15, photo 386905304" })
+
+    assert_equal("386905304", row_for(review, "Other Codes").extracted)
+    assert_nil(row_for(build(fields: { "Notes" => "Seen 2026/08/15" }),
+                       "Other Codes").suggested_from)
+  end
+
+  def test_an_unbroken_date_like_number_is_offered
+    row = row_for(build(fields: { "Notes" => "20260815" }), "Other Codes")
+
+    assert_equal("20260815", row.extracted)
+  end
+
+  def test_no_suggestion_from_an_id_date
+    review = build(template: "dbg", fields: { "ID Date" => "2026-08-15" })
+
+    assert_nil(row_for(review, "iNaturalist").suggested_from)
+    assert_not(review.inat_code)
   end
 
   # ---------- DBG template ----------
