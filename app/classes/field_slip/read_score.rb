@@ -73,7 +73,14 @@ class FieldSlip
     end
 
     def checks
-      @checks ||= ReadChecks.new(@extract, copies: @copies)
+      @checks ||= ReadChecks.new(@extract, copies: @copies,
+                                           agreeing: agreeing_fields)
+    end
+
+    # The fields read whose value the Observation already holds.
+    def agreeing_fields
+      chosen.keys - differences.reject { |diff| diff.kind == :format }.
+                    map(&:field)
     end
 
     # Marks the read reviewed, with no reviewer. The Observation keeps

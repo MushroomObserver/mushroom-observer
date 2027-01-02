@@ -24,10 +24,12 @@ class FieldSlip
 
     # copies: the slip's Project's iNat copies, for a caller checking
     # many reads of one Project (see ProjectInatCopies).
-    def initialize(extract, copies: nil)
+    # agreeing: the fields whose read the Observation already holds.
+    def initialize(extract, copies: nil, agreeing: [])
       @extract = extract
       @template = extract.template
       @copies = copies
+      @agreeing = agreeing
     end
 
     def problems
@@ -44,16 +46,17 @@ class FieldSlip
       @inat_number = read_inat_number
     end
 
-    def inat_linked?
-      number = inat_number
+    def inat_linked? = linked?(inat_number)
+
+    private
+
+    def linked?(number)
       return false unless number && observation
 
       ExternalLink.where(external_site: inat_site, target_type: "Observation",
                          target_id: occurrence_ids,
                          external_id: number).exists?
     end
-
-    private
 
     def read_inat_number
       field = @template.inat_codes_field
@@ -66,7 +69,7 @@ class FieldSlip
     end
 
     def inat_problems
-      return [] if !inat_number || inat_linked?
+      return [] if !inat_number || inat_linked? || held_number_confirmed?
 
       field = @template.inat_codes_field
       near = copies&.near(inat_number)
@@ -77,6 +80,19 @@ class FieldSlip
                                 suggestion: nil)
       end
       problems
+    end
+
+    # A read that agrees with a number the Observation holds and the
+    # Occurrence has a copy of leaves nothing to check ("B86 693065"
+    # for 386693065).
+    def held_number_confirmed?
+      field = @template.inat_codes_field
+      @agreeing.include?(field) && linked?(held_inat_number(field))
+    end
+
+    def held_inat_number(field)
+      key = @template.fields[field].to_s.delete_prefix("notes.").to_sym
+      @template.inat_code_in(observation.notes.to_h[key].to_s)
     end
 
     def code_problems

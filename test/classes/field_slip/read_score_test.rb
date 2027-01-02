@@ -216,6 +216,19 @@ class FieldSlip::ReadScoreTest < UnitTestCase
                      :settles_itself?)
   end
 
+  # "B" misread for "3": the read agrees with the number held, and the
+  # Occurrence has that number's copy, so there is nothing to check.
+  def test_a_misread_agreeing_with_a_linked_held_number_has_no_problem
+    ExternalLink.create!(user: rolf, target: @obs,
+                         external_site: external_sites(:inaturalist),
+                         external_id: "386670839", relationship: :import)
+    read = score({ "Other Codes" => "B86 670839" })
+
+    assert_equal({ "Other Codes" => :format }, kinds(read))
+    assert_empty(read.checks.problems)
+    assert_predicate(read, :settles_itself?)
+  end
+
   def test_a_photo_on_two_observations_needs_a_person
     observations(:coprinus_comatus_obs).images << @image
     read = score({})
