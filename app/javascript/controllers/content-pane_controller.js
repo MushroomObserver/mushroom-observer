@@ -35,8 +35,12 @@ export default class extends Controller {
   // page's title) -- replace it with the page's own title, read from
   // #header before it's hidden above. No icon/wrapper div to work
   // around: Button's label is the button's only <span> child.
+  // data-keep-label (set for Observation/GlossaryTerm's "Save
+  // choices") opts a pane out of this rename.
   setBackLabel(pageTitle) {
     if (!pageTitle) return
+    if ("keepLabel" in (document.getElementById("content_pane_header")
+      ?.dataset ?? {})) return
 
     const label = document.getElementById("content_pane_close")
       ?.querySelector("span")
@@ -45,14 +49,26 @@ export default class extends Controller {
 
   // Pagination links carry their own full href. The all-users toggle
   // is a <select> with no href of its own -- baseUrlParam supplies
-  // the path, and the chosen value becomes its query string.
+  // the path, and the chosen value becomes its query string. The
+  // pattern filter is a GET form -- serialize its fields onto its
+  // action, since preventDefault (below) skips the browser's own
+  // query-string submission.
   async refresh(event) {
     event.preventDefault()
-    const target = event.currentTarget
-    const url = target.tagName === "SELECT"
-      ? `${event.params.baseUrl}?all_users=${encodeURIComponent(target.value)}`
-      : target.getAttribute("href")
+    const url = this.refreshUrl(event)
     await this.fetchTurboStream(this.withGoodImageIds(url))
+  }
+
+  refreshUrl(event) {
+    const target = event.currentTarget
+    if (target.tagName === "FORM") {
+      const params = new URLSearchParams(new FormData(target))
+      return `${target.getAttribute("action")}?${params}`
+    }
+    if (target.tagName === "SELECT") {
+      return `${event.params.baseUrl}?all_users=${encodeURIComponent(target.value)}`
+    }
+    return target.getAttribute("href")
   }
 
   // Carries the carousel's current good_image_ids along with every

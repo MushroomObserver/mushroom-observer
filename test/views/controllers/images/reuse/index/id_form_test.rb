@@ -3,7 +3,7 @@
 require("test_helper")
 
 module Views::Controllers::Images::Reuse
-  class Index::FormTest < ComponentTestCase
+  class Index::IDFormTest < ComponentTestCase
     def setup
       super
       @obs = observations(:minimal_unknown_obs)
@@ -21,7 +21,7 @@ module Views::Controllers::Images::Reuse
       html = render_form(target: @obs)
 
       expected = routes.reuse_image_path(
-        Index::Form::PLACEHOLDER_ID,
+        Index::IDForm::PLACEHOLDER_ID,
         target_type: "Observation", target_id: @obs.id
       )
       assert_html(html, "form[action='#{expected}']")
@@ -32,7 +32,7 @@ module Views::Controllers::Images::Reuse
 
       assert_html(html, "form[data-controller='id-sanitizer']" \
                         "[data-id-sanitizer-placeholder-value=" \
-                        "'#{Index::Form::PLACEHOLDER_ID}']" \
+                        "'#{Index::IDForm::PLACEHOLDER_ID}']" \
                         "[data-action='submit->id-sanitizer#submit']")
       assert_html(html,
                   "input[data-id-sanitizer-target='input']")
@@ -43,7 +43,7 @@ module Views::Controllers::Images::Reuse
 
       expected = routes.images_item_template_path(
         target_type: "Observation", target_id: @obs.id,
-        image_id: Index::Form::PLACEHOLDER_ID
+        image_id: Index::IDForm::PLACEHOLDER_ID
       )
       assert_html(html, "form[action='#{expected}'][method='get']")
       assert_html(
@@ -58,7 +58,7 @@ module Views::Controllers::Images::Reuse
     private
 
     def render_form(target:, pane_mode: false)
-      render(Index::Form.new(target: target, pane_mode: pane_mode))
+      render(Index::IDForm.new(target: target, pane_mode: pane_mode))
     end
   end
 end

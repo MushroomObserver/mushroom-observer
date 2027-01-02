@@ -79,7 +79,7 @@ module Views::Controllers::Images::Reuse
     def test_pane_mode_renders_stage_button_instead_of_posting
       html = render_item(target: users(:mary), pane_mode: true)
 
-      stage_path = Index::Form.stage_path_for(@image.id, users(:mary))
+      stage_path = Index::IDForm.stage_path_for(@image.id, users(:mary))
       assert_html(
         html,
         "[data-action='click->content-pane#stage:prevent']" \

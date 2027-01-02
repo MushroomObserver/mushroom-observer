@@ -12,7 +12,7 @@ require("test_helper")
 module Images
   class ReuseControllerTest < FunctionalTestCase
     PLACEHOLDER_ID =
-      Views::Controllers::Images::Reuse::Index::Form::PLACEHOLDER_ID
+      Views::Controllers::Images::Reuse::Index::IDForm::PLACEHOLDER_ID
 
     ##########################################################################
     # Invalid target_type
@@ -54,7 +54,10 @@ module Images
       )
     end
 
-    def test_reuse_image_page_access__all_images
+    # All-images search is too slow to offer for a multi-select target
+    # (see Images::ReuseController#all_users?) -- no toggle, and the
+    # all_users param itself has no effect.
+    def test_reuse_image_page_access_hides_all_users_toggle_for_observation
       obs = observations(:agaricus_campestris_obs)
       params = { all_users: 1, target_id: obs.id,
                  target_type: "Observation" }
@@ -62,9 +65,7 @@ module Images
       login(obs.user.login)
       get(:index, params: params)
 
-      assert_select("option", { text: :image_reuse_just_yours.l },
-                    "Toggle should have an option to show only the " \
-                    "user's images.")
+      assert_select("select[name='all_users']", count: 0)
     end
 
     # Forcing the grid's page size to 1 gets 2 pages out of mary's 2
@@ -82,6 +83,26 @@ module Images
       assert_select(".pagination_numbers a", { text: "Next" },
                     "Page with multiple pages of images to reuse " \
                     "should show a pagination nav")
+    end
+
+    # `pattern_param_present?` (overridden false) must keep `pattern`
+    # combining with the forced `by_user` scope, rather than routing
+    # through the generic :pattern fast-path -- which would bypass it
+    # and return another user's image on an exact-id match.
+    def test_reuse_index_pattern_stays_scoped_to_by_user
+      obs = observations(:minimal_unknown_obs)
+      assert_equal("mary", obs.user.login)
+      marys_image = images(:in_situ_image)
+      assert_equal("mary", marys_image.user.login)
+
+      login("rolf")
+      get(:index, params: { target_id: observations(
+        :agaricus_campestris_obs
+      ).id, target_type: "Observation",
+                            pattern: marys_image.id.to_s })
+
+      assert_response(:success)
+      assert_select("#box_#{marys_image.id}", count: 0)
     end
 
     # The Reuse pane on any of the four forms fetches this via
@@ -406,11 +427,14 @@ module Images
       assert_not_equal(image, other_user.reload.image)
     end
 
+    # Profile doesn't offer "All images" (see
+    # Index::Grid::HIDDEN_ALL_USERS_TOGGLE_TARGETS) -- it gets the
+    # pattern filter, not the id-entry form.
     def test_reuse_image_for_user_page_access
       requires_login(:index, target_type: "User", target_id: rolf.id)
       assert_select("body.reuse__index")
-      assert_form_action(action: :update, id: PLACEHOLDER_ID,
-                         target_type: "User", target_id: rolf.id)
+      assert_select("form[method='get'] input[name='pattern']")
+      assert_select("select[name='all_users']", count: 0)
     end
 
     def test_reuse_image_page_for_another_users_profile_redirects
@@ -467,6 +491,11 @@ module Images
       login("rolf")
       get(:index, params: params)
       assert_response(:success)
+      # Project's default view scopes to "My images" and offers the
+      # pattern filter; all_users: 1 switches to the id-entry form.
+      assert_select("form[method='get'] input[name='pattern']")
+
+      get(:index, params: params.merge(all_users: "1"))
       assert_form_action(action: :update, id: PLACEHOLDER_ID,
                          target_type: "Project", target_id: project.id)
     end
@@ -519,7 +548,7 @@ module Images
     # yet to check edit permission against.
     def test_reuse_image_page_access_for_new_project
       login("rolf")
-      get(:index, params: { target_type: "Project" })
+      get(:index, params: { target_type: "Project", all_users: "1" })
 
       assert_response(:success)
       assert_form_action(action: :update, id: PLACEHOLDER_ID,

@@ -18,7 +18,7 @@
 # controller rewrites it to the typed value (rejecting anything that
 # isn't a plain positive integer) just before submit.
 module Views::Controllers::Images::Reuse
-  class Index::Form < Components::ApplicationForm
+  class Index::IDForm < Components::ApplicationForm
     PLACEHOLDER_ID = "__ID__"
 
     prop :target, _Union(::Observation, ::User, ::GlossaryTerm, ::Project)

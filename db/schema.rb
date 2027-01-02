@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[7.2].define(version: 2027_01_02_120000) do
   create_table "api_keys", id: :integer, charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.datetime "last_used", precision: nil
@@ -306,6 +306,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_22_120000) do
     t.boolean "diagnostic", default: true, null: false
     t.bigint "dhash", unsigned: true
     t.index ["dhash"], name: "index_images_on_dhash"
+    t.index ["user_id"], name: "index_images_on_user_id"
   end
 
   create_table "inat_imports", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

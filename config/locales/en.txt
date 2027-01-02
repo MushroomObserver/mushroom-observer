@@ -1663,11 +1663,15 @@
   image_reuse_on_reflection_companion_existing: That observation is a read-only reflection of its imported source, so the image goes on its linked [:companion_observation] for the same specimen.
   image_reuse_title: Reuse Image for [name]
   image_reuse_id: Image ID
+  image_reuse_pattern: Image search
   image_reuse_reuse: Reuse
+  image_reuse_search: Search
   image_reuse_id_help: Either click one of the images below, or if you know the image ID, just enter it here and click '[:image_reuse_reuse]'.
+  image_reuse_pattern_help: Either click one of the images below, or search to narrow them down.
   image_reuse_select: Select
   image_reuse_modal_title: Reuse an image
   image_reuse_modal_title_multi: Reuse images
+  image_reuse_save_choices: Save choices
   image_reuse_back_to_form: Back to form
 
   # images/show

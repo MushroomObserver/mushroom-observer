@@ -16,6 +16,8 @@ module Views::Controllers::Images::Reuse
     prop :request_url, ::String
     # See Index::Grid's prop of the same name.
     prop :checked_image_ids, _Array(::Integer), default: -> { [] }
+    # See Index::Grid's prop of the same name.
+    prop :pattern, _Nilable(::String), default: nil
 
     def view_template
       div(id: "reuse_panel", data: selections_data) do
@@ -23,7 +25,7 @@ module Views::Controllers::Images::Reuse
                  target: @target, user: @user, objects: @objects,
                  pagination_data: @pagination_data, all_users: @all_users,
                  render_pagination: true, request_url: @request_url,
-                 checked_image_ids: @checked_image_ids
+                 checked_image_ids: @checked_image_ids, pattern: @pattern
                ))
       end
     end

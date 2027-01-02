@@ -61,8 +61,25 @@ module Images
         merge(always_index: true)
     end
 
+    # Forced false for targets that don't offer the toggle (see
+    # Index::Grid::HIDDEN_ALL_USERS_TOGGLE_TARGETS) -- otherwise a
+    # hand-crafted URL could still trigger the slow unscoped search.
     def all_users?
+      return false unless
+        Views::Controllers::Images::Reuse::Index::Grid.
+        show_all_users_toggle?(@target)
+
       params[:all_users] == "1"
+    end
+
+    def pattern_param
+      params.permit(:pattern)[:pattern]
+    end
+
+    # The generic :pattern fast-path skips create_query_from_url_params,
+    # which is what combines pattern with the by_user forced above.
+    def pattern_param_present?
+      false
     end
 
     # Overrides `@user.layout_count`, which
@@ -100,7 +117,7 @@ module Images
       Views::Controllers::Images::Reuse::Index.new(
         target: @target, user: @user,
         pagination_data: @pagination_data, objects: @objects,
-        all_users: all_users?
+        all_users: all_users?, pattern: pattern_param
       )
     end
 
@@ -125,7 +142,7 @@ module Images
         target: @target, user: @user,
         pagination_data: @pagination_data, objects: @objects,
         all_users: all_users?, request_url: request.original_url,
-        checked_image_ids: checked_image_ids
+        checked_image_ids: checked_image_ids, pattern: pattern_param
       )
     end
 

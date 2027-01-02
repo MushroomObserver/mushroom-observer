@@ -13,6 +13,10 @@
 module Views::Controllers::Images::Reuse
   class Index::Grid < Views::Base
     MULTI_SELECT_TARGETS = [::Observation, ::GlossaryTerm].freeze
+    # All-images search is too slow to offer (see Images::ReuseController
+    # #pattern_param_present?'s comment) -- these targets stay scoped to
+    # the current user's images, with no toggle shown.
+    HIDDEN_ALL_USERS_TOGGLE_TARGETS = [::User, ::Observation].freeze
 
     prop :target, _Union(::Observation, ::GlossaryTerm, ::User, ::Project)
     prop :user, _Nilable(::User), default: nil
@@ -31,12 +35,16 @@ module Views::Controllers::Images::Reuse
     # attached, for an edit form's existing images) -- pre-checks the
     # matching checkbox. See Images::ReuseController#checked_image_ids.
     prop :checked_image_ids, _Array(::Integer), default: -> { [] }
+    # The current text in the search field, if any -- echoed back into
+    # Index::PatternFilter so a refresh/repaginate doesn't clear it.
+    prop :pattern, _Nilable(::String), default: nil
+
+    def self.show_all_users_toggle?(target)
+      HIDDEN_ALL_USERS_TOGGLE_TARGETS.none? { |klass| target.is_a?(klass) }
+    end
 
     def view_template
-      unless multi_select?
-        render(Index::Form.new(target: @target,
-                               pane_mode: @render_pagination))
-      end
+      render_id_or_pattern_field
       render_inline_pagination(:top)
       render_image_grid
       render_inline_pagination(:bottom)
@@ -46,6 +54,18 @@ module Views::Controllers::Images::Reuse
 
     def multi_select?
       MULTI_SELECT_TARGETS.any? { |klass| @target.is_a?(klass) }
+    end
+
+    # All-images search is too slow (see HIDDEN_ALL_USERS_TOGGLE_TARGETS),
+    # so it offers the plain id lookup instead.
+    def render_id_or_pattern_field
+      if @all_users
+        render(Index::IDForm.new(target: @target, pane_mode: pane_mode?))
+      else
+        render(Index::PatternFilter.new(target: @target,
+                                        pane_mode: pane_mode?,
+                                        pattern: @pattern))
+      end
     end
 
     # `@render_pagination` doubles as "this grid is rendered inside
@@ -63,6 +83,8 @@ module Views::Controllers::Images::Reuse
                pagination_data: @pagination_data, position: position,
                request_url: @request_url, link_data: pagination_link_data
              )) do |nav|
+        next unless self.class.show_all_users_toggle?(@target)
+
         nav.with_sorter { render_all_users_sorter }
       end
     end
@@ -99,7 +121,7 @@ module Views::Controllers::Images::Reuse
                data: {
                  action: "change->content-pane#refresh:prevent",
                  "content-pane-base-url-param":
-                   Index::Form.reuse_path_for(@target)
+                   Index::IDForm.reuse_path_for(@target)
                }
              ))
     end

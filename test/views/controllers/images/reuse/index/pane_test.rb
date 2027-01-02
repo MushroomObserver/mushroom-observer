@@ -44,8 +44,10 @@ module Views::Controllers::Images::Reuse
       assert_html(html, "[data-action='click->content-pane#stage:prevent']")
     end
 
+    # Project offers the toggle -- Observation doesn't (see
+    # Index::Grid::HIDDEN_ALL_USERS_TOGGLE_TARGETS).
     def test_renders_all_users_toggle_and_inline_pagination
-      html = render_pane(objects: [])
+      html = render_pane(objects: [], target: projects(:eol_project))
 
       assert_html(html, "select[data-action*='content-pane#refresh']")
       assert_includes(html, :show.ti.as_displayed)

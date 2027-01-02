@@ -44,14 +44,25 @@ module Views::Controllers::Images::Reuse
       assert_html(html, "button[type='submit']", text: :use.ti)
     end
 
-    # User/Project are single-select -- the id-entry form plus a
-    # plain "Use" button per card, no checkboxes.
+    # User/Project are single-select -- a search field plus a plain
+    # "Use" button per card, no checkboxes.
     def test_single_select_target_has_form_and_use_buttons_no_checkboxes
       project = projects(:eol_project)
       html = render_grid(target: project, objects: [@image])
 
-      assert_html(html, "input[name='image_reuse[img_id]']")
+      assert_html(html, "input[name='pattern']")
       assert_no_html(html, "input[type='checkbox']")
+    end
+
+    # Project offers "All images" -- switches from the pattern filter
+    # to the id-entry form.
+    def test_single_select_target_with_all_users_has_id_form
+      project = projects(:eol_project)
+      html = render_grid(target: project, objects: [@image],
+                         all_users: true)
+
+      assert_html(html, "input[name='image_reuse[img_id]']")
+      assert_no_html(html, "input[name='pattern']")
     end
 
     def test_full_page_mode_renders_no_inline_pagination_or_pane_actions
@@ -62,8 +73,12 @@ module Views::Controllers::Images::Reuse
       assert_no_html(html, "[data-action*='content-pane#refresh']")
     end
 
+    # Project offers the "All images" toggle -- Observation/User don't
+    # (see Index::Grid::HIDDEN_ALL_USERS_TOGGLE_TARGETS), so this uses
+    # Project to exercise the toggle's pane-scoped refresh.
     def test_pane_mode_renders_inline_pagination_and_pane_scoped_refresh
-      html = render_grid(render_pagination: true,
+      project = projects(:eol_project)
+      html = render_grid(target: project, render_pagination: true,
                          pagination_data: paginated(50, 1))
 
       assert_html(html, ".pagination-top")
@@ -73,8 +88,8 @@ module Views::Controllers::Images::Reuse
         html,
         "select[data-action='change->content-pane#refresh:prevent']" \
         "[data-content-pane-base-url-param=" \
-        "'#{routes.images_reuse_path(target_type: "Observation",
-                                     target_id: @obs.id)}']"
+        "'#{routes.images_reuse_path(target_type: "Project",
+                                     target_id: project.id)}']"
       )
     end
 
@@ -87,15 +102,26 @@ module Views::Controllers::Images::Reuse
       assert_no_html(html, ".pagination-bottom")
     end
 
-    # Inside the pane, a single-select target's form stages the typed
-    # id via `content-pane#stage` instead of posting.
+    # Inside the pane, a single-select target's id-entry form stages
+    # the typed id via `content-pane#stage` instead of posting.
     def test_pane_mode_form_stages_instead_of_posting
-      html = render_grid(target: projects(:eol_project),
+      html = render_grid(target: projects(:eol_project), all_users: true,
                          render_pagination: true,
                          pagination_data: paginated(5, 1))
 
       assert_html(html, "form[method='get']" \
                         "[data-action*='content-pane#stage:prevent']")
+    end
+
+    # The pattern filter (the default, scoped case) refreshes the
+    # pane instead -- it only filters the grid, it doesn't attach.
+    def test_pane_mode_pattern_filter_refreshes_instead_of_posting
+      html = render_grid(target: projects(:eol_project),
+                         render_pagination: true,
+                         pagination_data: paginated(5, 1))
+
+      assert_html(html, "form[method='get']" \
+                        "[data-action*='content-pane#refresh:prevent']")
     end
 
     private

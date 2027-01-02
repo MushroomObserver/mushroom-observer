@@ -99,11 +99,11 @@ module Views::Controllers::Images::Reuse
       return render_pane_stage_button if @pane_mode
 
       Button(type: :post, name: :use.ti,
-             target: Index::Form.attach_path_for(@image.id, @target))
+             target: Index::IDForm.attach_path_for(@image.id, @target))
     end
 
     def render_pane_stage_button
-      stage_path = Index::Form.stage_path_for(@image.id, @target)
+      stage_path = Index::IDForm.stage_path_for(@image.id, @target)
       Button(name: :use.ti,
              data: {
                action: "click->content-pane#stage:prevent",

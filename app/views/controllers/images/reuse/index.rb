@@ -19,6 +19,7 @@ module Views::Controllers::Images::Reuse
     prop :objects, _Array(::Image)
     prop :pagination_data, ::PaginationData
     prop :all_users, _Boolean, default: false
+    prop :pattern, _Nilable(::String), default: nil
 
     def view_template
       add_page_title(:image_reuse_title.t(name: target_display_name))
@@ -29,7 +30,8 @@ module Views::Controllers::Images::Reuse
 
       render(Index::Grid.new(
                target: @target, user: @user, objects: @objects,
-               pagination_data: @pagination_data, all_users: @all_users
+               pagination_data: @pagination_data, all_users: @all_users,
+               pattern: @pattern
              ))
     end
 
@@ -67,12 +69,14 @@ module Views::Controllers::Images::Reuse
     # later, nested inside the body).
 
     def add_all_users_toggle_to_sorter_slot
+      return unless Index::Grid.show_all_users_toggle?(@target)
+
       content_for(:sorter) { capture { render_all_users_toggle } }
     end
 
     def render_all_users_toggle
       # rubocop:disable-next MO/NoHandRolledFormTag
-      form(action: Index::Form.reuse_path_for(@target), method: :get,
+      form(action: Index::IDForm.reuse_path_for(@target), method: :get,
            class: "flex-bar sorter",
            data: { turbo: "false", controller: "autosubmit",
                    autosubmit_delay_value: "0" }) do
