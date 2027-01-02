@@ -2441,10 +2441,6 @@
   edit_glossary_term_not_allowed: This Glossary Term has been locked by the site admins
   edit_glossary_term_locked: Lock this Glossary Term?
   form_glossary_term_upload_error: Something went wrong while uploading image. Skipping it for now. You can try uploading it again later.
-  glossary_term_images_gallery_empty: No images yet.
-  glossary_term_images_heading: Examples
-  glossary_term_images_set_first: Set first
-  glossary_term_images_first: First
 
 
   # glossary_term errors
