@@ -131,7 +131,7 @@ module Views::Controllers::Projects::FieldSlipReviewItems
     end
 
     def item_actions(item)
-      read_button(item.image_id) if item.image_id
+      read_button(item.image_id, item:) if item.image_id
       settle_button(item)
     end
 
@@ -161,10 +161,11 @@ module Views::Controllers::Projects::FieldSlipReviewItems
       Link(type: :get, name: id.to_s, target: permanent_observation_path(id))
     end
 
-    def read_button(image_id)
+    def read_button(image_id, item: nil)
       Button(type: :get, name: :field_slip_review_open_read.l,
              target: edit_image_field_slip_extract_path(
-               image_id, review: @project.id, page: @page
+               image_id, **{ review: @project.id, page: @page,
+                             item: item&.id }.compact
              ))
     end
 

@@ -97,29 +97,41 @@ class Project::SlipReviewTest < UnitTestCase
                  @review.claims_for(@review.rows(offset: 0, limit: 10)))
   end
 
-  def test_claim_next_read_skips_reads_others_hold
+  def test_claim_next_row_skips_reads_others_hold
     other_obs, other_image = second_read
     FieldSlipClaim.take(observation_id: @obs.id, user: rolf)
 
-    read = @review.claim_next_read(user: dick, except_image_id: nil)
+    row = @review.claim_next_row(user: dick, except_image_id: nil)
 
-    assert_equal(other_image.id, read.image_id)
+    assert_equal(other_image.id, row.record.image_id)
     assert_equal(dick, FieldSlipClaim.holder(other_obs.id).user)
   end
 
-  def test_claim_next_read_passes_over_a_read_claimed_meanwhile
+  def test_claim_next_row_passes_over_a_read_claimed_meanwhile
     _other_obs, other_image = second_read
     taken = [false, true].each
     FieldSlipClaim.stub(:take, ->(**) { taken.next ? Object.new : nil }) do
-      read = @review.claim_next_read(user: dick, except_image_id: nil)
+      row = @review.claim_next_row(user: dick, except_image_id: nil)
 
-      assert_equal(other_image.id, read.image_id)
+      assert_equal(other_image.id, row.record.image_id)
     end
   end
 
-  def test_claim_next_read_with_nothing_left
-    assert_nil(@review.claim_next_read(user: dick,
-                                       except_image_id: @read_image.id))
+  # The list shows scans before reads, so "Save and next" goes to a
+  # scan first. The setup's citations carry no photo and are passed.
+  def test_claim_next_row_follows_the_list_order
+    item = scan("NEMF-14103")
+    item.update!(image: @read_image)
+
+    row = @review.claim_next_row(user: dick, except_image_id: nil)
+
+    assert_equal(:scan, row.kind)
+    assert_equal(item, row.record)
+  end
+
+  def test_claim_next_row_with_nothing_left
+    assert_nil(@review.claim_next_row(user: dick,
+                                      except_image_id: @read_image.id))
   end
 
   private

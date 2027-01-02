@@ -54,6 +54,7 @@ module Views::Controllers::Images::FieldSlipExtracts
 
       hidden_field("review", value: @context.project.id)
       hidden_field("page", value: @context.page) if @context.page
+      hidden_field("item", value: @context.item.id) if @context.item
       whitespace
       submit(:field_slip_review_save_and_next.l, name: "next")
     end
